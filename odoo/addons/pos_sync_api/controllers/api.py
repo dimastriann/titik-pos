@@ -4,6 +4,8 @@ import logging
 from odoo import http
 from odoo.http import request
 
+from ..services import catalog_service
+
 _logger = logging.getLogger(__name__)
 
 
@@ -103,6 +105,30 @@ class TitikPOSApi(http.Controller):
                 },
             }
         )
+
+    @http.route(
+        "/api/v1/catalog/products",
+        type="http",
+        auth="none",
+        methods=["GET"],
+        csrf=False,
+        save_session=False,
+    )
+    def catalog_products(self, since=None, limit=100, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        try:
+            limit = int(limit)
+            data = catalog_service.get_products(
+                request.env,
+                since=since,
+                limit=limit,
+                currency=device.pos_config_id.currency_id,
+            )
+        except (TypeError, ValueError, KeyError):
+            return _json_error("VALIDATION", "limit or cursor is invalid.")
+        return request.make_json_response(data)
 
     def _authenticate_device(self):
         header = request.httprequest.headers.get("Authorization", "")
