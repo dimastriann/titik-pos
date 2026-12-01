@@ -1,96 +1,73 @@
-import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useState } from "react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 
-type Health = {
-  status: string;
-  service: string;
-  version: string;
-};
+import { PairingScreen } from "./features/auth/PairingScreen";
+import { PosScreen } from "./features/pos/PosScreen";
+import { getDeviceSession } from "./lib/api";
+import { type ApiError, toApiError } from "./lib/errors";
+import { strings } from "./lib/strings";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
-
-  const checkBackend = useCallback(async () => {
-    setChecking(true);
-    setError(null);
-    try {
-      const data = await invoke<Health>("backend_health");
-      setHealth(data);
-    } catch (err) {
-      setHealth(null);
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setChecking(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void checkBackend();
-  }, [checkBackend]);
-
-  const status = checking ? "checking" : health ? "online" : "offline";
-
   return (
-    <main className="app">
-      <header className="topbar">
-        <div className="brand">
+    <QueryClientProvider client={queryClient}>
+      <AppShell />
+    </QueryClientProvider>
+  );
+}
+
+function AppShell() {
+  const session = useQuery({
+    queryKey: ["session"],
+    queryFn: getDeviceSession,
+  });
+
+  if (session.isLoading) {
+    return (
+      <main className="screen-center">
+        <div className="loading-card">
           <div className="logo">T</div>
-          <div className="brand-text">
-            <strong>TitikPOS</strong>
-            <span>Kopi Senja · Outlet Sudirman</span>
-          </div>
+          <p className="muted">{strings.common.loading}</p>
         </div>
-        <div className={`pill ${status}`}>
-          <i />
-          {checking ? "Mengecek…" : health ? "Backend online" : "Backend offline"}
-        </div>
-      </header>
+      </main>
+    );
+  }
 
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">Phase 1 · Client scaffold</p>
-          <h1>POS yang tetap jalan saat offline.</h1>
-          <p className="lede">
-            Kerangka Tauri 2 + React dan koneksi ke Canonical API Odoo 20. Berikutnya: pairing,
-            katalog, keranjang, dan sinkronisasi.
-          </p>
-          <div className="actions">
-            <button type="button" onClick={() => void checkBackend()} disabled={checking}>
-              {checking ? "Mengecek…" : "Cek backend"}
-            </button>
-            <span className="hint">Odoo: http://127.0.0.1:8069</span>
-          </div>
-        </div>
+  if (session.isError) {
+    return <ErrorScreen error={toApiError(session.error)} onRetry={() => void session.refetch()} />;
+  }
 
-        <div className="card">
-          <div className="card-head">
-            <span>Backend health</span>
-            <span className={`dot ${health ? "on" : "off"}`} />
-          </div>
-          {health ? (
-            <dl>
-              <div>
-                <dt>Status</dt>
-                <dd>{health.status}</dd>
-              </div>
-              <div>
-                <dt>Service</dt>
-                <dd>{health.service}</dd>
-              </div>
-              <div>
-                <dt>Version</dt>
-                <dd>{health.version}</dd>
-              </div>
-            </dl>
-          ) : (
-            <p className="error">{error ?? "Tidak dapat terhubung ke Odoo."}</p>
-          )}
-          <p className="muted">
-            Dipanggil lewat Rust command <code>backend_health</code>.
-          </p>
-        </div>
+  if (!session.data) {
+    return <PairingScreen />;
+  }
+
+  return <PosScreen session={session.data} />;
+}
+
+type ErrorScreenProps = {
+  error: ApiError;
+  onRetry: () => void;
+};
+
+function ErrorScreen({ error, onRetry }: ErrorScreenProps) {
+  return (
+    <main className="screen-center">
+      <section className="pairing-card">
+        <p className="eyebrow">TitikPOS</p>
+        <h1>{strings.common.errorTitle}</h1>
+        <p className="error-box" role="alert">
+          {error.message} <code>{error.code}</code>
+        </p>
+        <button type="button" className="pairing-submit" onClick={onRetry}>
+          {strings.common.retry}
+        </button>
       </section>
     </main>
   );

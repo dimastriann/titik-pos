@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import type { Product } from "../../lib/api";
+import { cartTotals, useCartStore } from "./cart-store";
+
+const coffee: Product = {
+  id: 1,
+  name: "Kopi Susu",
+  default_code: "KOPI-01",
+  barcode: "",
+  price: 2400000,
+  currency: "IDR",
+  tax_ids: [5],
+  category_ids: [],
+  active: true,
+  available_in_pos: true,
+  updated_at: "2026-12-01 08:00:00",
+};
+
+const tea: Product = {
+  ...coffee,
+  id: 2,
+  name: "Teh",
+  default_code: "TEH-01",
+  price: 1800000,
+};
+
+beforeEach(() => {
+  useCartStore.getState().clear();
+});
+
+describe("cart store", () => {
+  it("merges the same product and appends new lines", () => {
+    const { add } = useCartStore.getState();
+    add(coffee);
+    add(coffee);
+    add(tea);
+
+    const lines = useCartStore.getState().lines;
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatchObject({ qty: 2 });
+    expect(lines[1]).toMatchObject({ qty: 1 });
+  });
+
+  it("removes a line when quantity reaches zero", () => {
+    const { add, decrement } = useCartStore.getState();
+    add(coffee);
+    decrement(coffee.id);
+
+    expect(useCartStore.getState().lines).toHaveLength(0);
+  });
+
+  it("computes item count and subtotal in minor units", () => {
+    const lines = [
+      { product: coffee, qty: 2 },
+      { product: tea, qty: 1 },
+    ];
+
+    expect(cartTotals(lines)).toEqual({
+      itemCount: 3,
+      subtotal: 6600000,
+    });
+  });
+});
