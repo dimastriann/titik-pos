@@ -15,6 +15,11 @@ ignore = ["E501"]
 
 [lint.per-file-ignores]
 "odoo/addons/pos_sync_api/tests/**" = ["S101"]
+"**/__init__.py" = ["F401"]
+"**/__manifest__.py" = ["B018"]
+
+[lint.isort]
+known-first-party = ["odoo"]
 
 [format]
 quote-style = "double"
