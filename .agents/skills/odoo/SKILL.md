@@ -47,6 +47,7 @@ Build commands with `odoo.fields.Command` or `(0, 0, vals)`.
 - Catalog delta: `write_date` cursor + `id` tie-breaker; whitelist fields; tombstone via `active=false`.
 - Security CSV (v20): `security/ir.access.csv` (model `ir.access`), header `id,name,model_id,group_id/id,operation,domain`; `model_id` is the model name.
 - On `auth='none'` routes, `request.env.user` is empty. Run `sync_from_ui` with the device user env: `env['pos.order'].with_user(device.user_id.id).sudo().env`.
+- Session close: pass `payment_method_closing` keyed by payment method id (major units); `get_closing_control_data()` returns expected cash/bank.
 - Routes: `@http.route(..., type='json', auth='none')` + Bearer device token; hash tokens at rest.
 - Record rules: device user may only access its `pos.config`/session/orders.
 - Do not expose admin RPC or JSON-RPC to the client.
