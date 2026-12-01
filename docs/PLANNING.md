@@ -573,24 +573,27 @@ Jika ingin dua repo terpisah: bagikan `contract/openapi.yaml` + paket `api-clien
 
 ### Phase 0 — Fondasi & Verifikasi (≈1 minggu)
 
-- [ ] T0.1 Scaffold monorepo (`apps/pos-client`, `odoo/addons/pos_sync_api`, `contract/`, `docs/adr/`).
-- [ ] T0.2 Verifikasi Odoo 20 (`sync_from_ui`, session, route, field).
-- [ ] T0.3 Tulis `openapi.yaml` (auth, config, catalog, sync).
+- [x] T0.1 Scaffold monorepo (`apps/pos-client`, `odoo/addons/pos_sync_api`, `contract/`, `docs/adr/`).
+- [x] T0.2 Verifikasi Odoo 20 (`sync_from_ui`, session, route, field).
+- [x] T0.3 Tulis `openapi.yaml` (auth, config, catalog, sync).
 - [ ] T0.4 ADR: kontrak, idempotency, sesi 1:1, penomoran.
 
 **Acceptance criteria:** openapi valid; ADR disetujui; hasil verifikasi terdokumentasi.
 
 ### Phase 1 — Vertical Slice Read-Only (≈2 minggu)
 
-- [ ] T1.1 Addon: manifest, security, `pos_sync_device`, pairing endpoint.
+- [x] T1.1 Addon: manifest, security, `pos_sync_device`, pairing endpoint.
 - [ ] T1.2 Bearer auth middleware + record rules.
-- [ ] T1.3 `/config`.
-- [ ] T1.4 `/catalog/products|prices|taxes|categories` (delta + cursor).
-- [ ] T1.5 Client: Tauri scaffold, SQLite migration, repo layer.
-- [ ] T1.6 Layar pairing/login.
-- [ ] T1.7 Sync pull + daftar produk dari SQLite.
+- [x] T1.3 `/config`.
+- [x] T1.4 `/catalog/products` (harga, pajak, kategori embedded di produk; delta + cursor).
+- [x] T1.5 Client: Tauri scaffold, SQLite migration, repo layer.
+- [x] T1.6 Layar pairing/login.
+- [x] T1.7 Sync pull + daftar produk dari SQLite + pencarian.
 
 **Acceptance criteria:** pairing → pull → katalog tampil tanpa jaringan; tidak ada duplikat/terlewat.
+
+> Status client: pairing, cache config, katalog SQLite, pencarian, dan keranjang qty sudah ada.
+> Checkout, pembayaran, shift, dan push order belum. Offline read path memakai config cache + SQLite.
 
 ### Phase 2 — Transaction Core Lokal (≈3–4 minggu)
 

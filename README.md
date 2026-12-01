@@ -2,7 +2,7 @@
 
 Offline-first Point of Sale untuk **desktop & mobile** (Tauri 2) dengan **Odoo 20** sebagai system of record, serta jalur migrasi ke **backend Rust + PostgreSQL**.
 
-> Status: **Phase 0/1** — fondasi, verifikasi Odoo 20, dan mockup UI. Belum production-ready.
+> Status: **Phase 1** — Odoo addon tervalidasi, client Tauri sudah bisa pairing, menarik config/katalog, menyimpan cache SQLite, dan membangun keranjang. Checkout & sync order menyusul.
 
 ## Highlights
 
@@ -10,6 +10,7 @@ Offline-first Point of Sale untuk **desktop & mobile** (Tauri 2) dengan **Odoo 2
 - **Satu codebase** Tauri 2 untuk desktop dan mobile.
 - **Kontrak API kanonik** `/api/v1` — siap untuk Odoo addon maupun Rust core.
 - **Odoo 20 verified**: `pos.order.sync_from_ui()`, `set_opening_control()`, `close_session_from_ui()`.
+- **Client Phase 1**: pairing token di OS keyring, cache config, katalog SQLite, pencarian, keranjang lokal.
 - **17 mockup UI** dengan tema marun (TitikPOS).
 
 ## Tech stack
@@ -17,7 +18,7 @@ Offline-first Point of Sale untuk **desktop & mobile** (Tauri 2) dengan **Odoo 2
 | Layer | Teknologi |
 |---|---|
 | Client | Tauri 2, React 19, TypeScript, Vite, TanStack Query, Zustand, Tailwind v4 + shadcn/ui |
-| Local DB | SQLite (Tauri plugin) |
+| Local DB | SQLite (rusqlite, bundled) |
 | Backend (sekarang) | Odoo 20 CE, Python 3.12, PostgreSQL 17 |
 | Backend (future) | Rust (Axum, SQLx, Redis) |
 | Contract | OpenAPI 3.1 (`contract/`) |
@@ -28,7 +29,7 @@ Offline-first Point of Sale untuk **desktop & mobile** (Tauri 2) dengan **Odoo 2
 ```
 apps/pos-client/          # Tauri 2 + React client
 contract/                 # OpenAPI + shared schema
-odoo/addons/pos_sync_api/ # Odoo addon (menyusul)
+odoo/addons/pos_sync_api/ # Odoo addon
 docs/
   PLANNING.md             # system design + roadmap
   mockups/                # HTML/CSS + PNG mockup (17 view)
@@ -76,6 +77,19 @@ pnpm tauri dev    # aplikasi desktop Tauri
 
 Status backend di halaman awal memanggil `GET /api/v1/health` lewat Rust command
 `backend_health`.
+
+Alur client saat ini:
+
+1. Masukkan kode pairing sekali pakai dari Odoo.
+2. Token perangkat disimpan di OS keyring (Windows: Credential Manager, service
+   `id.titikpos.pos`, account `device_session`), bukan di localStorage.
+3. Config outlet di-cache; katalog produk disimpan di SQLite
+   (`%APPDATA%\id.titikpos.pos\titikpos.db` di Windows).
+4. Produk bisa dicari (nama/SKU/barcode) dan dimasukkan ke keranjang lokal.
+5. Saat backend mati, config cache dan katalog SQLite tetap dipakai.
+
+Checkout, pembayaran, dan push order belum diimplementasikan. Kode pairing yang
+sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
 
 ### Build & ukuran
 
