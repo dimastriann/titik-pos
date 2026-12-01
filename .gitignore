@@ -1,0 +1,59 @@
+# Secrets & local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+odoo.conf
+*.local
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Odoo runtime
+data/
+filestore/
+logs/
+*.log
+*.sqlite
+*.db
+
+# Node / frontend
+node_modules/
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+pnpm-debug.log*
+npm-debug.log*
+yarn-error.log*
+
+# Rust / Tauri
+target/
+**/target/
+*.rs.bk
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Generated artifacts
+*.zip
+*.msi
+*.exe
