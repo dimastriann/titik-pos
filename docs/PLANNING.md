@@ -611,15 +611,15 @@ Jika ingin dua repo terpisah: bagikan `contract/openapi.yaml` + paket `api-clien
 
 **Acceptance criteria:** pairing → pull → katalog tampil tanpa jaringan; tidak ada duplikat/terlewat.
 
-> Status client: pairing, cache config, katalog SQLite, pencarian, dan keranjang qty sudah ada.
-> Checkout, pembayaran, shift, dan push order belum. Offline read path memakai config cache + SQLite.
+> Status client: pairing, cache config, katalog SQLite, pencarian, keranjang qty, checkout/payment lokal, outbox, dan push order sudah ada.
+> Shift UI, diskon/split payment, retry UI, dan cetak ESC/POS belum. Offline read/write memakai config cache + SQLite.
 
 ### Phase 2 — Transaction Core Lokal (≈3–4 minggu)
 
-- [ ] T2.1 Katalog & pencarian (barcode/keyword).
-- [ ] T2.2 Keranjang, qty, diskon, pajak.
-- [ ] T2.3 Checkout + pembayaran (tunai/kartu/QRIS; split).
-- [ ] T2.4 Tabel order/lines/payments + outbox (transaksi atomik).
+- [x] T2.1 Katalog & pencarian (barcode/keyword).
+- [x] T2.2 Keranjang, qty, pajak (diskon menyusul).
+- [x] T2.3 Checkout + pembayaran single method (tunai/kartu/QRIS; split menyusul).
+- [x] T2.4 Tabel order/lines/payments + outbox (transaksi atomik).
 - [ ] T2.5 Struk provisional + template ESC/POS.
 - [ ] T2.6 Shift buka/tutup lokal.
 - [ ] T2.7 Parity check alur vs POS Odoo (layout 2 panel, numpad, alur bayar, customer).

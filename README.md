@@ -2,7 +2,7 @@
 
 Offline-first Point of Sale untuk **desktop & mobile** (Tauri 2) dengan **Odoo 20** sebagai system of record, serta jalur migrasi ke **backend Rust + PostgreSQL**.
 
-> Status: **Phase 1** — Odoo addon tervalidasi, client Tauri sudah bisa pairing, menarik config/katalog, menyimpan cache SQLite, dan membangun keranjang. Checkout & sync order menyusul.
+> Status: **Phase 2** — client Tauri sudah pairing, cache config/katalog SQLite, keranjang, checkout + pembayaran lokal, outbox order, dan push idempoten ke Odoo.
 
 ## Highlights
 
@@ -10,7 +10,7 @@ Offline-first Point of Sale untuk **desktop & mobile** (Tauri 2) dengan **Odoo 2
 - **Satu codebase** Tauri 2 untuk desktop dan mobile.
 - **Kontrak API kanonik** `/api/v1` — siap untuk Odoo addon maupun Rust core.
 - **Odoo 20 verified**: `pos.order.sync_from_ui()`, `set_opening_control()`, `close_session_from_ui()`.
-- **Client Phase 1**: pairing token di OS keyring, cache config, katalog SQLite, pencarian, keranjang lokal.
+- **Client Phase 2**: pairing token di OS keyring, cache config, katalog SQLite, pencarian, keranjang, checkout/payment lokal + outbox.
 - **17 mockup UI** dengan tema marun (TitikPOS).
 
 ## Tech stack
@@ -86,11 +86,11 @@ Alur client saat ini:
 3. Config outlet di-cache; katalog produk disimpan di SQLite
    (`%APPDATA%\id.titikpos.pos\titikpos.db` di Windows).
 4. Produk bisa dicari (nama/SKU/barcode) dan dimasukkan ke keranjang lokal.
-5. Saat backend mati, config cache dan katalog SQLite tetap dipakai.
-6. Selama shift aktif, perangkat memegang lease pada config; `/pos/ui` Odoo diblokir untuk config itu sampai shift ditutup atau lease kedaluwarsa.
+5. Checkout menghitung subtotal/pajak/total, menyimpan order + lines + payments + outbox dalam satu transaksi SQLite, lalu push `/sync/orders` idempoten.
+6. Saat backend mati, config cache + katalog SQLite + order pending tetap aman; sinkronisasi dicoba lagi saat online.
+7. Selama shift aktif, perangkat memegang lease pada config; `/pos/ui` Odoo diblokir untuk config itu sampai shift ditutup atau lease kedaluwarsa.
 
-Checkout, pembayaran, dan push order belum diimplementasikan. Kode pairing yang
-sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
+Belum diimplementasikan: UI shift buka/tutup, diskon/split payment, retry UI untuk `needs_review`, dan cetak ESC/POS. Kode pairing yang sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
 
 ### Build & ukuran
 
@@ -101,14 +101,14 @@ sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
 ## Test
 
 ```powershell
-# React: unit + component + App integration (14 test)
+# React: unit + component + App integration (19 test)
 pnpm --filter pos-client test
 
-# Tauri/Rust: SQLite + mock HTTP integration (7 test, 1 keyring test ignored)
+# Tauri/Rust: SQLite + mock HTTP integration (10 test, 1 keyring test ignored)
 cd apps/pos-client/src-tauri
 cargo test
 
-# Odoo: HttpCase API suite (pair, auth, config, catalog, order, shift)
+# Odoo: HttpCase API suite (pair, auth, config, catalog, order, shift, lease)
 & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin `
   -c C:\odoo-base\odoo20\odoo.conf -d titikpos `
   --test-tags /pos_sync_api --stop-after-init --http-port=8071
