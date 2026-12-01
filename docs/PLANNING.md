@@ -269,7 +269,10 @@ RBAC di client (menu) + Odoo (record rules per device).
 - SQLite lokal punya `schema_version` + migration; payload order sudah membawa `schema_version`.
 - Release: tag `vX.Y.Z` → GitHub Actions build Windows/macOS/Linux → draft GitHub Release.
 - Auto-update Tauri (`updater`) menyusul setelah code signing/notarization siap; manifest updater harus ditandatangani.
-- Mobile distribution terpisah (Play Store/App Store).
+- Mobile distribution terpisah (Play Store/App Store) dan **belum** masuk workflow desktop saat ini.
+- Prasyarat mobile release: API base URL configurable + HTTPS, secure storage Keychain/Keystore, project Android/iOS + signing, network-security config, dan validasi hardware/UX.
+- Urutan: **Android dulu** (AAB → Play internal testing), lalu iOS (IPA → TestFlight/App Store) karena butuh macOS runner + Apple signing.
+- Tag rilis tetap `vX.Y.Z`; pipeline mobile memakai workflow terpisah dan menaikkan `versionCode` Android / `CFBundleVersion` iOS.
 
 ### 7.4 Backend Odoo (Project A)
 
@@ -654,12 +657,14 @@ Jika ingin dua repo terpisah: bagikan `contract/openapi.yaml` + paket `api-clien
 
 ### Phase 6 — Mobile (≈4+ minggu)
 
+- [ ] T6.0 Prasyarat: API base URL configurable + HTTPS, secure storage Keychain/Keystore, network-security config.
 - [ ] T6.1 Build Android/iOS (Tauri mobile), layout responsif.
 - [ ] T6.2 Printer Bluetooth + kamera scanner.
 - [ ] T6.3 QRIS dinamis (gateway) + bridge EDC native.
-- [ ] T6.4 Distribusi Play Store/App Store.
+- [ ] T6.4 Pipeline release mobile: Android AAB + Play internal testing; iOS IPA + TestFlight.
+- [ ] T6.5 Store listing, review, dan staged rollout.
 
-**Acceptance criteria:** transaksi + cetak di mobile; QRIS sukses; lolos review store.
+**Acceptance criteria:** transaksi + cetak di mobile; QRIS sukses; pipeline signing/upload berjalan; lolos review store.
 
 ### Phase 7 — Reporting, Audit, e-Faktur, Performance (≈3 minggu)
 

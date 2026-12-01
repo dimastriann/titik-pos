@@ -132,6 +132,9 @@ arm64/x64, dan Linux x64, lalu upload ke **draft** GitHub Release. Code signing 
 notarization dan Tauri updater belum aktif; itu langkah berikutnya sebelum rilis
 publik.
 
+Mobile (Android/iOS) belum termasuk workflow ini; rencana dan blocker-nya ada di
+`docs/PLANNING.md` Phase 6.
+
 ## Workflow
 
 Baca [AGENTS.md](AGENTS.md) dan [CONTRIBUTING.md](CONTRIBUTING.md):
