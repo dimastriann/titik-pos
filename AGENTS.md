@@ -45,10 +45,12 @@ docs(mockups): add customer display screen
 
 | Area | Perintah |
 |---|---|
-| Odoo addon | `python -m compileall odoo/addons/pos_sync_api`; Odoo tests `--test-tags` |
-| Client | `pnpm lint && pnpm format:check && pnpm test && pnpm build` |
+| Odoo addon | `ruff check odoo/addons/pos_sync_api && ruff format --check odoo/addons/pos_sync_api`; `python -m compileall`; Odoo tests `--test-tags` |
+| Client | `pnpm biome check .` (lint + format) `&& pnpm test && pnpm build` |
 | Rust | `cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo build` |
 | Contract | Validasi OpenAPI (Schemathesis/Prism) |
+
+Tooling: **Biome** untuk TypeScript/JavaScript, **Ruff** untuk Python (menggantikan ESLint/Prettier/Black/Flake8/isort).
 
 Jika sebuah check belum tersedia, tulis di commit/PR kenapa belum bisa dijalankan.
 

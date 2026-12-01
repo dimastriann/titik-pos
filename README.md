@@ -21,7 +21,7 @@ Offline-first Point of Sale untuk **desktop & mobile** (Tauri 2) dengan **Odoo 2
 | Backend (sekarang) | Odoo 20 CE, Python 3.12, PostgreSQL 17 |
 | Backend (future) | Rust (Axum, SQLx, Redis) |
 | Contract | OpenAPI 3.1 (`contract/`) |
-| Tooling | pnpm, ESLint/Prettier, Vitest/Playwright, cargo fmt/clippy |
+| Tooling | pnpm, Biome (TS/JS), Ruff (Python), Vitest/Playwright, cargo fmt/clippy |
 
 ## Struktur repo
 
@@ -57,8 +57,7 @@ Ikuti [docs/odoo/LOCAL_SETUP.md](docs/odoo/LOCAL_SETUP.md). Ringkasnya:
 & C:\Python312\python.exe -m venv C:\odoo-base\odoo20\venv
 & C:\odoo-base\odoo20\venv\Scripts\python.exe -m pip install -r C:\odoo-base\odoo20\community\requirements.txt
 
-# role + database + init
-powershell -ExecutionPolicy Bypass -File .\scripts\odoo\setup-db.ps1 -InitOdoo -WithDemo
+# role + database + init (lihat docs/odoo/LOCAL_SETUP.md)
 
 # start
 & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin -c C:\odoo-base\odoo20\odoo.conf

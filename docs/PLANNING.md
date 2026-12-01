@@ -294,7 +294,8 @@ RBAC di client (menu) + Odoo (record rules per device).
 | Area | Alat |
 |---|---|
 | Package manager | pnpm (workspace) |
-| Lint/format UI | ESLint + Prettier |
+| Lint/format UI | **Biome** (lint + format) |
+| Lint/format Python | **Ruff** (check + format) |
 | Lint/format Rust | `clippy` + `rustfmt` |
 | Unit test UI | Vitest + Testing Library |
 | E2E desktop | Playwright + `tauri-driver` |
@@ -303,6 +304,8 @@ RBAC di client (menu) + Odoo (record rules per device).
 | Contract test | Schemathesis / Prism (OpenAPI) |
 | Load test | k6 |
 | CI/CD | GitHub Actions |
+
+> Biome menggantikan ESLint+Prettier; Ruff menggantikan Black/Flake8/isort.
 
 ### 7.6 Antrian, middleware & scaling (future)
 

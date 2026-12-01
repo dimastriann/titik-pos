@@ -9,12 +9,13 @@ Terima kasih sudah berkontribusi ke TitikPOS.
 - Python 3.12+
 - PostgreSQL 17
 - Odoo 20 Community (lihat `docs/odoo/LOCAL_SETUP.md`)
+- Biome (TS/JS) + Ruff (Python)
 
 ## Alur kerja
 
 1. Buat branch: `feat/...`, `fix/...`, `docs/...`, `chore/...`.
 2. Implementasi satu slice kecil.
-3. Jalankan lint, format, test, build.
+3. Jalankan lint, format, test, build (Biome/Ruff/cargo).
 4. Commit atomik (Conventional Commits).
 5. Buka PR kecil dan jelaskan perubahan + cara test.
 

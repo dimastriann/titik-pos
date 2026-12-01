@@ -32,10 +32,12 @@ Only stage intended files. Never `git add -A` blindly.
 
 | Area | Command |
 |---|---|
-| Odoo | `python -m compileall odoo/addons/pos_sync_api` + Odoo `--test-tags` |
-| Client | `pnpm lint && pnpm format:check && pnpm test && pnpm build` |
+| Odoo | `ruff check odoo/addons/pos_sync_api && ruff format --check odoo/addons/pos_sync_api` + `python -m compileall` + Odoo `--test-tags` |
+| Client | `pnpm biome check . && pnpm test && pnpm build` |
 | Rust | `cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo build` |
 | Contract | OpenAPI validation (Schemathesis/Prism) |
+
+Tooling: Biome (TS/JS) and Ruff (Python).
 
 If a check is unavailable, document why in the commit/PR.
 

@@ -70,6 +70,10 @@ odoo/addons/pos_sync_api/
 ## Local commands
 
 ```powershell
+# lint/format
+ruff check odoo/addons/pos_sync_api
+ruff format --check odoo/addons/pos_sync_api
+
 # syntax
 & C:\odoo-base\odoo20\venv\Scripts\python.exe -m compileall odoo/addons/pos_sync_api
 
