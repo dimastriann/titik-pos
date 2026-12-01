@@ -157,6 +157,26 @@ impl ApiClient {
             .map_err(CommandError::from)?;
         Ok(())
     }
+
+    pub async fn sync_orders(
+        &self,
+        device_token: &str,
+        orders: &[serde_json::Value],
+    ) -> Result<serde_json::Value, CommandError> {
+        let body = serde_json::json!({ "orders": orders });
+        let response = self
+            .client
+            .post(format!("{}/api/v1/sync/orders", self.base_url))
+            .bearer_auth(device_token)
+            .json(&body)
+            .send()
+            .await?;
+        let response = self.ensure_success(response).await?;
+        response
+            .json::<serde_json::Value>()
+            .await
+            .map_err(CommandError::from)
+    }
 }
 
 #[derive(Debug, Deserialize)]

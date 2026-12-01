@@ -2,9 +2,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use rusqlite::{params, Connection, OptionalExtension};
+use serde_json::json;
 
 use crate::error::CommandError;
-use crate::models::Product;
+use crate::models::{CheckoutRequest, LocalOrder, PendingOrder, Product};
 
 const SCHEMA: &str = r#"
 PRAGMA journal_mode = WAL;
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS products (
     price INTEGER NOT NULL,
     currency TEXT NOT NULL,
     tax_ids TEXT NOT NULL DEFAULT '[]',
+    taxes TEXT NOT NULL DEFAULT '[]',
     category_ids TEXT NOT NULL DEFAULT '[]',
     active INTEGER NOT NULL DEFAULT 1,
     available_in_pos INTEGER NOT NULL DEFAULT 1,
@@ -25,6 +27,44 @@ CREATE TABLE IF NOT EXISTS products (
 CREATE TABLE IF NOT EXISTS app_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS orders (
+    id TEXT PRIMARY KEY,
+    provisional_number TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL,
+    subtotal INTEGER NOT NULL,
+    tax INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    tendered INTEGER NOT NULL,
+    change INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    server_order_id INTEGER,
+    server_name TEXT,
+    sync_error TEXT
+);
+CREATE TABLE IF NOT EXISTS order_lines (
+    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    qty REAL NOT NULL,
+    unit_price INTEGER NOT NULL,
+    tax_ids TEXT NOT NULL DEFAULT '[]',
+    subtotal INTEGER NOT NULL,
+    tax INTEGER NOT NULL,
+    total INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS order_payments (
+    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    payment_method_id INTEGER NOT NULL,
+    method TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    reference TEXT
+);
+CREATE TABLE IF NOT EXISTS outbox (
+    order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+    payload TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT
 );
 "#;
 
@@ -37,6 +77,18 @@ impl Db {
     pub fn open(path: &Path) -> Result<Self, CommandError> {
         let conn = Connection::open(path)?;
         conn.execute_batch(SCHEMA)?;
+        let has_taxes: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('products') WHERE name = 'taxes'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_taxes == 0 {
+            conn.execute(
+                "ALTER TABLE products ADD COLUMN taxes TEXT NOT NULL DEFAULT '[]'",
+                [],
+            )?;
+            conn.execute("DELETE FROM app_meta WHERE key = 'products_cursor'", [])?;
+        }
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
         })
@@ -53,8 +105,8 @@ impl Db {
             let mut stmt = tx.prepare(
                 "INSERT INTO products (
                     id, name, default_code, barcode, price, currency,
-                    tax_ids, category_ids, active, available_in_pos, updated_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                    tax_ids, taxes, category_ids, active, available_in_pos, updated_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
                 ON CONFLICT(id) DO UPDATE SET
                     name = excluded.name,
                     default_code = excluded.default_code,
@@ -62,6 +114,7 @@ impl Db {
                     price = excluded.price,
                     currency = excluded.currency,
                     tax_ids = excluded.tax_ids,
+                    taxes = excluded.taxes,
                     category_ids = excluded.category_ids,
                     active = excluded.active,
                     available_in_pos = excluded.available_in_pos,
@@ -70,6 +123,7 @@ impl Db {
 
             for product in products {
                 let tax_ids = serde_json::to_string(&product.tax_ids)?;
+                let taxes = serde_json::to_string(&product.taxes)?;
                 let category_ids = serde_json::to_string(&product.category_ids)?;
                 stmt.execute(params![
                     product.id,
@@ -79,6 +133,7 @@ impl Db {
                     product.price,
                     product.currency,
                     tax_ids,
+                    taxes,
                     category_ids,
                     if product.active { 1 } else { 0 },
                     if product.available_in_pos { 1 } else { 0 },
@@ -94,7 +149,7 @@ impl Db {
         let conn = self.lock()?;
         let mut stmt = conn.prepare(
             "SELECT id, name, default_code, barcode, price, currency,
-                    tax_ids, category_ids, active, available_in_pos, updated_at
+                    tax_ids, taxes, category_ids, active, available_in_pos, updated_at
              FROM products
              WHERE active = 1 AND available_in_pos = 1
              ORDER BY name COLLATE NOCASE",
@@ -102,7 +157,8 @@ impl Db {
 
         let rows = stmt.query_map([], |row| {
             let tax_ids: String = row.get(6)?;
-            let category_ids: String = row.get(7)?;
+            let taxes: String = row.get(7)?;
+            let category_ids: String = row.get(8)?;
             Ok(Product {
                 id: row.get(0)?,
                 name: row.get(1)?,
@@ -111,10 +167,11 @@ impl Db {
                 price: row.get(4)?,
                 currency: row.get(5)?,
                 tax_ids: serde_json::from_str(&tax_ids).unwrap_or_default(),
+                taxes: serde_json::from_str(&taxes).unwrap_or_default(),
                 category_ids: serde_json::from_str(&category_ids).unwrap_or_default(),
-                active: row.get::<_, i64>(8)? != 0,
-                available_in_pos: row.get::<_, i64>(9)? != 0,
-                updated_at: row.get(10)?,
+                active: row.get::<_, i64>(9)? != 0,
+                available_in_pos: row.get::<_, i64>(10)? != 0,
+                updated_at: row.get(11)?,
             })
         })?;
 
@@ -160,6 +217,231 @@ impl Db {
         .map_err(CommandError::from)
     }
 
+    pub fn create_order(
+        &self,
+        request: &CheckoutRequest,
+        id: &str,
+        outlet: &str,
+        device: &str,
+        created_at: &str,
+    ) -> Result<LocalOrder, CommandError> {
+        if request.lines.is_empty() {
+            return Err(CommandError::new(
+                "VALIDATION",
+                "Order needs at least one line.",
+            ));
+        }
+        if request.payments.is_empty() {
+            return Err(CommandError::new(
+                "VALIDATION",
+                "Order needs at least one payment.",
+            ));
+        }
+        if request.tendered < request.total {
+            return Err(CommandError::new(
+                "VALIDATION",
+                "Tendered amount is less than the order total.",
+            ));
+        }
+
+        let mut conn = self.lock()?;
+        let tx = conn.transaction()?;
+        let sequence: i64 = tx
+            .query_row(
+                "SELECT value FROM app_meta WHERE key = 'receipt_seq'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(0)
+            + 1;
+        tx.execute(
+            "INSERT INTO app_meta (key, value) VALUES ('receipt_seq', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [sequence.to_string()],
+        )?;
+
+        let date = created_at.get(0..10).unwrap_or("").replace('-', "");
+        let provisional_number = format!("PRV-{outlet}-{device}-{date}-{sequence:04}");
+        let change = request.tendered - request.total;
+
+        tx.execute(
+            "INSERT INTO orders (
+                id, provisional_number, status, subtotal, tax, total,
+                tendered, change, created_at
+            ) VALUES (?1, ?2, 'pending', ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                id,
+                provisional_number,
+                request.subtotal,
+                request.tax,
+                request.total,
+                request.tendered,
+                change,
+                created_at,
+            ],
+        )?;
+        {
+            let mut line_stmt = tx.prepare(
+                "INSERT INTO order_lines (
+                    order_id, product_id, name, qty, unit_price,
+                    tax_ids, subtotal, tax, total
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            )?;
+            for line in &request.lines {
+                line_stmt.execute(params![
+                    id,
+                    line.product_id,
+                    line.name,
+                    line.qty,
+                    line.unit_price,
+                    serde_json::to_string(&line.tax_ids)?,
+                    line.subtotal,
+                    line.tax,
+                    line.total,
+                ])?;
+            }
+        }
+        {
+            let mut payment_stmt = tx.prepare(
+                "INSERT INTO order_payments (
+                    order_id, payment_method_id, method, amount, reference
+                ) VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
+            for payment in &request.payments {
+                payment_stmt.execute(params![
+                    id,
+                    payment.payment_method_id,
+                    payment.method,
+                    payment.amount,
+                    payment.reference,
+                ])?;
+            }
+        }
+
+        let payload = json!({
+            "id": id,
+            "lines": request.lines.iter().map(|line| json!({
+                "product_id": line.product_id,
+                "qty": line.qty,
+                "unit_price": line.unit_price,
+                "tax_ids": line.tax_ids,
+            })).collect::<Vec<_>>(),
+            "payments": request.payments.iter().map(|payment| json!({
+                "payment_method_id": payment.payment_method_id,
+                "method": payment.method,
+                "amount": payment.amount,
+                "reference": payment.reference,
+            })).collect::<Vec<_>>(),
+            "totals": {
+                "subtotal": request.subtotal,
+                "tax": request.tax,
+                "total": request.total,
+            },
+        });
+        tx.execute(
+            "INSERT INTO outbox (order_id, payload) VALUES (?1, ?2)",
+            params![id, serde_json::to_string(&payload)?],
+        )?;
+        tx.commit()?;
+
+        Ok(LocalOrder {
+            id: id.to_string(),
+            provisional_number,
+            status: "pending".to_string(),
+            subtotal: request.subtotal,
+            tax: request.tax,
+            total: request.total,
+            tendered: request.tendered,
+            change,
+            created_at: created_at.to_string(),
+        })
+    }
+
+    pub fn pending_orders(&self) -> Result<Vec<PendingOrder>, CommandError> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT outbox.order_id, outbox.payload
+             FROM outbox
+             JOIN orders ON orders.id = outbox.order_id
+             WHERE orders.status = 'pending'
+             ORDER BY orders.created_at",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(PendingOrder {
+                id: row.get(0)?,
+                payload: row.get(1)?,
+            })
+        })?;
+        let mut orders = Vec::new();
+        for order in rows {
+            orders.push(order?);
+        }
+        Ok(orders)
+    }
+
+    pub fn mark_order_synced(
+        &self,
+        id: &str,
+        server_order_id: Option<i64>,
+        server_name: Option<&str>,
+    ) -> Result<(), CommandError> {
+        let mut conn = self.lock()?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "UPDATE orders
+             SET status = 'synced', server_order_id = ?2, server_name = ?3, sync_error = NULL
+             WHERE id = ?1",
+            params![id, server_order_id, server_name],
+        )?;
+        tx.execute("DELETE FROM outbox WHERE order_id = ?1", [id])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn mark_order_needs_review(&self, id: &str, error: &str) -> Result<(), CommandError> {
+        let mut conn = self.lock()?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "UPDATE orders SET status = 'needs_review', sync_error = ?2 WHERE id = ?1",
+            params![id, error],
+        )?;
+        tx.execute("DELETE FROM outbox WHERE order_id = ?1", [id])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn mark_order_sync_error(&self, id: &str, error: &str) -> Result<(), CommandError> {
+        let conn = self.lock()?;
+        conn.execute(
+            "UPDATE outbox
+             SET attempts = attempts + 1, last_error = ?2
+             WHERE order_id = ?1",
+            params![id, error],
+        )?;
+        Ok(())
+    }
+
+    pub fn pending_order_count(&self) -> Result<i64, CommandError> {
+        let conn = self.lock()?;
+        conn.query_row(
+            "SELECT COUNT(*) FROM orders WHERE status = 'pending'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(CommandError::from)
+    }
+
+    pub fn order_status(&self, id: &str) -> Result<Option<String>, CommandError> {
+        let conn = self.lock()?;
+        conn.query_row("SELECT status FROM orders WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(CommandError::from)
+    }
+
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, Connection>, CommandError> {
         self.conn
             .lock()
@@ -170,6 +452,7 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::{CheckoutLine, CheckoutPayment};
 
     fn product(id: i64, name: &str, price: i64) -> Product {
         Product {
@@ -180,10 +463,36 @@ mod tests {
             price,
             currency: "IDR".to_string(),
             tax_ids: vec![5],
+            taxes: vec![],
             category_ids: vec![],
             active: true,
             available_in_pos: true,
             updated_at: "2026-12-01 08:00:00".to_string(),
+        }
+    }
+
+    fn checkout_request() -> CheckoutRequest {
+        CheckoutRequest {
+            lines: vec![CheckoutLine {
+                product_id: 1,
+                name: "Kopi Susu".to_string(),
+                qty: 1.0,
+                unit_price: 2400000,
+                tax_ids: vec![5],
+                subtotal: 2400000,
+                tax: 264000,
+                total: 2664000,
+            }],
+            payments: vec![CheckoutPayment {
+                payment_method_id: 1,
+                method: "cash".to_string(),
+                amount: 2664000,
+                reference: None,
+            }],
+            subtotal: 2400000,
+            tax: 264000,
+            total: 2664000,
+            tendered: 3000000,
         }
     }
 
@@ -212,5 +521,38 @@ mod tests {
         assert_eq!(db.get_meta("cursor").expect("get"), Some("abc".to_string()));
         db.clear_meta("cursor").expect("clear");
         assert_eq!(db.get_meta("cursor").expect("get"), None);
+    }
+
+    #[test]
+    fn creates_local_order_with_outbox_and_receipt_sequence() {
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        let order = db
+            .create_order(
+                &checkout_request(),
+                "order-1",
+                "1",
+                "device-a",
+                "2026-12-01 08:00:00",
+            )
+            .expect("create order");
+
+        assert_eq!(order.provisional_number, "PRV-1-device-a-20261201-0001");
+        assert_eq!(order.status, "pending");
+        assert_eq!(order.change, 336000);
+        assert_eq!(db.pending_order_count().expect("count"), 1);
+        let pending = db.pending_orders().expect("pending");
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].id, "order-1");
+
+        let second = db
+            .create_order(
+                &checkout_request(),
+                "order-2",
+                "1",
+                "device-a",
+                "2026-12-01 08:01:00",
+            )
+            .expect("create second order");
+        assert_eq!(second.provisional_number, "PRV-1-device-a-20261201-0002");
     }
 }

@@ -3,7 +3,7 @@ use serde_json::Value;
 use crate::api::ApiClient;
 use crate::db::Db;
 use crate::error::CommandError;
-use crate::models::{CatalogSyncResult, ConfigEnvelope};
+use crate::models::{CatalogSyncResult, ConfigEnvelope, SyncSummary};
 use crate::task::blocking;
 
 pub(crate) const CONFIG_KEY: &str = "config";
@@ -98,6 +98,67 @@ pub async fn sync_catalog(
     }
 }
 
+pub async fn sync_pending_orders(
+    client: &ApiClient,
+    db: &Db,
+    device_token: &str,
+) -> Result<SyncSummary, CommandError> {
+    let db_handle = db.clone();
+    let pending_orders = blocking(move || db_handle.pending_orders()).await?;
+    let mut synced = 0usize;
+    let mut needs_review = 0usize;
+
+    for order in pending_orders {
+        let payload = serde_json::from_str::<Value>(&order.payload)?;
+        match client.sync_orders(device_token, &[payload]).await {
+            Ok(response) => {
+                let result = response["results"]
+                    .as_array()
+                    .and_then(|results| results.first());
+                let status = result
+                    .and_then(|item| item["status"].as_str())
+                    .unwrap_or("rejected");
+                if status == "accepted" || status == "duplicate" {
+                    let server_order_id = result.and_then(|item| item["server_order_id"].as_i64());
+                    let server_name = result
+                        .and_then(|item| item["server_name"].as_str())
+                        .map(str::to_string);
+                    let db_handle = db.clone();
+                    let id = order.id.clone();
+                    blocking(move || {
+                        db_handle.mark_order_synced(&id, server_order_id, server_name.as_deref())
+                    })
+                    .await?;
+                    synced += 1;
+                } else {
+                    let message = result
+                        .and_then(|item| item["message"].as_str())
+                        .unwrap_or("Order rejected.")
+                        .to_string();
+                    let db_handle = db.clone();
+                    let id = order.id.clone();
+                    blocking(move || db_handle.mark_order_needs_review(&id, &message)).await?;
+                    needs_review += 1;
+                }
+            }
+            Err(err) => {
+                let db_handle = db.clone();
+                let id = order.id.clone();
+                let message = err.message.clone();
+                blocking(move || db_handle.mark_order_sync_error(&id, &message)).await?;
+            }
+        }
+    }
+
+    let db_handle = db.clone();
+    let pending = blocking(move || db_handle.pending_order_count()).await?;
+    Ok(SyncSummary {
+        synced,
+        needs_review,
+        pending: pending as usize,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;
@@ -106,6 +167,32 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::models::{CheckoutLine, CheckoutPayment, CheckoutRequest};
+
+    fn checkout_request() -> CheckoutRequest {
+        CheckoutRequest {
+            lines: vec![CheckoutLine {
+                product_id: 1,
+                name: "Kopi Susu".to_string(),
+                qty: 1.0,
+                unit_price: 2400000,
+                tax_ids: vec![5],
+                subtotal: 2400000,
+                tax: 264000,
+                total: 2664000,
+            }],
+            payments: vec![CheckoutPayment {
+                payment_method_id: 1,
+                method: "cash".to_string(),
+                amount: 2664000,
+                reference: None,
+            }],
+            subtotal: 2400000,
+            tax: 264000,
+            total: 2664000,
+            tendered: 3000000,
+        }
+    }
 
     fn product_json(id: i64, name: &str, price: i64) -> serde_json::Value {
         json!({
@@ -116,6 +203,7 @@ mod tests {
             "price": price,
             "currency": "IDR",
             "tax_ids": [],
+            "taxes": [],
             "category_ids": [],
             "active": true,
             "available_in_pos": true,
@@ -274,5 +362,43 @@ mod tests {
         assert_eq!(result.source, "network");
         assert_eq!(result.data["outlet"]["name"], "Network Outlet");
         assert!(db.get_meta(CONFIG_KEY).expect("cache").is_some());
+    }
+
+    #[tokio::test]
+    async fn sync_pending_orders_marks_accepted_order() {
+        let server = MockServer::start();
+        let sync = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/v1/sync/orders")
+                .header("authorization", "Bearer device-token");
+            then.status(200).json_body(json!({
+                "results": [{
+                    "id": "order-1",
+                    "status": "accepted",
+                    "server_order_id": 42,
+                    "server_name": "POS/0042",
+                    "state": "paid"
+                }]
+            }));
+        });
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        db.create_order(
+            &checkout_request(),
+            "order-1",
+            "1",
+            "device-a",
+            "2026-12-01 08:00:00",
+        )
+        .expect("create order");
+        let client = ApiClient::new(server.base_url());
+
+        let summary = sync_pending_orders(&client, &db, "device-token")
+            .await
+            .expect("sync");
+        assert_eq!(summary.synced, 1);
+        assert_eq!(summary.needs_review, 0);
+        assert_eq!(summary.pending, 0);
+        assert!(db.pending_orders().expect("pending").is_empty());
+        sync.assert();
     }
 }

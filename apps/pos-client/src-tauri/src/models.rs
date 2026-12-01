@@ -26,6 +26,16 @@ pub struct PairResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Tax {
+    pub id: i64,
+    pub name: String,
+    pub amount: f64,
+    pub amount_type: String,
+    pub price_include: bool,
+    pub include_base_amount: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Product {
     pub id: i64,
     pub name: String,
@@ -34,6 +44,7 @@ pub struct Product {
     pub price: i64,
     pub currency: String,
     pub tax_ids: Vec<i64>,
+    pub taxes: Vec<Tax>,
     pub category_ids: Vec<i64>,
     pub active: bool,
     pub available_in_pos: bool,
@@ -59,4 +70,60 @@ pub struct CatalogSyncResult {
     pub pages: u32,
     pub cursor: Option<String>,
     pub total: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CheckoutLine {
+    pub product_id: i64,
+    pub name: String,
+    pub qty: f64,
+    pub unit_price: i64,
+    pub tax_ids: Vec<i64>,
+    pub subtotal: i64,
+    pub tax: i64,
+    pub total: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CheckoutPayment {
+    pub payment_method_id: i64,
+    pub method: String,
+    pub amount: i64,
+    pub reference: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CheckoutRequest {
+    pub lines: Vec<CheckoutLine>,
+    pub payments: Vec<CheckoutPayment>,
+    pub subtotal: i64,
+    pub tax: i64,
+    pub total: i64,
+    pub tendered: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LocalOrder {
+    pub id: String,
+    pub provisional_number: String,
+    pub status: String,
+    pub subtotal: i64,
+    pub tax: i64,
+    pub total: i64,
+    pub tendered: i64,
+    pub change: i64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SyncSummary {
+    pub synced: usize,
+    pub needs_review: usize,
+    pub pending: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct PendingOrder {
+    pub id: String,
+    pub payload: String,
 }

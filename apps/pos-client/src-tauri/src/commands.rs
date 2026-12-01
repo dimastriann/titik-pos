@@ -1,10 +1,15 @@
+use chrono::Utc;
 use serde_json::Value;
 use tauri::State;
+use uuid::Uuid;
 
 use crate::api::ApiClient;
 use crate::db::Db;
 use crate::error::CommandError;
-use crate::models::{CatalogSyncResult, ConfigEnvelope, DeviceSession, Product, StoredSession};
+use crate::models::{
+    CatalogSyncResult, CheckoutRequest, ConfigEnvelope, DeviceSession, LocalOrder, Product,
+    StoredSession, SyncSummary,
+};
 use crate::secrets;
 use crate::sync;
 use crate::task::blocking;
@@ -70,4 +75,45 @@ pub async fn sync_catalog(db: State<'_, Db>) -> Result<CatalogSyncResult, Comman
 pub async fn list_products(db: State<'_, Db>) -> Result<Vec<Product>, CommandError> {
     let db = db.inner().clone();
     blocking(move || db.list_products()).await
+}
+
+#[tauri::command]
+pub async fn checkout_order(
+    request: CheckoutRequest,
+    db: State<'_, Db>,
+) -> Result<LocalOrder, CommandError> {
+    let session = require_session()?;
+    let db_handle = db.inner().clone();
+    let outlet = blocking({
+        let db_handle = db_handle.clone();
+        move || {
+            let outlet = db_handle
+                .get_meta("config")?
+                .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+                .and_then(|config| config["outlet"]["id"].as_i64())
+                .map(|id| id.to_string())
+                .unwrap_or_else(|| "0".to_string());
+            Ok(outlet)
+        }
+    })
+    .await?;
+    let device = session.device_uuid.chars().take(8).collect::<String>();
+    let id = Uuid::now_v7().to_string();
+    let created_at = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    blocking(move || db_handle.create_order(&request, &id, &outlet, &device, &created_at)).await
+}
+
+#[tauri::command]
+pub async fn sync_pending_orders(db: State<'_, Db>) -> Result<SyncSummary, CommandError> {
+    let session = require_session()?;
+    sync::sync_pending_orders(&ApiClient::default(), db.inner(), &session.device_token).await
+}
+
+#[tauri::command]
+pub async fn get_order_status(
+    order_id: String,
+    db: State<'_, Db>,
+) -> Result<Option<String>, CommandError> {
+    let db = db.inner().clone();
+    blocking(move || db.order_status(&order_id)).await
 }
