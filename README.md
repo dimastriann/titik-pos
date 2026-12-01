@@ -22,7 +22,7 @@ Offline-first Point of Sale untuk **desktop & mobile** (Tauri 2) dengan **Odoo 2
 | Backend (sekarang) | Odoo 20 CE, Python 3.12, PostgreSQL 17 |
 | Backend (future) | Rust (Axum, SQLx, Redis) |
 | Contract | OpenAPI 3.1 (`contract/`) |
-| Tooling | pnpm, Biome (TS/JS), Ruff (Python), Vitest/Playwright, cargo fmt/clippy |
+| Tooling | pnpm, Biome (TS/JS), Ruff (Python), Vitest + Testing Library, cargo fmt/clippy |
 
 ## Struktur repo
 
@@ -97,6 +97,26 @@ sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
 - Bersihkan dengan `cargo clean`; ukuran rilis dijaga lewat profile release (`opt-level = "z"`, LTO, `strip`, `panic = "abort"`).
 - Windows memakai WebView2 `downloadBootstrapper`, bukan offline installer, agar installer tetap kecil.
 
+## Test
+
+```powershell
+# React: unit + component + App integration (14 test)
+pnpm --filter pos-client test
+
+# Tauri/Rust: SQLite + mock HTTP integration (7 test, 1 keyring test ignored)
+cd apps/pos-client/src-tauri
+cargo test
+
+# Odoo: HttpCase API suite (pair, auth, config, catalog, order, shift)
+& C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin `
+  -c C:\odoo-base\odoo20\odoo.conf -d titikpos `
+  --test-tags /pos_sync_api --stop-after-init --http-port=8071
+```
+
+Odoo tests memakai DB dev; hentikan server di port 8069 dulu (atau pakai DB terpisah).
+Playwright E2E sengaja ditunda. CI (`.github/workflows/ci.yml`) menjalankan client,
+Rust, dan lint Odoo; suite Odoo dijalankan lokal karena butuh runtime Odoo 20.
+
 ## Workflow
 
 Baca [AGENTS.md](AGENTS.md) dan [CONTRIBUTING.md](CONTRIBUTING.md):
@@ -109,4 +129,4 @@ Baca [AGENTS.md](AGENTS.md) dan [CONTRIBUTING.md](CONTRIBUTING.md):
 
 ## License
 
-Belum ada lisensi (all rights reserved) sampai diputuskan. Jangan gunakan ulang tanpa izin.
+MIT — lihat [LICENSE](LICENSE). Copyright (c) 2026 TitikPOS contributors.
