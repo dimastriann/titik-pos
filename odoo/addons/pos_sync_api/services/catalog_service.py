@@ -41,6 +41,17 @@ def _serialize(product, currency):
         "price": int(round(product.lst_price * factor)),
         "currency": currency.name,
         "tax_ids": product.taxes_id.ids,
+        "taxes": [
+            {
+                "id": tax.id,
+                "name": tax.name,
+                "amount": tax.amount,
+                "amount_type": tax.amount_type,
+                "price_include": tax.price_include,
+                "include_base_amount": tax.include_base_amount,
+            }
+            for tax in product.taxes_id
+        ],
         "category_ids": product.pos_categ_ids.ids,
         "active": product.active,
         "available_in_pos": product.available_in_pos,

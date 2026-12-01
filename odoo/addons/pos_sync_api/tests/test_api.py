@@ -208,6 +208,7 @@ class TestPosSyncApi(HttpCase):
             1,
             f"first_cursor={first_cursor!r} delta={delta!r} product={self.product.id}",
         )
+        self.assertIn("taxes", changed[0])
         expected_price = int(round(12500.0 * 10**self.currency.decimal_places))
         self.assertEqual(changed[0]["price"], expected_price)
 

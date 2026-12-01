@@ -412,6 +412,7 @@ components:
         - price
         - currency
         - tax_ids
+        - taxes
         - category_ids
         - active
         - available_in_pos
@@ -436,6 +437,10 @@ components:
           type: array
           items:
             type: integer
+        taxes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tax"
         category_ids:
           type: array
           items:
@@ -448,6 +453,23 @@ components:
           type: string
           description: Odoo write_date timestamp (UTC, "YYYY-MM-DD HH:MM:SS").
           example: "2026-12-01 07:28:47"
+    Tax:
+      type: object
+      required: [id, name, amount, amount_type, price_include, include_base_amount]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        amount:
+          type: number
+        amount_type:
+          type: string
+          enum: [percent, fixed, division]
+        price_include:
+          type: boolean
+        include_base_amount:
+          type: boolean
     CatalogPage:
       type: object
       required: [items, has_more]
