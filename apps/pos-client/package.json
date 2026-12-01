@@ -13,9 +13,11 @@
     "format": "biome format --write ."
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
     "@tauri-apps/api": "^2.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0",
