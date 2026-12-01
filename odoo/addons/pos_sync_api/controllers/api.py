@@ -1,9 +1,17 @@
+import json
 import logging
 
 from odoo import http
 from odoo.http import request
 
 _logger = logging.getLogger(__name__)
+
+
+def _json_error(code, message, status=400):
+    return request.make_json_response(
+        {"error": {"code": code, "message": message, "details": {}}},
+        status=status,
+    )
 
 
 class TitikPOSApi(http.Controller):
@@ -23,3 +31,84 @@ class TitikPOSApi(http.Controller):
                 "version": "20.0.1.0.0",
             }
         )
+
+    @http.route(
+        "/api/v1/auth/pair",
+        type="http",
+        auth="none",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+    )
+    def pair(self, **kwargs):
+        try:
+            body = json.loads(request.httprequest.get_data(as_text=True) or "{}")
+        except ValueError:
+            return _json_error("VALIDATION", "Invalid JSON body.")
+
+        pairing_code = (body.get("pairing_code") or "").strip().upper()
+        if not pairing_code:
+            return _json_error("VALIDATION", "pairing_code is required.")
+
+        result, error = request.env["pos.sync.device"].sudo().pair(pairing_code, body.get("device_info"))
+        if error == "INVALID_PAIRING_CODE":
+            return _json_error(error, "Pairing code is invalid or already used.", status=404)
+        if error == "PAIRING_CODE_EXPIRED":
+            return _json_error(error, "Pairing code has expired.", status=410)
+
+        device = result["device"]
+        return request.make_json_response(
+            {
+                "device_uuid": device.device_uuid,
+                "device_token": result["token"],
+            }
+        )
+
+    @http.route(
+        "/api/v1/config",
+        type="http",
+        auth="none",
+        methods=["GET"],
+        csrf=False,
+        save_session=False,
+    )
+    def config(self, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+
+        config = device.pos_config_id
+        currency = config.currency_id
+        return request.make_json_response(
+            {
+                "outlet": {"id": config.id, "name": config.name},
+                "pos_config": {"id": config.id, "name": config.name, "uuid": config.uuid},
+                "currency": {
+                    "id": currency.id,
+                    "name": currency.name,
+                    "symbol": currency.symbol,
+                    "decimal_places": currency.decimal_places,
+                },
+                "payment_methods": [
+                    {"id": pm.id, "name": pm.name, "type": pm.type} for pm in config.payment_method_ids
+                ],
+                "tax_config": {
+                    "price_include": config.iface_tax_included == "total",
+                    "display": config.iface_tax_included,
+                },
+                "user": {
+                    "id": device.user_id.id,
+                    "name": device.user_id.name,
+                    "login": device.user_id.login,
+                },
+            }
+        )
+
+    def _authenticate_device(self):
+        header = request.httprequest.headers.get("Authorization", "")
+        if not header.startswith("Bearer "):
+            return None
+        token = header[7:].strip()
+        if not token:
+            return None
+        return request.env["pos.sync.device"].sudo().authenticate(token)
