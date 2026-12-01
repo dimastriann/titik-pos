@@ -48,7 +48,7 @@ docs(mockups): add customer display screen
 | Odoo addon | `ruff check odoo/addons/pos_sync_api && ruff format --check odoo/addons/pos_sync_api`; `python -m compileall`; Odoo tests `--test-tags` |
 | Client | `pnpm biome check .` (lint + format) `&& pnpm test && pnpm build` |
 | Rust | `cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo build` |
-| Contract | Validasi OpenAPI (Schemathesis/Prism) |
+| Contract | `openapi-spec-validator contract/openapi.yaml`; Schemathesis/Prism |
 
 Tooling: **Biome** untuk TypeScript/JavaScript, **Ruff** untuk Python (menggantikan ESLint/Prettier/Black/Flake8/isort).
 

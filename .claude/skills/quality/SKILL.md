@@ -35,7 +35,7 @@ Only stage intended files. Never `git add -A` blindly.
 | Odoo | `ruff check odoo/addons/pos_sync_api && ruff format --check odoo/addons/pos_sync_api` + `python -m compileall` + Odoo `--test-tags` |
 | Client | `pnpm biome check . && pnpm test && pnpm build` |
 | Rust | `cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo build` |
-| Contract | OpenAPI validation (Schemathesis/Prism) |
+| Contract | `openapi-spec-validator contract/openapi.yaml`; Schemathesis/Prism |
 
 Tooling: Biome (TS/JS) and Ruff (Python).
 

@@ -44,7 +44,7 @@ Codes: `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION`, `IDEMPOTENCY_CONFLICT`,
 
 ## Validation
 
-- OpenAPI 3.1 valid.
+- `openapi-spec-validator contract/openapi.yaml`.
 - Contract tests (Schemathesis/Prism) for request/response.
 - Golden payloads for order push and catalog delta.
 - Error codes covered by tests.
