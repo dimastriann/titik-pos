@@ -159,6 +159,82 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/sync/shifts/open:
+    post:
+      tags: [Sync]
+      operationId: openShift
+      summary: Open (or reuse) the device POS session
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShiftOpenRequest"
+      responses:
+        "200":
+          description: Session opened or already open.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftOpenResponse"
+        "400":
+          description: Invalid JSON or missing opening balance.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid device token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Session cannot be opened in its current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/sync/shifts/close:
+    post:
+      tags: [Sync]
+      operationId: closeShift
+      summary: Close the device POS session
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShiftCloseRequest"
+      responses:
+        "200":
+          description: Session closed with closing control data.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftCloseResponse"
+        "400":
+          description: Invalid JSON or payment_methods shape.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid device token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: No open session or closing failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   securitySchemes:
     bearerAuth:
@@ -499,3 +575,82 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SyncOrderResult"
+    ShiftSession:
+      type: object
+      required: [id, name, state, config_id, currency]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        state:
+          type: string
+          enum: [opening_control, opened, closing_control, closed]
+        config_id:
+          type: integer
+        currency:
+          type: string
+    ShiftOpenRequest:
+      type: object
+      required: [opening_balance]
+      properties:
+        opening_balance:
+          type: integer
+          description: Opening cash in integer minor units.
+          example: 50000000
+        notes:
+          type: string
+        session_uuid:
+          type: string
+    ShiftOpenResponse:
+      type: object
+      required: [status, session]
+      properties:
+        status:
+          type: string
+          enum: [opened, already_open]
+        session_uuid:
+          type:
+            - string
+            - "null"
+        session:
+          $ref: "#/components/schemas/ShiftSession"
+    ShiftClosingMethod:
+      type: object
+      required: [payment_method_id, amount]
+      properties:
+        payment_method_id:
+          type: integer
+        amount:
+          type: integer
+          description: Counted amount in integer minor units.
+    ShiftCloseRequest:
+      type: object
+      properties:
+        counted_cash:
+          type: integer
+          description: Counted cash in integer minor units.
+        payment_methods:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShiftClosingMethod"
+        session_uuid:
+          type: string
+    ShiftClosingData:
+      type: object
+      additionalProperties: true
+    ShiftCloseResponse:
+      type: object
+      required: [status, session]
+      properties:
+        status:
+          type: string
+          const: closed
+        session_uuid:
+          type:
+            - string
+            - "null"
+        session:
+          $ref: "#/components/schemas/ShiftSession"
+        closing:
+          $ref: "#/components/schemas/ShiftClosingData"
