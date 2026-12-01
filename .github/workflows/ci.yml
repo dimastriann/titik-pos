@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.25.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec biome check .
+      - run: pnpm --filter pos-client test
+      - run: pnpm --filter pos-client build
+
+  rust:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.25.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter pos-client build
+      - run: cargo fmt --check
+        working-directory: apps/pos-client/src-tauri
+      - run: cargo clippy -- -D warnings
+        working-directory: apps/pos-client/src-tauri
+      - run: cargo test
+        working-directory: apps/pos-client/src-tauri
+      - run: cargo build
+        working-directory: apps/pos-client/src-tauri
+
+  odoo-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check odoo/addons/pos_sync_api
+      - run: ruff format --check odoo/addons/pos_sync_api
+      - run: python -m compileall -q odoo/addons/pos_sync_api
