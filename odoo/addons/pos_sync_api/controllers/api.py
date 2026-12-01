@@ -2,9 +2,10 @@ import json
 import logging
 
 from odoo import http
+from odoo.exceptions import UserError, ValidationError
 from odoo.http import request
 
-from ..services import catalog_service, order_service
+from ..services import catalog_service, order_service, session_service
 
 _logger = logging.getLogger(__name__)
 
@@ -151,6 +152,74 @@ class TitikPOSApi(http.Controller):
         if not isinstance(orders, list) or not orders:
             return _json_error("VALIDATION", "orders must be a non-empty list.")
         return request.make_json_response(order_service.sync_orders(request.env, device, orders))
+
+    @http.route(
+        "/api/v1/sync/shifts/open",
+        type="http",
+        auth="none",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+    )
+    def shift_open(self, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        try:
+            body = json.loads(request.httprequest.get_data(as_text=True) or "{}")
+        except ValueError:
+            return _json_error("VALIDATION", "Invalid JSON body.")
+        opening_balance = body.get("opening_balance")
+        if opening_balance is None:
+            return _json_error("VALIDATION", "opening_balance is required.")
+        try:
+            data = session_service.open_shift(
+                request.env,
+                device,
+                opening_balance,
+                body.get("notes"),
+                body.get("session_uuid"),
+            )
+        except (UserError, ValidationError, ValueError) as exc:
+            return _json_error("SHIFT_ERROR", str(exc), status=409)
+        except Exception:  # noqa: BLE001
+            _logger.exception("Shift open failed")
+            return _json_error("SERVER_ERROR", "Unexpected error while opening shift.", status=500)
+        return request.make_json_response(data)
+
+    @http.route(
+        "/api/v1/sync/shifts/close",
+        type="http",
+        auth="none",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+    )
+    def shift_close(self, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        try:
+            body = json.loads(request.httprequest.get_data(as_text=True) or "{}")
+        except ValueError:
+            return _json_error("VALIDATION", "Invalid JSON body.")
+        payment_methods = body.get("payment_methods") or []
+        if not isinstance(payment_methods, list) or not all(isinstance(item, dict) for item in payment_methods):
+            return _json_error("VALIDATION", "payment_methods must be a list of objects.")
+        try:
+            data = session_service.close_shift(
+                request.env,
+                device,
+                body.get("counted_cash"),
+                payment_methods,
+                body.get("session_uuid"),
+            )
+        except (UserError, ValidationError, ValueError) as exc:
+            return _json_error("SHIFT_ERROR", str(exc), status=409)
+        except Exception:  # noqa: BLE001
+            _logger.exception("Shift close failed")
+            return _json_error("SERVER_ERROR", "Unexpected error while closing shift.", status=500)
+        return request.make_json_response(data)
 
     def _authenticate_device(self):
         header = request.httprequest.headers.get("Authorization", "")

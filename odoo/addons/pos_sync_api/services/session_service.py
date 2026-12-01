@@ -1,0 +1,69 @@
+def _to_major(value, currency):
+    return float(value or 0) / (10**currency.decimal_places)
+
+
+def _session_env(env, device):
+    return env["pos.session"].with_user(device.user_id.id).sudo().env
+
+
+def _session_payload(session):
+    return {
+        "id": session.id,
+        "name": session.name,
+        "state": session.state,
+        "config_id": session.config_id.id,
+        "currency": session.currency_id.name,
+    }
+
+
+def open_shift(env, device, opening_balance, notes=None, session_uuid=None):
+    user_env = _session_env(env, device)
+    config = user_env["pos.config"].browse(device.pos_config_id.id)
+    session = config.current_session_id
+    if not session:
+        config.open_session_if_not_opened()
+        session = config.current_session_id
+    if not session:
+        raise ValueError("SESSION_OPEN_FAILED: unable to open a POS session.")
+
+    if session.state == "opening_control":
+        session.set_opening_control(_to_major(opening_balance, config.currency_id), notes or "")
+        status = "opened"
+    elif session.state == "opened":
+        status = "already_open"
+    else:
+        raise ValueError(f"SESSION_STATE_INVALID: session is {session.state}.")
+
+    return {"status": status, "session_uuid": session_uuid, "session": _session_payload(session)}
+
+
+def close_shift(env, device, counted_cash=None, payment_methods=None, session_uuid=None):
+    user_env = _session_env(env, device)
+    config = user_env["pos.config"].browse(device.pos_config_id.id)
+    session = config.current_session_id
+    if not session or session.state != "opened":
+        raise ValueError("SESSION_CLOSED: no open POS session for this device.")
+
+    currency = config.currency_id
+    closing = {}
+    cash_method = config._get_cash_payment_method()
+    if counted_cash is not None and cash_method:
+        closing[str(cash_method.id)] = _to_major(counted_cash, currency)
+    for item in payment_methods or []:
+        method_id = item.get("payment_method_id")
+        if not method_id:
+            continue
+        closing[str(int(method_id))] = _to_major(item.get("amount"), currency)
+
+    closing_data = session.get_closing_control_data()
+    result = session.close_session_from_ui(closing)
+    if not result or not result.get("status"):
+        reason = (result or {}).get("message") or "Unable to close session."
+        raise ValueError(f"SESSION_CLOSE_FAILED: {reason}")
+
+    return {
+        "status": "closed",
+        "session_uuid": session_uuid,
+        "session": _session_payload(session),
+        "closing": closing_data,
+    }
