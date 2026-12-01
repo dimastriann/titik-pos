@@ -6,11 +6,21 @@ from odoo import fields
 MAX_LIMIT = 500
 
 
-def encode_cursor(record):
+def _record_write_date(record):
+    write_date = record.write_date.replace(microsecond=0)
+    template_date = record.product_tmpl_id.write_date
+    if template_date:
+        template_date = template_date.replace(microsecond=0)
+        if template_date > write_date:
+            return template_date
+    return write_date
+
+
+def encode_cursor(write_date, record_id):
     payload = {
         "v": 1,
-        "write_date": fields.Datetime.to_string(record.write_date),
-        "id": record.id,
+        "write_date": fields.Datetime.to_string(write_date),
+        "id": record_id,
     }
     return base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode().rstrip("=")
 
@@ -34,7 +44,7 @@ def _serialize(product, currency):
         "category_ids": product.pos_categ_ids.ids,
         "active": product.active,
         "available_in_pos": product.available_in_pos,
-        "updated_at": fields.Datetime.to_string(product.write_date),
+        "updated_at": fields.Datetime.to_string(_record_write_date(product)),
     }
 
 
@@ -45,20 +55,15 @@ def get_products(env, since=None, limit=100, currency=None):
 
     if since:
         write_date, last_id = decode_cursor(since)
-        domain = [
-            "|",
-            ("write_date", ">", write_date),
-            "&",
-            ("write_date", "=", write_date),
-            ("id", ">", last_id),
-        ]
+        records = Product.search([])
+        records = records.filtered(lambda record: (_record_write_date(record), record.id) > (write_date, last_id))
     else:
-        domain = [("available_in_pos", "=", True), ("active", "=", True)]
+        records = Product.search([("available_in_pos", "=", True), ("active", "=", True)])
 
-    records = Product.search(domain, order="write_date asc, id asc", limit=limit + 1)
+    records = sorted(records, key=lambda record: (_record_write_date(record), record.id))
     has_more = len(records) > limit
     records = records[:limit]
 
     items = [_serialize(product, currency) for product in records]
-    next_cursor = encode_cursor(records[-1]) if records else since
+    next_cursor = encode_cursor(_record_write_date(records[-1]), records[-1].id) if records else since
     return {"items": items, "next_cursor": next_cursor, "has_more": has_more}

@@ -1,0 +1,261 @@
+import secrets
+import uuid
+
+from odoo import Command
+from odoo.tests import HttpCase, tagged
+
+
+@tagged("post_install", "-at_install")
+class TestPosSyncApi(HttpCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.set_registry_readonly_mode(False)
+        cls.company = cls.env.company
+        cls.currency = cls.company.currency_id
+        cls.user = cls.env.ref("base.user_admin", raise_if_not_found=False) or cls.env.user
+        group = cls.env.ref("point_of_sale.group_pos_manager", raise_if_not_found=False)
+        if group:
+            cls.user.write({"group_ids": [Command.link(group.id)]})
+
+        suffix = secrets.token_hex(3).upper()
+        cash_journal = cls.env["account.journal"].create(
+            {
+                "name": f"TitikPOS Test Cash {suffix}",
+                "type": "cash",
+                "code": f"T{suffix[:2]}",
+                "company_id": cls.company.id,
+            }
+        )
+        cls.payment_method = cls.env["pos.payment.method"].create(
+            {
+                "name": f"TitikPOS Test Cash {suffix}",
+                "type": "cash",
+                "journal_id": cash_journal.id,
+                "company_id": cls.company.id,
+            }
+        )
+
+        cls.sale_journal = cls.env["account.journal"].search(
+            [("type", "=", "sale"), ("company_id", "=", cls.company.id)], limit=1
+        )
+        if not cls.sale_journal:
+            cls.sale_journal = cls.env["account.journal"].create(
+                {
+                    "name": f"TitikPOS Test Sales {suffix}",
+                    "type": "sale",
+                    "code": f"S{suffix[:2]}",
+                    "company_id": cls.company.id,
+                }
+            )
+
+        cls.pos_config = cls.env["pos.config"].create(
+            {
+                "name": f"TitikPOS Test Config {suffix}",
+                "company_id": cls.company.id,
+                "currency_id": cls.currency.id,
+                "journal_id": cls.sale_journal.id,
+                "payment_method_ids": [Command.set([cls.payment_method.id])],
+            }
+        )
+
+        cls.product = cls.env["product.product"].create(
+            {
+                "name": f"TitikPOS Test Coffee {secrets.token_hex(3)}",
+                "list_price": 10000.0,
+                "type": "consu",
+                "sale_ok": True,
+                "available_in_pos": True,
+                "taxes_id": [Command.clear()],
+            }
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.pos_config.invalidate_recordset()
+        self.pos_config.open_session_if_not_opened()
+        session = self.pos_config.current_session_id
+        if session.state == "opening_control":
+            session.set_opening_control(0, "TitikPOS test")
+
+        self.pairing_code = secrets.token_hex(4).upper()
+        self.device = self.env["pos.sync.device"].create(
+            {
+                "name": f"TitikPOS Test Device {self.pairing_code}",
+                "user_id": self.user.id,
+                "pos_config_id": self.pos_config.id,
+                "pairing_code": self.pairing_code,
+            }
+        )
+
+    def _pair(self):
+        response = self.url_open(
+            "/api/v1/auth/pair",
+            json={"pairing_code": self.pairing_code, "device_info": {"source": "test"}},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertTrue(payload["device_token"])
+        self.assertTrue(payload["device_uuid"])
+        return payload
+
+    def _headers(self, token):
+        return {"Authorization": f"Bearer {token}"}
+
+    def _get(self, path, token, params=None):
+        response = self.url_open(path, headers=self._headers(token), params=params)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def test_health(self):
+        response = self.url_open("/api/v1/health")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["service"], "pos_sync_api")
+
+    def test_pair_config_and_single_use(self):
+        pair = self._pair()
+        config = self._get("/api/v1/config", pair["device_token"])
+        self.assertEqual(config["outlet"]["id"], self.pos_config.id)
+        self.assertEqual(config["currency"]["name"], self.currency.name)
+        self.assertIn(self.payment_method.id, [item["id"] for item in config["payment_methods"]])
+
+        response = self.url_open("/api/v1/auth/pair", json={"pairing_code": self.pairing_code})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["error"]["code"], "INVALID_PAIRING_CODE")
+
+    def test_config_requires_token(self):
+        response = self.url_open("/api/v1/config")
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["error"]["code"], "UNAUTHORIZED")
+
+    def test_catalog_pagination_and_delta(self):
+        pair = self._pair()
+        token = pair["device_token"]
+        cursor = None
+        seen = []
+        last_cursor = None
+        first_cursor = None
+        pages = 0
+
+        while True:
+            params = {"limit": 2}
+            if cursor:
+                params["since"] = cursor
+            page = self._get("/api/v1/catalog/products", token, params=params)
+            seen.extend(item["id"] for item in page["items"])
+            last_cursor = page["next_cursor"]
+            if first_cursor is None:
+                first_cursor = last_cursor
+            pages += 1
+            self.assertLess(pages, 100)
+            if not page["has_more"]:
+                break
+            self.assertTrue(last_cursor)
+            self.assertNotEqual(last_cursor, cursor)
+            cursor = last_cursor
+
+        self.assertIn(self.product.id, seen)
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertTrue(first_cursor)
+
+        self.product.write({"list_price": 12500.0})
+        self.env.flush_all()
+        delta = self._get(
+            "/api/v1/catalog/products",
+            token,
+            params={"since": first_cursor, "limit": 500},
+        )
+        changed = [item for item in delta["items"] if item["id"] == self.product.id]
+        self.assertEqual(
+            len(changed),
+            1,
+            f"first_cursor={first_cursor!r} delta={delta!r} product={self.product.id}",
+        )
+        expected_price = int(round(12500.0 * 10**self.currency.decimal_places))
+        self.assertEqual(changed[0]["price"], expected_price)
+
+    def test_catalog_invalid_limit(self):
+        pair = self._pair()
+        response = self.url_open(
+            "/api/v1/catalog/products",
+            headers=self._headers(pair["device_token"]),
+            params={"limit": "not-a-number"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"]["code"], "VALIDATION")
+
+    def test_sync_order_is_idempotent(self):
+        pair = self._pair()
+        token = pair["device_token"]
+        order_uuid = str(uuid.uuid4())
+        amount = int(round(10000.0 * 10**self.currency.decimal_places))
+        payload = {
+            "orders": [
+                {
+                    "id": order_uuid,
+                    "lines": [
+                        {
+                            "product_id": self.product.id,
+                            "qty": 1,
+                            "unit_price": amount,
+                            "tax_ids": [],
+                        }
+                    ],
+                    "payments": [
+                        {
+                            "payment_method_id": self.payment_method.id,
+                            "amount": amount,
+                            "method": "cash",
+                        }
+                    ],
+                    "totals": {"total": amount, "tax": 0},
+                }
+            ]
+        }
+
+        first = self.url_open("/api/v1/sync/orders", json=payload, headers=self._headers(token))
+        self.assertEqual(first.status_code, 200, first.text)
+        first_result = first.json()["results"][0]
+        self.assertEqual(first_result["status"], "accepted")
+        self.assertTrue(first_result["server_name"])
+
+        second = self.url_open("/api/v1/sync/orders", json=payload, headers=self._headers(token))
+        self.assertEqual(second.status_code, 200, second.text)
+        second_result = second.json()["results"][0]
+        self.assertEqual(second_result["status"], "duplicate")
+        self.assertEqual(second_result["server_order_id"], first_result["server_order_id"])
+        self.assertEqual(
+            self.env["pos.order"].search_count([("uuid", "=", order_uuid)]),
+            1,
+        )
+
+    def test_shift_open_close(self):
+        pair = self._pair()
+        token = pair["device_token"]
+        session_uuid = str(uuid.uuid4())
+
+        opened = self.url_open(
+            "/api/v1/sync/shifts/open",
+            json={"opening_balance": 0, "session_uuid": session_uuid},
+            headers=self._headers(token),
+        )
+        self.assertEqual(opened.status_code, 200, opened.text)
+        self.assertIn(opened.json()["status"], ("opened", "already_open"))
+
+        closed = self.url_open(
+            "/api/v1/sync/shifts/close",
+            json={"counted_cash": 0, "payment_methods": [], "session_uuid": session_uuid},
+            headers=self._headers(token),
+        )
+        self.assertEqual(closed.status_code, 200, closed.text)
+        self.assertEqual(closed.json()["status"], "closed")
+
+        reopened = self.url_open(
+            "/api/v1/sync/shifts/open",
+            json={"opening_balance": 0, "session_uuid": str(uuid.uuid4())},
+            headers=self._headers(token),
+        )
+        self.assertEqual(reopened.status_code, 200, reopened.text)
+        self.assertEqual(reopened.json()["status"], "opened")
