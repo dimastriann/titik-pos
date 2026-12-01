@@ -11,6 +11,7 @@ const coffee: Product = {
   price: 2400000,
   currency: "IDR",
   tax_ids: [5],
+  taxes: [],
   category_ids: [],
   active: true,
   available_in_pos: true,

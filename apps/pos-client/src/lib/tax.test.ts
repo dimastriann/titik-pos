@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+
+import type { Tax } from "./api";
+import { calculateCartTotals, calculateLineTotals } from "./tax";
+
+const ppn: Tax = {
+  id: 5,
+  name: "PPN 11%",
+  amount: 11,
+  amount_type: "percent",
+  price_include: false,
+  include_base_amount: false,
+};
+
+const includedPpn: Tax = {
+  ...ppn,
+  price_include: true,
+};
+
+describe("tax totals", () => {
+  it("adds exclusive tax per line", () => {
+    const line = { product: { price: 2400000, taxes: [ppn] }, qty: 2 };
+    expect(calculateLineTotals(line, 2)).toEqual({
+      subtotal: 4800000,
+      tax: 528000,
+      total: 5328000,
+    });
+  });
+
+  it("extracts inclusive tax from the gross price", () => {
+    const line = { product: { price: 2400000, taxes: [includedPpn] }, qty: 1 };
+    expect(calculateLineTotals(line, 2)).toEqual({
+      subtotal: 2162162,
+      tax: 237838,
+      total: 2400000,
+    });
+  });
+
+  it("aggregates multiple cart lines", () => {
+    const totals = calculateCartTotals(
+      [
+        { product: { price: 2400000, taxes: [ppn] }, qty: 1 },
+        { product: { price: 1800000, taxes: [] }, qty: 1 },
+      ],
+      2,
+    );
+    expect(totals).toEqual({
+      subtotal: 4200000,
+      tax: 264000,
+      total: 4464000,
+    });
+  });
+});

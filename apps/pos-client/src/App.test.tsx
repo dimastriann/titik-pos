@@ -29,6 +29,7 @@ const product: Product = {
   price: 2400000,
   currency: "IDR",
   tax_ids: [],
+  taxes: [],
   category_ids: [],
   active: true,
   available_in_pos: true,

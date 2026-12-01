@@ -38,6 +38,15 @@ export type ConfigEnvelope = {
   source: "network" | "cache";
 };
 
+export type Tax = {
+  id: number;
+  name: string;
+  amount: number;
+  amount_type: "percent" | "fixed" | "division";
+  price_include: boolean;
+  include_base_amount: boolean;
+};
+
 export type Product = {
   id: number;
   name: string;
@@ -46,6 +55,7 @@ export type Product = {
   price: number;
   currency: string;
   tax_ids: number[];
+  taxes: Tax[];
   category_ids: number[];
   active: boolean;
   available_in_pos: boolean;
@@ -57,6 +67,51 @@ export type CatalogSyncResult = {
   pages: number;
   cursor: string | null;
   total: number;
+};
+
+export type CheckoutLine = {
+  product_id: number;
+  name: string;
+  qty: number;
+  unit_price: number;
+  tax_ids: number[];
+  subtotal: number;
+  tax: number;
+  total: number;
+};
+
+export type CheckoutPayment = {
+  payment_method_id: number;
+  method: "cash" | "bank";
+  amount: number;
+  reference: string | null;
+};
+
+export type CheckoutRequest = {
+  lines: CheckoutLine[];
+  payments: CheckoutPayment[];
+  subtotal: number;
+  tax: number;
+  total: number;
+  tendered: number;
+};
+
+export type LocalOrder = {
+  id: string;
+  provisional_number: string;
+  status: "pending" | "synced" | "needs_review";
+  subtotal: number;
+  tax: number;
+  total: number;
+  tendered: number;
+  change: number;
+  created_at: string;
+};
+
+export type SyncSummary = {
+  synced: number;
+  needs_review: number;
+  pending: number;
 };
 
 export type Health = {
@@ -83,6 +138,18 @@ export function loadConfig(): Promise<ConfigEnvelope> {
 
 export function heartbeat(): Promise<void> {
   return invoke<void>("heartbeat");
+}
+
+export function checkoutOrder(request: CheckoutRequest): Promise<LocalOrder> {
+  return invoke<LocalOrder>("checkout_order", { request });
+}
+
+export function syncPendingOrders(): Promise<SyncSummary> {
+  return invoke<SyncSummary>("sync_pending_orders");
+}
+
+export function getOrderStatus(orderId: string): Promise<string | null> {
+  return invoke<string | null>("get_order_status", { orderId });
 }
 
 export function syncCatalog(): Promise<CatalogSyncResult> {

@@ -4,25 +4,40 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   clearDeviceSession,
   type DeviceSession,
+  getOrderStatus,
   heartbeat,
+  type LocalOrder,
   listProducts,
   loadConfig,
   syncCatalog,
+  syncPendingOrders,
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { strings } from "../../lib/strings";
 import { CartPanel } from "../cart/CartPanel";
 import { useCartStore } from "../cart/cart-store";
 import { ProductGrid } from "../catalog/ProductGrid";
+import { PaymentDialog } from "../payment/PaymentDialog";
+import { ReceiptDialog } from "../payment/ReceiptDialog";
 
 type PosScreenProps = {
   session: DeviceSession;
 };
 
+type ReceiptState = {
+  order: LocalOrder;
+  methodName: string;
+  sync: "pending" | "synced" | "review";
+};
+
 export function PosScreen({ session }: PosScreenProps) {
   const queryClient = useQueryClient();
   const addToCart = useCartStore((state) => state.add);
+  const cartLines = useCartStore((state) => state.lines);
+  const clearCart = useCartStore((state) => state.clear);
   const [search, setSearch] = useState("");
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [receipt, setReceipt] = useState<ReceiptState | null>(null);
 
   const configQuery = useQuery({
     queryKey: ["config"],
@@ -100,6 +115,26 @@ export function PosScreen({ session }: PosScreenProps) {
     : status === "online"
       ? strings.pos.statusOnline
       : strings.pos.statusOffline;
+
+  const handlePaid = (order: LocalOrder, meta: { methodName: string }) => {
+    setPaymentOpen(false);
+    clearCart();
+    setReceipt({ order, methodName: meta.methodName, sync: "pending" });
+    void syncPendingOrders()
+      .then(async () => {
+        const status = await getOrderStatus(order.id).catch(() => null);
+        setReceipt((current) => {
+          if (!current || current.order.id !== order.id) {
+            return current;
+          }
+          return {
+            ...current,
+            sync: status === "synced" ? "synced" : status === "needs_review" ? "review" : "pending",
+          };
+        });
+      })
+      .catch(() => undefined);
+  };
 
   return (
     <div className="app-shell">
@@ -200,8 +235,34 @@ export function PosScreen({ session }: PosScreenProps) {
           ) : null}
         </section>
 
-        <CartPanel currency={currency} />
+        <CartPanel
+          currency={currency}
+          onCheckout={() => {
+            if (config) {
+              setPaymentOpen(true);
+            }
+          }}
+        />
       </main>
+
+      {paymentOpen && config ? (
+        <PaymentDialog
+          currency={config.currency}
+          lines={cartLines}
+          paymentMethods={config.payment_methods}
+          onClose={() => setPaymentOpen(false)}
+          onPaid={handlePaid}
+        />
+      ) : null}
+      {receipt ? (
+        <ReceiptDialog
+          order={receipt.order}
+          currency={currency}
+          methodName={receipt.methodName}
+          syncState={receipt.sync}
+          onNewSale={() => setReceipt(null)}
+        />
+      ) : null}
     </div>
   );
 }
