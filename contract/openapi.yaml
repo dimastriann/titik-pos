@@ -66,6 +66,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Another active device is already paired with this POS.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/config:
     get:
       tags: [Config]
@@ -231,6 +237,26 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: No open session or closing failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/sync/heartbeat:
+    post:
+      tags: [Sync]
+      operationId: heartbeat
+      summary: Refresh the device lease on the POS config
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lease refreshed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeartbeatResponse"
+        "401":
+          description: Missing or invalid device token.
           content:
             application/json:
               schema:
@@ -654,3 +680,13 @@ components:
           $ref: "#/components/schemas/ShiftSession"
         closing:
           $ref: "#/components/schemas/ShiftClosingData"
+    HeartbeatResponse:
+      type: object
+      required: [status, lease_until]
+      properties:
+        status:
+          type: string
+          const: ok
+        lease_until:
+          type: string
+          description: Lease expiry timestamp (UTC).

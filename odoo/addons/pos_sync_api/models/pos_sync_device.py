@@ -4,7 +4,10 @@ import secrets
 from datetime import timedelta
 from uuid import uuid4
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
+
+LEASE_MINUTES = 10
 
 
 class PosSyncDevice(models.Model):
@@ -28,6 +31,21 @@ class PosSyncDevice(models.Model):
     _sql_constraints = [
         ("device_uuid_uniq", "unique(device_uuid)", "Device UUID must be unique."),
     ]
+
+    @api.constrains("pos_config_id", "active")
+    def _check_active_device_per_config(self):
+        for device in self:
+            if not device.active or not device.pos_config_id:
+                continue
+            duplicate = self.search_count(
+                [
+                    ("pos_config_id", "=", device.pos_config_id.id),
+                    ("active", "=", True),
+                    ("id", "!=", device.id),
+                ]
+            )
+            if duplicate:
+                raise ValidationError(_("An active TitikPOS device is already linked to this Point of Sale."))
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -62,6 +80,17 @@ class PosSyncDevice(models.Model):
         if device.pairing_code_expires_at and device.pairing_code_expires_at < fields.Datetime.now():
             return None, "PAIRING_CODE_EXPIRED"
 
+        duplicate = self.search(
+            [
+                ("pos_config_id", "=", device.pos_config_id.id),
+                ("active", "=", True),
+                ("id", "!=", device.id),
+            ],
+            limit=1,
+        )
+        if duplicate:
+            return None, "DEVICE_ALREADY_PAIRED"
+
         token = secrets.token_urlsafe(32)
         vals = {
             "token_hash": self._hash_token(token),
@@ -73,6 +102,7 @@ class PosSyncDevice(models.Model):
         if device_info is not None:
             vals["device_info"] = json.dumps(device_info) if isinstance(device_info, (dict, list)) else str(device_info)
         device.write(vals)
+        device.touch_lease()
         return {"device": device, "token": token}, None
 
     @api.model
@@ -85,4 +115,14 @@ class PosSyncDevice(models.Model):
         )
         if device:
             device.write({"last_seen": fields.Datetime.now()})
+            device.touch_lease()
         return device
+
+    def touch_lease(self):
+        self.ensure_one()
+        self.pos_config_id.sudo().write(
+            {
+                "sync_device_id": self.id,
+                "sync_lease_until": fields.Datetime.now() + timedelta(minutes=LEASE_MINUTES),
+            }
+        )

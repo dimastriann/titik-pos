@@ -18,7 +18,8 @@ def _session_payload(session):
 
 def open_shift(env, device, opening_balance, notes=None, session_uuid=None):
     user_env = _session_env(env, device)
-    config = user_env["pos.config"].browse(device.pos_config_id.id)
+    config = user_env["pos.config"].with_context(titikpos_api=True).browse(device.pos_config_id.id)
+    device.touch_lease()
     session = config.current_session_id
     if not session:
         config.open_session_if_not_opened()
@@ -60,6 +61,8 @@ def close_shift(env, device, counted_cash=None, payment_methods=None, session_uu
     if not result or not result.get("status"):
         reason = (result or {}).get("message") or "Unable to close session."
         raise ValueError(f"SESSION_CLOSE_FAILED: {reason}")
+
+    config.write({"sync_lease_until": False})
 
     return {
         "status": "closed",

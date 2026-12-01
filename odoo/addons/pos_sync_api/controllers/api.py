@@ -1,7 +1,7 @@
 import json
 import logging
 
-from odoo import http
+from odoo import fields, http
 from odoo.exceptions import UserError, ValidationError
 from odoo.http import request
 
@@ -58,6 +58,12 @@ class TitikPOSApi(http.Controller):
             return _json_error(error, "Pairing code is invalid or already used.", status=404)
         if error == "PAIRING_CODE_EXPIRED":
             return _json_error(error, "Pairing code has expired.", status=410)
+        if error == "DEVICE_ALREADY_PAIRED":
+            return _json_error(
+                error,
+                "An active device is already paired with this Point of Sale.",
+                status=409,
+            )
 
         device = result["device"]
         return request.make_json_response(
@@ -220,6 +226,26 @@ class TitikPOSApi(http.Controller):
             _logger.exception("Shift close failed")
             return _json_error("SERVER_ERROR", "Unexpected error while closing shift.", status=500)
         return request.make_json_response(data)
+
+    @http.route(
+        "/api/v1/sync/heartbeat",
+        type="http",
+        auth="none",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+    )
+    def heartbeat(self, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        device.touch_lease()
+        return request.make_json_response(
+            {
+                "status": "ok",
+                "lease_until": fields.Datetime.to_string(device.pos_config_id.sync_lease_until),
+            }
+        )
 
     def _authenticate_device(self):
         header = request.httprequest.headers.get("Authorization", "")

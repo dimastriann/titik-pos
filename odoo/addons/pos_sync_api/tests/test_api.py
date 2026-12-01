@@ -2,6 +2,7 @@ import secrets
 import uuid
 
 from odoo import Command
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests import HttpCase, tagged
 
 
@@ -130,6 +131,40 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["error"]["code"], "UNAUTHORIZED")
 
+    def test_second_device_same_config_is_rejected(self):
+        with self.assertRaises(ValidationError):
+            self.env["pos.sync.device"].create(
+                {
+                    "name": "TitikPOS Duplicate Device",
+                    "user_id": self.user.id,
+                    "pos_config_id": self.pos_config.id,
+                    "pairing_code": secrets.token_hex(4).upper(),
+                }
+            )
+
+    def test_heartbeat_and_lease_guard(self):
+        pair = self._pair()
+        self.pos_config.invalidate_recordset()
+        lease_before = self.pos_config.sync_lease_until
+        self.assertTrue(lease_before)
+
+        with self.assertRaises(UserError):
+            self.pos_config.open_session_if_not_opened()
+        self.pos_config.with_context(titikpos_api=True).open_session_if_not_opened()
+
+        response = self.url_open(
+            "/api/v1/sync/heartbeat",
+            method="POST",
+            headers=self._headers(pair["device_token"]),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["status"], "ok")
+        self.assertTrue(payload["lease_until"])
+
+        self.pos_config.invalidate_recordset()
+        self.assertGreaterEqual(self.pos_config.sync_lease_until, lease_before)
+
     def test_catalog_pagination_and_delta(self):
         pair = self._pair()
         token = pair["device_token"]
@@ -251,6 +286,8 @@ class TestPosSyncApi(HttpCase):
         )
         self.assertEqual(closed.status_code, 200, closed.text)
         self.assertEqual(closed.json()["status"], "closed")
+        self.pos_config.invalidate_recordset()
+        self.assertFalse(self.pos_config.sync_lease_until)
 
         reopened = self.url_open(
             "/api/v1/sync/shifts/open",
