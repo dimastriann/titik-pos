@@ -47,6 +47,7 @@ yarn-error.log*
 target/
 **/target/
 *.rs.bk
+apps/pos-client/src-tauri/gen/
 
 # IDE / OS
 .DS_Store
