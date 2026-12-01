@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use reqwest::header::{HeaderMap, HeaderValue};
 use serde::Deserialize;
 
 use crate::error::CommandError;
@@ -22,8 +23,15 @@ impl Default for ApiClient {
 impl ApiClient {
     pub fn new(base_url: impl Into<String>) -> Self {
         let base_url = base_url.into().trim_end_matches('/').to_string();
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-titikpos-version",
+            HeaderValue::from_static(env!("CARGO_PKG_VERSION")),
+        );
+        headers.insert("x-contract-version", HeaderValue::from_static("1"));
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(20))
+            .default_headers(headers)
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         Self { base_url, client }
@@ -133,6 +141,21 @@ impl ApiClient {
             .json::<CatalogPage>()
             .await
             .map_err(CommandError::from)
+    }
+
+    pub async fn heartbeat(&self, device_token: &str) -> Result<(), CommandError> {
+        let response = self
+            .client
+            .post(format!("{}/api/v1/sync/heartbeat", self.base_url))
+            .bearer_auth(device_token)
+            .send()
+            .await?;
+        let response = self.ensure_success(response).await?;
+        response
+            .json::<serde_json::Value>()
+            .await
+            .map_err(CommandError::from)?;
+        Ok(())
     }
 }
 

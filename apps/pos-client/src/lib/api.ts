@@ -81,6 +81,10 @@ export function loadConfig(): Promise<ConfigEnvelope> {
   return invoke<ConfigEnvelope>("load_config");
 }
 
+export function heartbeat(): Promise<void> {
+  return invoke<void>("heartbeat");
+}
+
 export function syncCatalog(): Promise<CatalogSyncResult> {
   return invoke<CatalogSyncResult>("sync_catalog");
 }

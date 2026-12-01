@@ -55,6 +55,12 @@ pub async fn load_config(db: State<'_, Db>) -> Result<ConfigEnvelope, CommandErr
 }
 
 #[tauri::command]
+pub async fn heartbeat() -> Result<(), CommandError> {
+    let session = require_session()?;
+    ApiClient::default().heartbeat(&session.device_token).await
+}
+
+#[tauri::command]
 pub async fn sync_catalog(db: State<'_, Db>) -> Result<CatalogSyncResult, CommandError> {
     let session = require_session()?;
     sync::sync_catalog(&ApiClient::default(), db.inner(), &session.device_token).await

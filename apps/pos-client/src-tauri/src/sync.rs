@@ -157,6 +157,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn api_client_sends_heartbeat() {
+        let server = MockServer::start();
+        let heartbeat = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/v1/sync/heartbeat")
+                .header("authorization", "Bearer device-token");
+            then.status(200).json_body(json!({
+                "status": "ok",
+                "lease_until": "2026-12-01 08:10:00"
+            }));
+        });
+
+        let client = ApiClient::new(server.base_url());
+        client.heartbeat("device-token").await.expect("heartbeat");
+        heartbeat.assert();
+    }
+
+    #[tokio::test]
     async fn load_config_falls_back_to_cache_on_server_error() {
         let server = MockServer::start();
         server.mock(|when, then| {

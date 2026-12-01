@@ -29,6 +29,7 @@ pub fn run() {
             commands::get_device_session,
             commands::clear_device_session,
             commands::load_config,
+            commands::heartbeat,
             commands::sync_catalog,
             commands::list_products,
         ])

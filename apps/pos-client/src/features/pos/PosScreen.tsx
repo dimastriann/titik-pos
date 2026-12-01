@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   clearDeviceSession,
   type DeviceSession,
+  heartbeat,
   listProducts,
   loadConfig,
   syncCatalog,
@@ -59,6 +60,13 @@ export function PosScreen({ session }: PosScreenProps) {
     autoSync.current = true;
     sync();
   }, [productsQuery.data, productsQuery.isSuccess, sync]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void heartbeat().catch(() => undefined);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const products = productsQuery.data ?? [];
   const config = configQuery.data?.data;
