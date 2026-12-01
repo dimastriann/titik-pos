@@ -259,7 +259,19 @@ RBAC di client (menu) + Odoo (record rules per device).
 
 **Hardware (Rust):** `escpos` (printer), `serialport` (scanner/scale/printer serial), `rusb` (USB), `btleplug` (Bluetooth). Mobile EDC via native bridge (Kotlin/Swift).
 
-### 7.3 Backend Odoo (Project A)
+### 7.3 Versioning client & release
+
+- App memakai **SemVer** `MAJOR.MINOR.PATCH`; versi ada di `package.json`, `Cargo.toml`, dan `tauri.conf.json` dan harus sama.
+- Client mengirim header `X-TitikPOS-Version` dan `X-Contract-Version`; `device_info.app_version` disimpan saat pairing.
+- Kontrak API tetap `/api/v1`; perubahan additive di v1, breaking → `/api/v2`.
+- Kebijakan kompatibilitas: client mendukung API N-1 minor; server boleh menolak client di bawah minimum untuk alasan keamanan/fiskal.
+- Health/config dapat mengembalikan `min_client_version`, `recommended_client_version`, `latest_client_version`, dan `update_url` (future).
+- SQLite lokal punya `schema_version` + migration; payload order sudah membawa `schema_version`.
+- Release: tag `vX.Y.Z` → GitHub Actions build Windows/macOS/Linux → draft GitHub Release.
+- Auto-update Tauri (`updater`) menyusul setelah code signing/notarization siap; manifest updater harus ditandatangani.
+- Mobile distribution terpisah (Play Store/App Store).
+
+### 7.4 Backend Odoo (Project A)
 
 | Komponen | Pilihan |
 |---|---|
@@ -272,7 +284,7 @@ RBAC di client (menu) + Odoo (record rules per device).
 | Async job (future) | OCA `queue_job` / worker eksternal |
 | Deploy | Docker Compose + nginx/Caddy |
 
-### 7.4 Backend Rust (Project B — fase lanjutan)
+### 7.5 Backend Rust (Project B — fase lanjutan)
 
 | Komponen | Pilihan | Alternatif |
 |---|---|---|
@@ -289,7 +301,7 @@ RBAC di client (menu) + Odoo (record rules per device).
 | Job/queue | Tokio tasks / `apalis` | — |
 | Testing | `rstest`, `testcontainers`, `insta` | — |
 
-### 7.5 Tooling & kualitas
+### 7.6 Tooling & kualitas
 
 | Area | Alat |
 |---|---|
@@ -307,7 +319,7 @@ RBAC di client (menu) + Odoo (record rules per device).
 
 > Biome menggantikan ESLint+Prettier; Ruff menggantikan Black/Flake8/isort.
 
-### 7.6 Antrian, middleware & scaling (future)
+### 7.7 Antrian, middleware & scaling (future)
 
 Komponen berikut **tidak** dibangun di MVP, tetapi kontrak API sudah disiapkan agar mudah disisipkan tanpa mengubah client.
 
@@ -499,6 +511,10 @@ Fallback ke **Odoo 19 CE** hanya jika benar-benar diperlukan; untuk v20 gunakan 
 ### 11.3 Sesi (1 device = 1 pos.config)
 
 - Pairing membuat/menautkan `pos.config` unik per device.
+- Satu `pos.config` hanya boleh punya satu device aktif (`pos.sync.device`).
+- `open_shift` memperbarui **lease** perangkat pada `pos.config`; lease diperpanjang lewat heartbeat dan setiap request API terautentikasi.
+- Selama lease aktif, `/pos/ui` Odoo diblokir untuk config tersebut (hard guard di `pos.config.open_session_if_not_opened/open_ui`), mencegah dua client memakai session yang sama.
+- `shifts/close` melepas lease; jika client mati, lease kedaluwarsa dan Odoo POS bisa dibuka kembali.
 - `shifts/open`: jika sesi open → pakai; else create + open; map `session_uuid → session_id`.
 - `shifts/close`: set kas akhir → `close_session_from_ui(payment_method_closing)` → kembalikan selisih.
 - Order offline membawa `session_uuid` (bukan ID Odoo); addon memastikan sesi ada sebelum ingest.

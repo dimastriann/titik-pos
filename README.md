@@ -87,6 +87,7 @@ Alur client saat ini:
    (`%APPDATA%\id.titikpos.pos\titikpos.db` di Windows).
 4. Produk bisa dicari (nama/SKU/barcode) dan dimasukkan ke keranjang lokal.
 5. Saat backend mati, config cache dan katalog SQLite tetap dipakai.
+6. Selama shift aktif, perangkat memegang lease pada config; `/pos/ui` Odoo diblokir untuk config itu sampai shift ditutup atau lease kedaluwarsa.
 
 Checkout, pembayaran, dan push order belum diimplementasikan. Kode pairing yang
 sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
@@ -116,6 +117,20 @@ cargo test
 Odoo tests memakai DB dev; hentikan server di port 8069 dulu (atau pakai DB terpisah).
 Playwright E2E sengaja ditunda. CI (`.github/workflows/ci.yml`) menjalankan client,
 Rust, dan lint Odoo; suite Odoo dijalankan lokal karena butuh runtime Odoo 20.
+
+## Release
+
+```powershell
+# 1. samakan versi di package.json, Cargo.toml, dan tauri.conf.json
+# 2. commit, lalu:
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Tag `v*.*.*` memicu `.github/workflows/release.yml`: build Windows x64, macOS
+arm64/x64, dan Linux x64, lalu upload ke **draft** GitHub Release. Code signing /
+notarization dan Tauri updater belum aktif; itu langkah berikutnya sebelum rilis
+publik.
 
 ## Workflow
 
