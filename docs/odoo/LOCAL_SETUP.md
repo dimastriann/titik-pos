@@ -38,19 +38,26 @@ Jangan commit `odoo.conf` (sudah di `.gitignore`).
 
 ## 3. Role + database
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\odoo\setup-db.ps1 -InitOdoo -WithDemo
-```
-
-Script akan meminta password `postgres` dan password baru untuk role `odoo20`,
-membuat database `titikpos`, menulis password ke `odoo.conf`, lalu inisialisasi
-`point_of_sale` (demo data aktif).
-
-Tanpa demo:
+> Script helper DB bersifat lokal dan **tidak di-commit**. Jalankan perintah berikut
+> (ganti password).
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\odoo\setup-db.ps1 -InitOdoo
+$env:PGPASSWORD = "<password-postgres>"
+psql -h 127.0.0.1 -p 5433 -U postgres -d postgres -c "CREATE ROLE odoo20 WITH LOGIN CREATEDB PASSWORD '<password-odoo20>';"
+psql -h 127.0.0.1 -p 5433 -U postgres -d postgres -c "CREATE DATABASE titikpos OWNER odoo20;"
+Remove-Item Env:PGPASSWORD
 ```
+
+Jika role/database sudah ada, gunakan `ALTER ROLE ... PASSWORD '...'` dan
+`ALTER DATABASE titikpos OWNER TO odoo20;`.
+
+Lalu inisialisasi modul (demo data aktif):
+
+```powershell
+& C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin -c C:\odoo-base\odoo20\odoo.conf -d titikpos -i point_of_sale --stop-after-init
+```
+
+Tanpa demo: tambahkan `--without-demo=all`.
 
 ## 4. Start
 
