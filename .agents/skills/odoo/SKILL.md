@@ -45,6 +45,7 @@ Build commands with `odoo.fields.Command` or `(0, 0, vals)`.
 - Keep `sync_from_ui` idempotency: draft by `uuid` is updated, paid is ignored. Add `pos_sync_inbox` for response replay/audit.
 - If a session is closed, map to an open session for the same `pos.config` or return a clear error.
 - Catalog delta: `write_date` cursor + `id` tie-breaker; whitelist fields; tombstone via `active=false`.
+- Security CSV (v20): `security/ir.access.csv` (model `ir.access`), header `id,name,model_id,group_id/id,operation,domain`; `model_id` is the model name.
 - Routes: `@http.route(..., type='json', auth='none')` + Bearer device token; hash tokens at rest.
 - Record rules: device user may only access its `pos.config`/session/orders.
 - Do not expose admin RPC or JSON-RPC to the client.
@@ -62,7 +63,7 @@ odoo/addons/pos_sync_api/
   services/catalog_service.py
   services/order_service.py
   services/session_service.py
-  security/ir.model.access.csv
+  security/ir.access.csv
   security/security.xml
   tests/
 ```

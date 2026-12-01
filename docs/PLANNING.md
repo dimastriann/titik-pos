@@ -475,6 +475,7 @@ receipt_seq(device_code, date, last_seq)
 5. Tutup sesi: `pos.session.close_session_from_ui(payment_method_closing={})`; data kas via `get_closing_control_data()`.
 6. Kas masuk/keluar: `pos.session.try_cash_in_out(type, amount, reason, partner_id)`.
 7. Payload order memakai field Odoo: `uuid`, `session_id`, `lines` (commands + `price_subtotal`/`price_subtotal_incl`), `payment_ids`, `amount_*`, `to_invoice`.
+8. Security CSV v20 memakai model `ir.access` + file `security/ir.access.csv` (header `id,name,model_id,group_id/id,operation,domain`); `ir.model.access` tidak dipakai.
 
 Fallback ke **Odoo 19 CE** hanya jika benar-benar diperlukan; untuk v20 gunakan method di atas.
 
