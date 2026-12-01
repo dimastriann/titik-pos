@@ -4,6 +4,8 @@ mod db;
 mod error;
 mod models;
 mod secrets;
+mod sync;
+mod task;
 
 use tauri::Manager;
 
