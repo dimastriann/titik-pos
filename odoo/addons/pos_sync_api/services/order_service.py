@@ -1,0 +1,190 @@
+import logging
+
+from odoo import Command, fields
+from odoo.exceptions import UserError, ValidationError
+
+_logger = logging.getLogger(__name__)
+
+
+def _to_major(value, currency):
+    return float(value or 0) / (10**currency.decimal_places)
+
+
+def _resolve_payment_method(config, payment):
+    methods = config.payment_method_ids
+    raw_id = payment.get("payment_method_id")
+    if raw_id:
+        method = methods.filtered(lambda m: m.id == int(raw_id))
+        if method:
+            return method[:1]
+
+    name = (payment.get("method") or "").strip().lower()
+    if not name:
+        return methods[:1]
+
+    for method in methods:
+        if method.name and method.name.lower() == name:
+            return method
+
+    if name in ("cash", "tunai"):
+        return methods.filtered(lambda m: m.type == "cash")[:1]
+    if name in ("bank", "card", "edc", "qris", "transfer", "kartu", "qr"):
+        return methods.filtered(lambda m: m.type == "bank")[:1]
+    return methods[:1]
+
+
+def _build_lines(env, order, currency):
+    lines = []
+    for raw in order.get("lines") or []:
+        product_id = raw.get("product_id")
+        if not product_id:
+            raise ValueError("VALIDATION: product_id is required.")
+        product = env["product.product"].browse(int(product_id)).exists()
+        if not product:
+            raise ValueError(f"VALIDATION: product {product_id} not found.")
+
+        qty = float(raw.get("qty") or 0)
+        if qty <= 0:
+            raise ValueError("VALIDATION: qty must be greater than zero.")
+
+        price_unit = _to_major(raw.get("unit_price"), currency)
+        discount = float(raw.get("discount") or 0)
+        tax_ids = raw.get("tax_ids")
+        if tax_ids is None:
+            tax_ids = product.taxes_id.ids
+        tax_ids = [int(tax_id) for tax_id in tax_ids]
+        taxes = env["account.tax"].browse(tax_ids)
+
+        price = price_unit * (1 - discount / 100.0)
+        tax_result = taxes.compute_all(price, currency, qty, product)
+        lines.append(
+            Command.create(
+                {
+                    "product_id": product.id,
+                    "qty": qty,
+                    "price_unit": price_unit,
+                    "discount": discount,
+                    "tax_ids": [Command.set(tax_ids)],
+                    "price_subtotal": tax_result["total_excluded"],
+                    "price_subtotal_incl": tax_result["total_included"],
+                }
+            )
+        )
+    if not lines:
+        raise ValueError("VALIDATION: at least one line is required.")
+    return lines
+
+
+def _build_order(env, device, order):
+    config = device.pos_config_id
+    session = config.current_session_id
+    if not session or session.state != "opened":
+        raise ValueError("SESSION_CLOSED: no open POS session for this device.")
+
+    currency = config.currency_id
+    totals = order.get("totals") or {}
+    payments = order.get("payments") or []
+    if not payments:
+        raise ValueError("VALIDATION: at least one payment is required.")
+
+    payment_commands = []
+    paid = 0.0
+    for raw in payments:
+        method = _resolve_payment_method(config, raw)
+        if not method:
+            raise ValueError("VALIDATION: payment method not found.")
+        amount = _to_major(raw.get("amount"), currency)
+        paid += amount
+        payment_commands.append(
+            Command.create(
+                {
+                    "amount": amount,
+                    "name": raw.get("reference") or fields.Datetime.to_string(fields.Datetime.now()),
+                    "payment_method_id": method.id,
+                }
+            )
+        )
+
+    total = _to_major(totals.get("total"), currency)
+    amount_tax = _to_major(totals.get("tax"), currency)
+    if paid + 1e-6 < total:
+        raise ValueError("VALIDATION: payment amount is less than order total.")
+
+    partner_id = order.get("customer_id") or False
+    if partner_id:
+        partner = env["res.partner"].browse(int(partner_id)).exists()
+        partner_id = partner.id if partner else False
+
+    return {
+        "uuid": order["id"],
+        "session_id": session.id,
+        "user_id": device.user_id.id,
+        "partner_id": partner_id,
+        "pricelist_id": config.pricelist_id.id or False,
+        "fiscal_position_id": config.default_fiscal_position_id.id or False,
+        "amount_paid": paid,
+        "amount_return": total - paid,
+        "amount_tax": amount_tax,
+        "amount_total": total,
+        "state": "paid",
+        "to_invoice": bool(order.get("to_invoice", False)),
+        "lines": _build_lines(env, order, currency),
+        "payment_ids": payment_commands,
+    }
+
+
+def sync_orders(env, device, orders):
+    results = []
+    user_env = env["pos.order"].with_user(device.user_id.id).sudo().env
+    PosOrder = user_env["pos.order"]
+    for order in orders:
+        order_uuid = order.get("id")
+        if not order_uuid:
+            results.append(
+                {
+                    "id": None,
+                    "status": "rejected",
+                    "code": "VALIDATION",
+                    "message": "Order id is required.",
+                }
+            )
+            continue
+
+        before = PosOrder.search([("uuid", "=", order_uuid)], limit=1)
+        try:
+            odoo_order = _build_order(user_env, device, order)
+            PosOrder.sync_from_ui([odoo_order])
+        except (UserError, ValidationError, ValueError) as exc:
+            results.append(
+                {
+                    "id": order_uuid,
+                    "status": "rejected",
+                    "code": "ORDER_REJECTED",
+                    "message": str(exc),
+                }
+            )
+            continue
+        except Exception:  # noqa: BLE001
+            _logger.exception("Order sync failed for %s", order_uuid)
+            results.append(
+                {
+                    "id": order_uuid,
+                    "status": "rejected",
+                    "code": "SERVER_ERROR",
+                    "message": "Unexpected error while syncing order.",
+                }
+            )
+            continue
+
+        saved = PosOrder.search([("uuid", "=", order_uuid)], limit=1)
+        status = "duplicate" if before and before.state != "draft" else "accepted"
+        results.append(
+            {
+                "id": order_uuid,
+                "status": status,
+                "server_order_id": saved.id if saved else False,
+                "server_name": saved.name if saved else False,
+                "state": saved.state if saved else False,
+            }
+        )
+    return {"results": results}

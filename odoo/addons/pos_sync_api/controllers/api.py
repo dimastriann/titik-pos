@@ -4,7 +4,7 @@ import logging
 from odoo import http
 from odoo.http import request
 
-from ..services import catalog_service
+from ..services import catalog_service, order_service
 
 _logger = logging.getLogger(__name__)
 
@@ -129,6 +129,28 @@ class TitikPOSApi(http.Controller):
         except (TypeError, ValueError, KeyError):
             return _json_error("VALIDATION", "limit or cursor is invalid.")
         return request.make_json_response(data)
+
+    @http.route(
+        "/api/v1/sync/orders",
+        type="http",
+        auth="none",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+    )
+    def sync_orders(self, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        try:
+            body = json.loads(request.httprequest.get_data(as_text=True) or "{}")
+        except ValueError:
+            return _json_error("VALIDATION", "Invalid JSON body.")
+
+        orders = body.get("orders")
+        if not isinstance(orders, list) or not orders:
+            return _json_error("VALIDATION", "orders must be a non-empty list.")
+        return request.make_json_response(order_service.sync_orders(request.env, device, orders))
 
     def _authenticate_device(self):
         header = request.httprequest.headers.get("Authorization", "")

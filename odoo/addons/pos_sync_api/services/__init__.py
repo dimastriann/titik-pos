@@ -1,1 +1,1 @@
-from . import catalog_service
+from . import catalog_service, order_service
