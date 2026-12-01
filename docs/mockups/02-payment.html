@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Pembayaran</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari produk atau scan barcode…">
+      <span class="kbd">F2</span>
+    </div>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Shift Pagi · 08:00</small></div></div>
+    </div>
+  </header>
+
+  <main class="pay-layout">
+    <section class="pay-main">
+      <div class="pay-head">
+        <div>
+          <small>Total tagihan · #PRV-SDR-01-20261130-0042</small>
+          <div class="amount">Rp 99.900</div>
+        </div>
+        <div class="pill warn"><span class="dot" style="background:currentColor"></span> 4 item · Dine-in</div>
+      </div>
+
+      <div class="pay-grid">
+        <div class="card methods">
+          <div class="section-title">Metode Pembayaran</div>
+          <div class="method-grid">
+            <button class="method active">
+              <div class="ico">💵</div>
+              <div><b>Tunai</b><small>Cash</small></div>
+            </button>
+            <button class="method">
+              <div class="ico">💳</div>
+              <div><b>Kartu / EDC</b><small>Debit & Kredit</small></div>
+            </button>
+            <button class="method">
+              <div class="ico">▦</div>
+              <div><b>QRIS</b><small>Semua e-wallet</small></div>
+            </button>
+            <button class="method">
+              <div class="ico">🏦</div>
+              <div><b>Transfer</b><small>Virtual account</small></div>
+            </button>
+          </div>
+
+          <div class="section-title" style="margin-top:18px">Rincian Pesanan</div>
+          <div class="mini-line"><span>Kopi Susu × 2</span><b>Rp 48.000</b></div>
+          <div class="mini-line"><span>Cappuccino × 1</span><b>Rp 26.000</b></div>
+          <div class="mini-line"><span>Croissant × 1</span><b>Rp 22.000</b></div>
+          <div class="mini-line"><span>Diskon member</span><b class="danger">− Rp 6.000</b></div>
+          <div class="mini-line"><span>PPN 11%</span><b>Rp 9.900</b></div>
+        </div>
+
+        <div class="card numpad">
+          <div class="section-title">Uang Diterima</div>
+          <div class="cash-display">
+            <span>Diterima</span>
+            <b class="tnum">Rp 150.000</b>
+          </div>
+          <div class="keys">
+            <button class="key">1</button><button class="key">2</button><button class="key">3</button>
+            <button class="key">4</button><button class="key">5</button><button class="key">6</button>
+            <button class="key">7</button><button class="key">8</button><button class="key">9</button>
+            <button class="key">00</button><button class="key">0</button><button class="key">⌫</button>
+          </div>
+          <div class="quick">
+            <button>Uang pas</button><button>100.000</button><button>150.000</button><button>200.000</button>
+          </div>
+          <div class="change">
+            <div><small>Kembalian</small><b class="tnum">Rp 50.100</b></div>
+            <span style="font-size:22px">✓</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="cart">
+      <div class="cart-head">
+        <div><h3>Ringkasan</h3><small>#PRV-…-0042 · 4 item</small></div>
+        <button class="ghost">×</button>
+      </div>
+      <div class="lines">
+        <div class="line">
+          <div class="li-thumb" style="--tone:#ffe4e6">🥤</div>
+          <div class="li-main"><b>Kopi Susu</b><small>Large · Less sugar</small></div>
+          <div class="li-price">Rp 48.000</div>
+        </div>
+        <div class="line">
+          <div class="li-thumb" style="--tone:#fde68a">☕</div>
+          <div class="li-main"><b>Cappuccino</b><small>Regular · Less ice</small></div>
+          <div class="li-price">Rp 26.000</div>
+        </div>
+        <div class="line">
+          <div class="li-thumb" style="--tone:#fef3c7">🥐</div>
+          <div class="li-main"><b>Croissant</b><small>Butter · Hangat</small></div>
+          <div class="li-price">Rp 22.000</div>
+        </div>
+      </div>
+      <div class="cart-foot">
+        <div class="row"><span>Subtotal</span><b>Rp 96.000</b></div>
+        <div class="row"><span>Diskon</span><b class="danger">− Rp 6.000</b></div>
+        <div class="row"><span>PPN 11%</span><b>Rp 9.900</b></div>
+        <div class="row total"><span>Total</span><b>Rp 99.900</b></div>
+        <div class="actions">
+          <button class="btn ghost">Kembali</button>
+          <button class="btn primary">Selesaikan · Bayar</button>
+        </div>
+        <p class="muted" style="font-size:11px;text-align:center;margin-top:10px;font-weight:600">Pembayaran tersimpan lokal & disinkronkan otomatis</p>
+      </div>
+    </aside>
+  </main>
+</div>
+</body>
+</html>

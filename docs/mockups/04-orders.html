@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Daftar Order</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari nomor order, pelanggan, atau produk…">
+      <span class="kbd">F2</span>
+    </div>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Shift Pagi · 08:00</small></div></div>
+    </div>
+  </header>
+
+  <section class="orders">
+    <div class="stat-cards">
+      <div class="stat">
+        <small>Penjualan Hari Ini</small>
+        <b>Rp 12.480.000</b>
+        <span class="delta up">▲ 12,4% vs kemarin</span>
+      </div>
+      <div class="stat">
+        <small>Transaksi</small>
+        <b>184</b>
+        <span class="delta up">▲ 8,1%</span>
+      </div>
+      <div class="stat">
+        <small>Rata-rata / Order</small>
+        <b>Rp 67.826</b>
+        <span class="delta up">▲ 3,9%</span>
+      </div>
+      <div class="stat">
+        <small>Menunggu Sync</small>
+        <b class="warn">3</b>
+        <span class="delta warn">1 perlu tinjauan</span>
+      </div>
+    </div>
+
+    <div class="filters">
+      <button class="chip active">Hari Ini</button>
+      <button class="chip">Minggu Ini</button>
+      <button class="chip">Semua</button>
+      <span style="width:14px"></span>
+      <button class="chip active">Semua Status</button>
+      <button class="chip">Tersinkron</button>
+      <button class="chip">Menunggu</button>
+      <button class="chip">Perlu Tinjauan</button>
+      <span class="spacer"></span>
+      <button class="btn soft" style="flex:0 0 auto;padding:9px 14px;font-size:12px">Export CSV</button>
+    </div>
+
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Nomor Order</th>
+          <th>Waktu</th>
+          <th>Pelanggan</th>
+          <th>Item</th>
+          <th class="right">Total</th>
+          <th>Metode</th>
+          <th>Status</th>
+          <th class="right">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="order-no">PRV-SDR-01-…-0042</span></td>
+          <td>10:42</td>
+          <td>Pelanggan Umum</td>
+          <td>4</td>
+          <td class="right"><b>Rp 99.900</b></td>
+          <td>Tunai</td>
+          <td><span class="status ok"><i></i> Tersinkron</span></td>
+          <td class="right"><a class="link" href="#">Detail</a></td>
+        </tr>
+        <tr>
+          <td><span class="order-no">POS/000128</span></td>
+          <td>10:38</td>
+          <td>Budi Santoso</td>
+          <td>2</td>
+          <td class="right"><b>Rp 52.000</b></td>
+          <td>QRIS</td>
+          <td><span class="status ok"><i></i> Tersinkron</span></td>
+          <td class="right"><a class="link" href="#">Detail</a></td>
+        </tr>
+        <tr>
+          <td><span class="order-no">PRV-SDR-01-…-0041</span></td>
+          <td>10:31</td>
+          <td>Pelanggan Umum</td>
+          <td>1</td>
+          <td class="right"><b>Rp 18.000</b></td>
+          <td>Tunai</td>
+          <td><span class="status warn"><i></i> Menunggu</span></td>
+          <td class="right"><a class="link" href="#">Detail</a></td>
+        </tr>
+        <tr>
+          <td><span class="order-no">POS/000127</span></td>
+          <td>10:24</td>
+          <td>Sari Melati</td>
+          <td>6</td>
+          <td class="right"><b>Rp 214.500</b></td>
+          <td>Kartu / EDC</td>
+          <td><span class="status ok"><i></i> Tersinkron</span></td>
+          <td class="right"><a class="link" href="#">Detail</a></td>
+        </tr>
+        <tr>
+          <td><span class="order-no">PRV-SDR-01-…-0040</span></td>
+          <td>10:12</td>
+          <td>Pelanggan Umum</td>
+          <td>3</td>
+          <td class="right"><b>Rp 76.500</b></td>
+          <td>Tunai</td>
+          <td><span class="status danger"><i></i> Perlu Tinjauan</span></td>
+          <td class="right"><a class="link" href="#">Tinjau</a></td>
+        </tr>
+        <tr>
+          <td><span class="order-no">POS/000126</span></td>
+          <td>09:58</td>
+          <td>Andi Wijaya</td>
+          <td>2</td>
+          <td class="right"><b>Rp 45.000</b></td>
+          <td>QRIS</td>
+          <td><span class="status ok"><i></i> Tersinkron</span></td>
+          <td class="right"><a class="link" href="#">Detail</a></td>
+        </tr>
+        <tr>
+          <td><span class="order-no">POS/000125</span></td>
+          <td>09:47</td>
+          <td>Pelanggan Umum</td>
+          <td>5</td>
+          <td class="right"><b>Rp 132.000</b></td>
+          <td>Tunai</td>
+          <td><span class="status ok"><i></i> Tersinkron</span></td>
+          <td class="right"><a class="link" href="#">Detail</a></td>
+        </tr>
+        <tr>
+          <td><span class="order-no">POS/000124</span></td>
+          <td>09:35</td>
+          <td>Maya Putri</td>
+          <td>3</td>
+          <td class="right"><b>Rp 88.000</b></td>
+          <td>Kartu / EDC</td>
+          <td><span class="status ok"><i></i> Tersinkron</span></td>
+          <td class="right"><a class="link" href="#">Detail</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+</body>
+</html>

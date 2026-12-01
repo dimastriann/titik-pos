@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Struk</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari produk atau scan barcode…">
+      <span class="kbd">F2</span>
+    </div>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Shift Pagi · 08:00</small></div></div>
+    </div>
+  </header>
+
+  <section class="receipt-screen">
+    <div class="receipt-wrap">
+      <div class="receipt-paper">
+        <div class="r-head">
+          <div class="r-logo">☕</div>
+          <b>KOPI SENJA</b>
+          <small>Jl. Sudirman No. 21, Jakarta Pusat<br>Telp 021-555-0123 · NPWP 01.234.567.8</small>
+        </div>
+        <div class="r-meta">
+          <span>No. PRV-SDR-01-20261130-0042</span>
+          <span>30/11/2026 10:42</span>
+        </div>
+        <div class="r-meta" style="border-bottom:0;padding-bottom:4px">
+          <span>Kasir: Dimas · Shift Pagi</span>
+          <span>Dine-in</span>
+        </div>
+        <div class="r-dashed"></div>
+
+        <div class="r-line"><span class="nm">Kopi Susu<div class="sub">Large · Less sugar</div></span><span>2 × 24.000</span><span>48.000</span></div>
+        <div class="r-line"><span class="nm">Cappuccino<div class="sub">Regular · Less ice</div></span><span>1 × 26.000</span><span>26.000</span></div>
+        <div class="r-line"><span class="nm">Croissant<div class="sub">Butter · Hangat</div></span><span>1 × 22.000</span><span>22.000</span></div>
+
+        <div class="r-dashed"></div>
+        <div class="r-line"><span class="nm">Subtotal</span><span></span><span>96.000</span></div>
+        <div class="r-line"><span class="nm">Diskon member</span><span></span><span>-6.000</span></div>
+        <div class="r-line"><span class="nm">PPN 11%</span><span></span><span>9.900</span></div>
+        <div class="r-dashed"></div>
+        <div class="r-total"><span>TOTAL</span><span>Rp 99.900</span></div>
+        <div class="r-line"><span class="nm">Tunai</span><span></span><span>150.000</span></div>
+        <div class="r-line"><span class="nm">Kembali</span><span></span><span>50.100</span></div>
+
+        <div class="qr"></div>
+        <div class="r-foot">
+          Terima kasih telah berkunjung!<br>
+          Transaksi via TitikPOS.<br>
+          Struk ini bukan bukti fiskal resmi.<br>
+          Nomor legal diterbitkan saat sinkronisasi.
+        </div>
+      </div>
+
+      <aside class="receipt-side">
+        <div class="card">
+          <div class="section-title">Status</div>
+          <div class="kv" style="padding-top:4px"><span>Penyimpanan</span><b class="ok">Tersimpan lokal</b></div>
+          <div class="kv"><span>Sinkronisasi</span><b class="warn">Menunggu</b></div>
+          <div class="kv" style="border-bottom:0"><span>Pembayaran</span><b>Lunas</b></div>
+        </div>
+
+        <div class="provisional">
+          <span style="font-size:16px">ℹ️</span>
+          <div><b>Nomor provisional</b>Nomor struk legal (POS/xxxxx) akan diberikan Odoo saat order tersinkron. Anda dapat mencetak ulang versi fiskal nanti.</div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Aksi</div>
+          <div style="display:flex;flex-direction:column;gap:9px;margin-top:4px">
+            <button class="btn primary">🖨️ Cetak Struk</button>
+            <button class="btn soft">Cetak Ulang</button>
+            <button class="btn soft">📧 Kirim ke Email</button>
+            <button class="btn ghost" style="width:100%">Selesai · Transaksi Baru</button>
+          </div>
+        </div>
+
+        <p class="muted" style="font-size:11px;text-align:center;font-weight:600">Printer: Thermal 80mm · USB</p>
+      </aside>
+    </div>
+  </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Tutup Shift</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari produk atau scan barcode…">
+      <span class="kbd">F2</span>
+    </div>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Shift Pagi · 08:00</small></div></div>
+    </div>
+  </header>
+
+  <section class="shift-screen">
+    <div class="shift-card">
+      <div class="sc-head">
+        <small>Tutup Shift · Kasir 01</small>
+        <h2>Rekonsiliasi Kas</h2>
+        <p style="margin-top:6px;font-size:12px;opacity:.75">Shift Pagi · dibuka 08:00 · Dimas</p>
+      </div>
+      <div class="sc-body">
+        <div class="kv"><span>Kas awal</span><b>Rp 500.000</b></div>
+        <div class="kv"><span>Penjualan tunai</span><b>Rp 4.250.000</b></div>
+        <div class="kv"><span>Penjualan non-tunai (QRIS/EDC)</span><b>Rp 3.120.000</b></div>
+        <div class="kv"><span>Pengeluaran / cash out</span><b class="danger">− Rp 150.000</b></div>
+        <div class="kv total"><span>Kas seharusnya</span><b>Rp 4.600.000</b></div>
+
+        <div class="input-field">
+          <span>KAS FISIK DIHITUNG</span>
+          <span class="spacer"></span>
+          <b class="tnum">Rp 4.585.000</b>
+        </div>
+
+        <div class="kv" style="border-bottom:0;padding-top:14px">
+          <span>Selisih</span>
+          <b class="danger">− Rp 15.000</b>
+        </div>
+
+        <div class="provisional" style="margin-top:6px">
+          <span style="font-size:16px">⚠️</span>
+          <div><b>3 order masih menunggu sinkron</b>Sistem akan mengirim order sebelum menutup sesi. Pastikan koneksi stabil.</div>
+        </div>
+
+        <div class="sc-actions">
+          <button class="btn ghost">📊 Laporan Harian</button>
+          <button class="btn ghost">Batal</button>
+          <button class="btn primary">Tutup Shift &amp; Sinkronkan</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

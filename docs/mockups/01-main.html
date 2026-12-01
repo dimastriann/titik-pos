@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Katalog</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+  <script>
+    (function () {
+      var t = new URLSearchParams(location.search).get("theme");
+      if (t) {
+        var l = document.createElement("link");
+        l.rel = "stylesheet";
+        l.href = "theme-" + t + ".css";
+        document.head.appendChild(l);
+      }
+    })();
+  </script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari produk atau scan barcode…" value="">
+      <span class="kbd">F2</span>
+    </div>
+    <button class="actions-btn">⚡ Actions <span class="kbd">F4</span></button>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift">
+        <div class="avatar">D</div>
+        <div><b>Dimas</b><small>Shift Pagi · 08:00</small></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="catalog">
+      <div class="tabs">
+        <button class="tab active">Semua</button>
+        <button class="tab">Kopi</button>
+        <button class="tab">Non-Kopi</button>
+        <button class="tab">Makanan</button>
+        <button class="tab">Snack</button>
+        <button class="tab">Minuman Botol</button>
+      </div>
+
+      <div class="products">
+        <button class="product">
+          <div class="thumb" style="--tone:#fef3c7">☕</div>
+          <div class="p-name">Espresso</div>
+          <div class="p-meta"><span class="price">Rp 18.000</span><span class="stock">Stok 42</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#ffe4e6">🥤</div>
+          <div class="p-name">Kopi Susu</div>
+          <div class="p-meta"><span class="price">Rp 24.000</span><span class="stock">Stok 36</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#fde68a">☕</div>
+          <div class="p-name">Cappuccino</div>
+          <div class="p-meta"><span class="price">Rp 26.000</span><span class="stock">Stok 28</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#e0e7ff">☕</div>
+          <div class="p-name">Caffè Latte</div>
+          <div class="p-meta"><span class="price">Rp 27.000</span><span class="stock">Stok 31</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#d1fae5">🍵</div>
+          <div class="p-name">Matcha Latte</div>
+          <div class="p-meta"><span class="price">Rp 30.000</span><span class="stock low">Stok 8</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#ede9fe">☕</div>
+          <div class="p-name">Americano</div>
+          <div class="p-meta"><span class="price">Rp 20.000</span><span class="stock">Stok 40</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#fef3c7">🥐</div>
+          <div class="p-name">Croissant</div>
+          <div class="p-meta"><span class="price">Rp 22.000</span><span class="stock low">Stok 6</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#fce7f3">🍰</div>
+          <div class="p-name">Cheesecake</div>
+          <div class="p-meta"><span class="price">Rp 32.000</span><span class="stock low">Stok 9</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#ffedd5">🍩</div>
+          <div class="p-name">Donat Gula</div>
+          <div class="p-meta"><span class="price">Rp 15.000</span><span class="stock">Stok 24</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#e0f2fe">💧</div>
+          <div class="p-name">Air Mineral</div>
+          <div class="p-meta"><span class="price">Rp 8.000</span><span class="stock">Stok 60</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#fef9c3">🍋</div>
+          <div class="p-name">Teh Lemon</div>
+          <div class="p-meta"><span class="price">Rp 18.000</span><span class="stock">Stok 22</span></div>
+        </button>
+        <button class="product">
+          <div class="thumb" style="--tone:#fef08a">🍟</div>
+          <div class="p-name">Kentang Goreng</div>
+          <div class="p-meta"><span class="price">Rp 25.000</span><span class="stock">Stok 15</span></div>
+        </button>
+      </div>
+    </section>
+
+    <aside class="cart">
+      <div class="cart-head">
+        <div><h3>Pesanan</h3><small>#PRV-SDR-01-20261130-0042 · Dine-in</small></div>
+        <button class="ghost">⋯</button>
+      </div>
+
+      <button class="customer">
+        <span class="ic">👤</span>
+        <span>Pelanggan Umum</span>
+        <span class="spacer"></span>
+        <span style="color:var(--muted);font-weight:800">›</span>
+      </button>
+
+      <div class="lines">
+        <div class="line">
+          <div class="li-thumb" style="--tone:#ffe4e6">🥤</div>
+          <div class="li-main"><b>Kopi Susu</b><small>Large · Less sugar</small></div>
+          <div class="qty"><button>−</button><span>2</span><button>+</button></div>
+          <div class="li-price">Rp 48.000</div>
+        </div>
+        <div class="line">
+          <div class="li-thumb" style="--tone:#fde68a">☕</div>
+          <div class="li-main"><b>Cappuccino</b><small>Regular · Less ice</small></div>
+          <div class="qty"><button>−</button><span>1</span><button>+</button></div>
+          <div class="li-price">Rp 26.000</div>
+        </div>
+        <div class="line">
+          <div class="li-thumb" style="--tone:#fef3c7">🥐</div>
+          <div class="li-main"><b>Croissant</b><small>Butter · Hangat</small></div>
+          <div class="qty"><button>−</button><span>1</span><button>+</button></div>
+          <div class="li-price">Rp 22.000</div>
+        </div>
+        <div class="line">
+          <div class="li-thumb" style="--tone:#ede9fe">📝</div>
+          <div class="li-main"><b>Catatan Pesanan</b><small>Tambahkan catatan untuk dapur…</small></div>
+          <div class="li-price" style="color:var(--muted);font-weight:700">＋</div>
+        </div>
+      </div>
+
+      <div class="cart-foot">
+        <div class="row"><span>Subtotal</span><b>Rp 96.000</b></div>
+        <div class="row"><span>Diskon (member)</span><b class="danger">− Rp 6.000</b></div>
+        <div class="row"><span>PPN 11%</span><b>Rp 9.900</b></div>
+        <div class="row total"><span>Total</span><b>Rp 99.900</b></div>
+        <div class="actions">
+          <button class="btn ghost">Simpan</button>
+          <button class="btn primary">Bayar · Rp 99.900</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Kode Kupon</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari produk atau scan barcode…">
+      <span class="kbd">F2</span>
+    </div>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Shift Pagi · 08:00</small></div></div>
+    </div>
+  </header>
+
+  <section class="overlay">
+    <div class="glow"></div>
+    <div class="modal" style="width:820px">
+      <div class="modal-head">
+        <div>
+          <h2>Kode Kupon</h2>
+          <small>Terapkan kupon atau voucher member pada pesanan #PRV-…-0042</small>
+        </div>
+        <button class="ghost">×</button>
+      </div>
+
+      <div class="coupon-body">
+        <div>
+          <div class="coupon-input">
+            <div class="inp">
+              <span>🎟️</span>
+              <input value="DISKON20">
+              <span style="color:var(--ok);font-weight:900">✓</span>
+            </div>
+            <button class="btn soft">Scan</button>
+          </div>
+
+          <div class="section-title">Kupon tersedia</div>
+          <div class="coupon-list">
+            <button class="coupon active">
+              <div class="ci">🎟️</div>
+              <div><b>Diskon 20%</b><small>Maks. Rp 25.000 · min. belanja Rp 50.000</small></div>
+              <span class="tag">VALID</span>
+            </button>
+            <button class="coupon">
+              <div class="ci">💸</div>
+              <div><b>Potongan Rp 15.000</b><small>HEMAT15 · min. belanja Rp 75.000</small></div>
+              <span class="tag">VALID</span>
+            </button>
+            <button class="coupon">
+              <div class="ci">☕</div>
+              <div><b>Gratis 1 Kopi</b><small>KOPIGRATIS · kopi reguler</small></div>
+              <span class="tag">MEMBER</span>
+            </button>
+            <button class="coupon disabled">
+              <div class="ci">🗓️</div>
+              <div><b>Diskon 10% Weekend</b><small>WEEKEND10 · hanya Sabtu–Minggu</small></div>
+              <span class="tag no">TIDAK BERLAKU</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="coupon-side">
+          <div class="section-title">Member</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+            <div class="avatar">SM</div>
+            <div><b style="display:block;font-size:13px">Sari Melati</b><small class="muted" style="font-size:11px;font-weight:600">Platinum · 2.480 poin</small></div>
+          </div>
+
+          <div class="section-title">Kupon dipilih</div>
+          <div class="detail-card" style="margin-bottom:12px">
+            <b style="font-size:14px">Diskon 20%</b>
+            <small class="muted" style="display:block;font-size:11px;font-weight:600;margin-top:3px">Maks. Rp 25.000 · min. belanja Rp 50.000</small>
+          </div>
+
+          <div class="row"><span>Subtotal</span><b>Rp 96.000</b></div>
+          <div class="row"><span>Diskon kupon</span><b class="danger">− Rp 19.200</b></div>
+          <div class="row"><span>PPN 11%</span><b>Rp 8.448</b></div>
+          <div class="row total"><span>Total</span><b>Rp 85.248</b></div>
+
+          <p class="muted" style="font-size:11px;font-weight:600;margin-top:12px">Kupon ditandai terpakai setelah pembayaran berhasil dan tersinkron ke Odoo.</p>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn ghost">Batal</button>
+        <span class="spacer"></span>
+        <button class="btn primary" style="padding-left:26px;padding-right:26px">Gunakan Kupon</button>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

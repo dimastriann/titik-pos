@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Kirim Struk</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari produk atau scan barcode…">
+      <span class="kbd">F2</span>
+    </div>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Shift Pagi · 08:00</small></div></div>
+    </div>
+  </header>
+
+  <section class="overlay">
+    <div class="glow"></div>
+    <div class="modal" style="width:680px">
+      <div class="modal-head">
+        <div>
+          <h2>Kirim Struk ke Email</h2>
+          <small>#PRV-…-0042 · Rp 99.900 · Pelanggan: Sari Melati</small>
+        </div>
+        <button class="ghost">×</button>
+      </div>
+
+      <div class="email-body">
+        <div>
+          <div class="email-label">Email penerima</div>
+          <div class="email-field">
+            <span>✉️</span>
+            <input value="sari.melati@email.com">
+            <span style="color:var(--ok);font-weight:900">✓</span>
+          </div>
+
+          <div class="chip-member">
+            <div class="avatar">SM</div>
+            <div class="cm"><b>Sari Melati</b><small>sari.melati@email.com · Member Platinum</small></div>
+            <span class="use">Terdaftar</span>
+          </div>
+
+          <div class="opt-row"><i class="on"></i> Lampirkan PDF struk</div>
+          <div class="opt-row"><i></i> Kirim salinan ke email kasir (dimas@kopisenja.id)</div>
+
+          <div class="email-note">
+            <span style="font-size:15px">ℹ️</span>
+            <div>Email dikirim setelah transaksi tersinkron ke Odoo. Struk dapat dikirim ulang kapan saja dari daftar order.</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">Pratinjau</div>
+          <div class="mini-receipt">
+            <div class="mr-head">KOPI SENJA<br><span style="font-size:8px;font-weight:600">Outlet Sudirman</span></div>
+            <div class="mr-line"><span>Kopi Susu ×2</span><span>48.000</span></div>
+            <div class="mr-line"><span>Cappuccino ×1</span><span>26.000</span></div>
+            <div class="mr-line"><span>Croissant ×1</span><span>22.000</span></div>
+            <div class="mr-line"><span>Diskon member</span><span>-6.000</span></div>
+            <div class="mr-line"><span>PPN 11%</span><span>9.900</span></div>
+            <div class="mr-total"><span>TOTAL</span><span>99.900</span></div>
+            <div class="mr-line"><span>Tunai</span><span>150.000</span></div>
+            <div class="mr-line"><span>Kembali</span><span>50.100</span></div>
+            <div class="mr-foot">Terima kasih · via TitikPOS</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn ghost">Batal</button>
+        <span class="spacer"></span>
+        <button class="btn ghost">Kirim Ulang</button>
+        <button class="btn primary" style="padding-left:24px;padding-right:24px">Kirim Email</button>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

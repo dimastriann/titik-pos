@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Buka Shift</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari produk atau scan barcode…">
+      <span class="kbd">F2</span>
+    </div>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Belum buka shift</small></div></div>
+    </div>
+  </header>
+
+  <section class="shift-screen">
+    <div class="shift-card">
+      <div class="sc-head">
+        <small>Buka Shift · Kasir 01</small>
+        <h2>Mulai Sesi Kasir</h2>
+        <p style="margin-top:6px;font-size:12px;opacity:.75">Outlet Sudirman · Dimas · DEV-01</p>
+      </div>
+      <div class="sc-body">
+        <div class="kv"><span>Outlet</span><b>Sudirman</b></div>
+        <div class="kv"><span>Perangkat</span><b>DEV-01 · Kasir 01</b></div>
+        <div class="kv"><span>Kasir</span><b>Dimas</b></div>
+        <div class="kv"><span>Waktu buka</span><b>08:00 · 30 Nov 2026</b></div>
+        <div class="kv total"><span>Kas awal (modal laci)</span><b>Rp 500.000</b></div>
+
+        <div class="input-field">
+          <span>KAS AWAL</span>
+          <span class="spacer"></span>
+          <b class="tnum">Rp 500.000</b>
+        </div>
+
+        <div class="provisional" style="margin-top:6px;background:var(--brand-soft);color:#7a1d2b">
+          <span style="font-size:16px">ℹ️</span>
+          <div><b>Bisa dibuka saat offline</b>Shift akan disinkronkan ke Odoo saat koneksi tersedia. Nomor sesi legal mengikuti Odoo.</div>
+        </div>
+
+        <div class="sc-actions">
+          <button class="btn ghost">Batal</button>
+          <button class="btn primary">Buka Shift</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

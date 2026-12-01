@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Laporan Harian</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari produk atau scan barcode…">
+      <span class="kbd">F2</span>
+    </div>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Shift Pagi · 08:00</small></div></div>
+    </div>
+  </header>
+
+  <section class="report">
+    <div class="report-head">
+      <div>
+        <h1>Laporan Harian</h1>
+        <small>Kopi Senja · Outlet Sudirman · 30 Nov 2026 · Shift Pagi</small>
+      </div>
+      <div class="report-actions">
+        <button class="chip active">Hari Ini</button>
+        <button class="chip">7 Hari</button>
+        <button class="chip">Bulan Ini</button>
+        <button class="btn ghost" style="flex:0 0 auto;padding:9px 13px;font-size:12px">🖨️ Cetak</button>
+        <button class="btn soft" style="flex:0 0 auto;padding:9px 13px;font-size:12px">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="stat-cards">
+      <div class="stat">
+        <small>Penjualan Bersih</small>
+        <b>Rp 12.480.000</b>
+        <span class="delta up">▲ 12,4% vs kemarin</span>
+      </div>
+      <div class="stat">
+        <small>Transaksi</small>
+        <b>184</b>
+        <span class="delta up">▲ 8,1%</span>
+      </div>
+      <div class="stat">
+        <small>Rata-rata / Order</small>
+        <b>Rp 67.826</b>
+        <span class="delta up">▲ 3,9%</span>
+      </div>
+      <div class="stat">
+        <small>Refund</small>
+        <b>Rp 120.000</b>
+        <span class="delta warn">4 transaksi</span>
+      </div>
+    </div>
+
+    <div class="report-grid">
+      <div class="card report-card">
+        <div class="section-title">Penjualan per Jam</div>
+        <div class="bars">
+          <div class="bar"><div class="fill" style="height:48px"></div><small>08</small></div>
+          <div class="bar"><div class="fill" style="height:72px"></div><small>09</small></div>
+          <div class="bar"><div class="fill" style="height:108px"></div><small>10</small></div>
+          <div class="bar"><div class="fill" style="height:84px"></div><small>11</small></div>
+          <div class="bar"><div class="fill" style="height:132px"></div><small>12</small></div>
+          <div class="bar"><div class="fill" style="height:96px"></div><small>13</small></div>
+          <div class="bar"><div class="fill" style="height:64px"></div><small>14</small></div>
+          <div class="bar"><div class="fill" style="height:40px"></div><small>15</small></div>
+        </div>
+      </div>
+
+      <div class="card report-card">
+        <div class="section-title">Metode Pembayaran</div>
+        <div class="paybreak">
+          <div class="pb-row"><span class="pb-name">Tunai</span><span class="pb-track"><i style="width:34%"></i></span><b>Rp 4.250.000</b><span class="pb-pct">34%</span></div>
+          <div class="pb-row"><span class="pb-name">QRIS</span><span class="pb-track"><i style="width:25%"></i></span><b>Rp 3.120.000</b><span class="pb-pct">25%</span></div>
+          <div class="pb-row"><span class="pb-name">EDC</span><span class="pb-track"><i style="width:23%"></i></span><b>Rp 2.890.000</b><span class="pb-pct">23%</span></div>
+          <div class="pb-row"><span class="pb-name">Transfer</span><span class="pb-track"><i style="width:18%"></i></span><b>Rp 2.220.000</b><span class="pb-pct">18%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="report-grid2">
+      <div class="card report-card">
+        <div class="section-title">Produk Terlaris</div>
+        <table class="table">
+          <thead>
+            <tr><th>Produk</th><th class="right">Qty</th><th class="right">Penjualan</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><b>Kopi Susu</b></td><td class="right">86</td><td class="right"><b>Rp 2.064.000</b></td></tr>
+            <tr><td><b>Cappuccino</b></td><td class="right">64</td><td class="right"><b>Rp 1.664.000</b></td></tr>
+            <tr><td><b>Espresso</b></td><td class="right">52</td><td class="right"><b>Rp 936.000</b></td></tr>
+            <tr><td><b>Croissant</b></td><td class="right">41</td><td class="right"><b>Rp 902.000</b></td></tr>
+            <tr><td><b>Matcha Latte</b></td><td class="right">28</td><td class="right"><b>Rp 840.000</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card report-card">
+        <div class="section-title">Rekonsiliasi Kas</div>
+        <div class="kv"><span>Kas awal</span><b>Rp 500.000</b></div>
+        <div class="kv"><span>Penjualan tunai</span><b>Rp 4.250.000</b></div>
+        <div class="kv"><span>Pengeluaran / cash out</span><b class="danger">− Rp 150.000</b></div>
+        <div class="kv"><span>Kas seharusnya</span><b>Rp 4.600.000</b></div>
+        <div class="kv"><span>Kas fisik dihitung</span><b>Rp 4.585.000</b></div>
+        <div class="kv total"><span>Selisih</span><b class="danger">− Rp 15.000</b></div>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

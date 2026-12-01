@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Pilih Pelanggan</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari produk atau scan barcode…">
+      <span class="kbd">F2</span>
+    </div>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Shift Pagi · 08:00</small></div></div>
+    </div>
+  </header>
+
+  <section class="overlay">
+    <div class="glow"></div>
+
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2>Pilih Pelanggan</h2>
+          <small>Cari member, gunakan poin, atau lanjut sebagai pelanggan umum</small>
+        </div>
+        <button class="ghost">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="cust-pane">
+          <div class="cust-search"><span>⌕</span><span>Cari nama atau nomor HP…</span><span class="spacer" style="flex:1"></span><span class="kbd" style="border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:800">F3</span></div>
+
+          <div class="cust-list">
+            <button class="cust">
+              <div class="av" style="background:var(--panel-2)">👤</div>
+              <div class="cm"><b>Pelanggan Umum</b><small>Tanpa member · tanpa poin</small></div>
+              <span class="tier member">Umum</span>
+            </button>
+
+            <button class="cust active">
+              <div class="av" style="background:#fde68a;color:#92400e">SM</div>
+              <div class="cm"><b>Sari Melati</b><small>0812-3456-7890 · belanja 42×</small></div>
+              <span class="tier platinum">Platinum</span>
+            </button>
+
+            <button class="cust">
+              <div class="av" style="background:#e0e7ff;color:#3730a3">BS</div>
+              <div class="cm"><b>Budi Santoso</b><small>0813-8877-1122 · belanja 18×</small></div>
+              <span class="tier gold">Gold</span>
+            </button>
+
+            <button class="cust">
+              <div class="av" style="background:#e2e8f0;color:#475569">MP</div>
+              <div class="cm"><b>Maya Putri</b><small>0857-2211-9090 · belanja 7×</small></div>
+              <span class="tier silver">Silver</span>
+            </button>
+
+            <button class="cust">
+              <div class="av" style="background:#dcfce7;color:#166534">AW</div>
+              <div class="cm"><b>Andi Wijaya</b><small>0821-4455-6677 · belanja 2×</small></div>
+              <span class="tier member">Member</span>
+            </button>
+
+            <button class="cust">
+              <div class="av" style="background:#fae8ff;color:#86198f">DL</div>
+              <div class="cm"><b>Dewi Lestari</b><small>0819-7788-3344 · belanja 26×</small></div>
+              <span class="tier gold">Gold</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cust-detail">
+          <div class="member-card">
+            <div class="mc-top"><span>Member Platinum</span><span>✦</span></div>
+            <h3>Sari Melati</h3>
+            <small>0812-3456-7890 · member sejak 2023</small>
+            <div class="pts"><b>2.480</b><span>poin tersedia</span></div>
+          </div>
+
+          <div class="detail-card">
+            <div class="dt">Voucher tersedia</div>
+            <div class="voucher">
+              <div class="vi">％</div>
+              <div><b>Diskon 20%</b><small>Min. belanja Rp 100.000 · s.d. 31 Des</small></div>
+              <span class="use">Pakai</span>
+            </div>
+            <div class="voucher">
+              <div class="vi">☕</div>
+              <div><b>Gratis 1 Kopi</b><small>Berlaku untuk semua kopi reguler</small></div>
+              <span class="use">Pakai</span>
+            </div>
+            <div class="voucher">
+              <div class="vi">🎟️</div>
+              <div><b>Potongan Rp 15.000</b><small>Min. belanja Rp 75.000</small></div>
+              <span class="use">Pakai</span>
+            </div>
+          </div>
+
+          <div class="detail-card">
+            <div class="dt">Ringkasan member</div>
+            <div class="mini-line"><span>Total belanja</span><b>Rp 8.420.000</b></div>
+            <div class="mini-line"><span>Kunjungan terakhir</span><b>2 hari lalu</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn ghost">Pelanggan Umum</button>
+        <span class="spacer"></span>
+        <button class="btn ghost">+ Member Baru</button>
+        <button class="btn primary" style="flex:0 0 auto;padding-left:26px;padding-right:26px">Gunakan Member</button>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

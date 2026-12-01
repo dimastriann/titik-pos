@@ -1,0 +1,44 @@
+:root{
+  --bg:#f3eff0;
+  --panel:#ffffff;
+  --panel-2:#faf6f7;
+  --ink:#241a1d;
+  --muted:#6f5f64;
+  --line:#eadfe2;
+  --brand:#8a2334;
+  --brand-2:#b23a4e;
+  --brand-soft:#fceff2;
+  --ok:#0f7a5a;
+  --ok-soft:#e9f7f1;
+  --warn:#b45309;
+  --warn-soft:#fff7e6;
+  --danger:#be123c;
+  --danger-soft:#fdeef1;
+  --shadow:0 1px 2px rgba(60,10,20,.05), 0 12px 32px rgba(60,10,20,.08);
+}
+
+body{
+  background:
+    radial-gradient(1100px 520px at 8% -12%, #f6e3e7 0%, transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, #f1e6e8 0%, transparent 45%),
+    var(--bg);
+}
+
+.brand .logo{box-shadow:0 6px 16px rgba(138,35,52,.35)}
+.tab.active{box-shadow:0 6px 16px rgba(138,35,52,.28)}
+.btn.primary{box-shadow:0 10px 24px rgba(138,35,52,.30)}
+.login-btn{box-shadow:0 12px 26px rgba(138,35,52,.30)}
+
+/* override gradient yang masih hardcoded di styles.css */
+.login-brand{background:linear-gradient(145deg,#4a0f18,#8a2334 58%,#b23a4e)}
+.lock-screen{background:linear-gradient(160deg,#1a070c,#3a0d16 55%,#6b1524)}
+.lock-screen .glow.a{background:radial-gradient(circle,rgba(178,58,78,.45),transparent 65%)}
+.lock-screen .glow.b{background:radial-gradient(circle,rgba(138,35,52,.40),transparent 65%)}
+.lock-top,.lock-top .pill{color:#f3c9d1}
+.overlay{background:linear-gradient(160deg,#1a070c,#3a0d16 60%,#6b1524)}
+.overlay .glow{background:radial-gradient(circle,rgba(178,58,78,.35),transparent 65%)}
+.member-card{background:linear-gradient(140deg,#4a0f18,#8a2334 60%,#b23a4e);box-shadow:0 16px 34px rgba(138,35,52,.30)}
+.shift-card .sc-head{background:linear-gradient(135deg,#1a070c,#3a0d16)}
+.cust.active{border-color:#e8bcc5}
+.method.active{box-shadow:0 0 0 3px rgba(138,35,52,.10)}
+.change{background:var(--brand-soft);color:var(--brand)}

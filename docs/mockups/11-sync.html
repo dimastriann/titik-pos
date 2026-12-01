@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Sinkronisasi</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div>
+    </div>
+    <div class="search">
+      <span>⌕</span>
+      <input placeholder="Cari produk atau scan barcode…">
+      <span class="kbd">F2</span>
+    </div>
+    <div class="topbar-right">
+      <div class="pill ok"><span class="dot"></span> Online · tersinkron</div>
+      <div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Shift Pagi · 08:00</small></div></div>
+    </div>
+  </header>
+
+  <section class="sync-screen">
+    <div class="sync-top">
+      <div class="stat">
+        <small>Status Koneksi</small>
+        <b class="ok" style="font-size:20px">● Online</b>
+        <span class="delta up">Server Odoo · 42ms</span>
+      </div>
+      <div class="stat">
+        <small>Terakhir Sinkron</small>
+        <b>10:41</b>
+        <span class="delta up">1 menit lalu · katalog v128</span>
+      </div>
+      <div class="stat">
+        <small>Antrian</small>
+        <b class="warn">3 order</b>
+        <span class="delta warn">1 perlu tinjauan · 2 menunggu</span>
+      </div>
+    </div>
+
+    <div class="sync-toolbar">
+      <button class="chip active">Semua</button>
+      <button class="chip">Order</button>
+      <button class="chip">Shift</button>
+      <button class="chip">Invoice</button>
+      <button class="chip">Katalog</button>
+      <span class="spacer"></span>
+      <button class="btn soft" style="flex:0 0 auto;padding:9px 14px;font-size:12px">Retry Semua</button>
+      <button class="btn primary" style="flex:0 0 auto;padding:9px 16px;font-size:12px">Sinkronkan Sekarang</button>
+    </div>
+
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Job / Order</th>
+          <th>Tipe</th>
+          <th>Dibuat</th>
+          <th>Percobaan</th>
+          <th>Berikutnya</th>
+          <th>Status</th>
+          <th class="right">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="outbox-id">PRV-SDR-01-…-0042</span></td>
+          <td>Order</td>
+          <td>10:42</td>
+          <td><span class="attempts"><i></i><i></i><i></i><i></i><i></i></span></td>
+          <td>—</td>
+          <td><span class="status warn"><i></i> Menunggu</span></td>
+          <td class="right"><a class="link" href="#">Kirim</a></td>
+        </tr>
+        <tr>
+          <td><span class="outbox-id">PRV-SDR-01-…-0041</span></td>
+          <td>Order</td>
+          <td>10:31</td>
+          <td><span class="attempts"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td>
+          <td>10:45</td>
+          <td><span class="status warn"><i></i> Menunggu</span></td>
+          <td class="right"><a class="link" href="#">Kirim</a></td>
+        </tr>
+        <tr>
+          <td><span class="outbox-id">PRV-SDR-01-…-0040</span></td>
+          <td>Order</td>
+          <td>10:12</td>
+          <td><span class="attempts"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td>
+          <td>—</td>
+          <td><span class="status danger"><i></i> Perlu Tinjauan</span></td>
+          <td class="right"><a class="link" href="#">Tinjau</a></td>
+        </tr>
+        <tr>
+          <td><span class="outbox-id">INV-20261130-0042</span></td>
+          <td>Invoice</td>
+          <td>10:42</td>
+          <td><span class="attempts"><i class="on"></i><i></i><i></i><i></i><i></i></span></td>
+          <td>10:46</td>
+          <td><span class="status warn"><i></i> Menunggu</span></td>
+          <td class="right"><a class="link" href="#">Kirim</a></td>
+        </tr>
+        <tr>
+          <td><span class="outbox-id">SHIFT-SDR-01-20261130</span></td>
+          <td>Shift</td>
+          <td>08:00</td>
+          <td><span class="attempts"><i></i><i></i><i></i><i></i><i></i></span></td>
+          <td>—</td>
+          <td><span class="status ok"><i></i> Tersinkron</span></td>
+          <td class="right"><a class="link" href="#">Log</a></td>
+        </tr>
+        <tr>
+          <td><span class="outbox-id">CATALOG-PULL</span></td>
+          <td>Katalog</td>
+          <td>10:40</td>
+          <td><span class="attempts"><i></i><i></i><i></i><i></i><i></i></span></td>
+          <td>—</td>
+          <td><span class="status ok"><i></i> Tersinkron</span></td>
+          <td class="right"><a class="link" href="#">Log</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p class="muted" style="font-size:11.5px;font-weight:600;margin-top:12px">Sinkronisasi berjalan otomatis setiap 30 detik dan saat koneksi kembali. Job gagal akan di-retry dengan backoff eksponensial.</p>
+  </section>
+</div>
+</body>
+</html>

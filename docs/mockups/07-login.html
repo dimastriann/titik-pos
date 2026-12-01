@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Login</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+</head>
+<body>
+<div class="app">
+  <main class="login">
+    <section class="login-brand">
+      <div class="lb-glow a"></div>
+      <div class="lb-glow b"></div>
+      <div class="lb-logo"><div class="logo">◉</div> TitikPOS</div>
+
+      <div class="lb-main">
+        <h1>Kasir cepat,<br>tetap jalan<br>tanpa internet.</h1>
+        <p>Transaksi, cetak struk, dan tutup shift tetap aman saat offline. Data tersinkron otomatis ke Odoo ketika koneksi kembali.</p>
+
+        <div class="lb-feats">
+          <div class="lb-feat"><span class="ic">⚡</span> Checkout cepat dengan barcode &amp; numpad</div>
+          <div class="lb-feat"><span class="ic">🔌</span> Offline-first dengan antrian sinkronisasi</div>
+          <div class="lb-feat"><span class="ic">🔐</span> PIN kasir &amp; device terikat aman</div>
+        </div>
+      </div>
+
+      <div class="lb-foot">
+        <span>© 2026 TitikPOS</span>
+        <span>v0.1 · Tauri 2</span>
+      </div>
+    </section>
+
+    <section class="login-panel">
+      <div class="login-card">
+        <h2>Masuk ke POS</h2>
+        <div class="sub">Kopi Senja · Outlet Sudirman — gunakan akun kasir Anda.</div>
+
+        <div class="field">
+          <label>Kasir</label>
+          <div class="inp">
+            <span class="ic">👤</span>
+            <input value="Dimas" readonly>
+            <span style="font-size:12px;font-weight:800;color:var(--brand)">Ganti</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>PIN Kasir</label>
+          <div class="inp">
+            <span class="ic">🔒</span>
+            <input type="password" value="••••••" readonly>
+            <span class="ic">👁</span>
+          </div>
+        </div>
+
+        <div class="login-actions">
+          <span class="check"><i></i> Ingat perangkat ini</span>
+          <a class="link-sm" href="#">Lupa PIN?</a>
+        </div>
+
+        <button class="login-btn">Masuk</button>
+
+        <div class="login-divider">atau pairing perangkat baru</div>
+
+        <div class="pair-code">
+          <span>4</span><span>8</span><span>2</span><span>9</span><span>1</span><span>7</span>
+        </div>
+        <p class="muted" style="text-align:center;font-size:11px;font-weight:600;margin-top:10px">Masukkan kode ini di menu <b>Pengaturan → Perangkat</b> pada Odoo.</p>
+
+        <div class="device-chip">
+          <span style="font-size:16px">🖥️</span>
+          <div><b>Kopi Senja · Kasir 01</b><br>DEV-01 · belum terhubung</div>
+          <span class="spacer"></span>
+          <span class="status warn" style="font-size:10px"><i></i> Pairing</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>
