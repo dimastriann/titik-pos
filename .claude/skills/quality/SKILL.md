@@ -1,0 +1,69 @@
+---
+name: quality
+description: TitikPOS engineering quality rules — atomic commits, Conventional Commits, required lint/format/test/build checks, secret/PII safety, PR workflow, and definition of done. Use before committing, opening a PR, or reviewing changes.
+---
+
+# Quality — TitikPOS
+
+## Non-negotiable
+
+1. **Atomic commits**: one logical change per commit; commit small changes.
+2. **Checks must pass** before commit: lint, format, test, build.
+3. **Clean, efficient, safe** code; follow language/framework best practices.
+4. **Slice features** into small, traceable, revertible commits.
+5. **No secrets/PII** in the repo.
+
+## Commit format
+
+Conventional Commits:
+
+```text
+feat(odoo): add device pairing model
+fix(client): handle offline token expiry
+refactor(api): extract catalog cursor helper
+test(contract): cover idempotent replay
+docs(mockups): add daily report screen
+chore(repo): add editorconfig
+```
+
+Only stage intended files. Never `git add -A` blindly.
+
+## Checks
+
+| Area | Command |
+|---|---|
+| Odoo | `python -m compileall odoo/addons/pos_sync_api` + Odoo `--test-tags` |
+| Client | `pnpm lint && pnpm format:check && pnpm test && pnpm build` |
+| Rust | `cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo build` |
+| Contract | OpenAPI validation (Schemathesis/Prism) |
+
+If a check is unavailable, document why in the commit/PR.
+
+## When to split a commit
+
+- Different layer (Odoo vs client vs contract).
+- Different concern (feature vs refactor vs docs).
+- Behavior change vs formatting-only.
+- Data model vs UI.
+- Bug fix vs test-only follow-up.
+
+## Secrets & PII
+
+- Never commit `.env`, `odoo.conf`, tokens, passwords, DB dumps, customer data.
+- Use `.env.example` / `docs/odoo/odoo.conf.example`.
+- Run a secret scan before pushing.
+- If leaked: rotate immediately and clean history.
+
+## PR
+
+- Small, focused, linked issue.
+- Describe change, verification, and risk.
+- Keep atomic commits; avoid squash unless asked.
+
+## Definition of Done
+
+- [ ] Behavior implemented and tested.
+- [ ] Lint/format/test/build pass.
+- [ ] No secrets/PII.
+- [ ] Docs/ADR updated.
+- [ ] Atomic commits with clear messages.
