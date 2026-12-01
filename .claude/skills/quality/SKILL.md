@@ -33,8 +33,8 @@ Only stage intended files. Never `git add -A` blindly.
 | Area | Command |
 |---|---|
 | Odoo | `ruff check odoo/addons/pos_sync_api && ruff format --check odoo/addons/pos_sync_api` + `python -m compileall` + Odoo `--test-tags` |
-| Client | `pnpm biome check . && pnpm test && pnpm build` |
-| Rust | `cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo build` |
+| Client | `pnpm exec biome check . && pnpm --filter pos-client test && pnpm --filter pos-client build` |
+| Rust | `cd apps/pos-client/src-tauri && cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo build` |
 | Contract | `openapi-spec-validator contract/openapi.yaml`; Schemathesis/Prism |
 
 Tooling: Biome (TS/JS) and Ruff (Python).

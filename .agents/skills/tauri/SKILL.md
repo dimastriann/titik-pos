@@ -48,11 +48,10 @@ apps/pos-client/
 ## Checks (must pass)
 
 ```powershell
-pnpm lint
-pnpm format:check
-pnpm test
-pnpm build
-# if Rust code changed:
+pnpm exec biome check .
+pnpm --filter pos-client test
+pnpm --filter pos-client build
+# if Rust code changed (from apps/pos-client/src-tauri):
 cargo fmt --check
 cargo clippy -- -D warnings
 cargo test

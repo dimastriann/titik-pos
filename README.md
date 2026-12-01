@@ -26,7 +26,7 @@ Offline-first Point of Sale untuk **desktop & mobile** (Tauri 2) dengan **Odoo 2
 ## Struktur repo
 
 ```
-apps/pos-client/          # Tauri + React (menyusul)
+apps/pos-client/          # Tauri 2 + React client
 contract/                 # OpenAPI + shared schema
 odoo/addons/pos_sync_api/ # Odoo addon (menyusul)
 docs/
@@ -65,6 +65,23 @@ Ikuti [docs/odoo/LOCAL_SETUP.md](docs/odoo/LOCAL_SETUP.md). Ringkasnya:
 ```
 
 Buka `http://127.0.0.1:8069`.
+
+### Jalankan client
+
+```powershell
+pnpm install
+pnpm dev          # frontend saja (Vite)
+pnpm tauri dev    # aplikasi desktop Tauri
+```
+
+Status backend di halaman awal memanggil `GET /api/v1/health` lewat Rust command
+`backend_health`.
+
+### Build & ukuran
+
+- `apps/pos-client/src-tauri/target/` adalah cache build lokal (bisa 5–20GB), bukan ukuran aplikasi.
+- Bersihkan dengan `cargo clean`; ukuran rilis dijaga lewat profile release (`opt-level = "z"`, LTO, `strip`, `panic = "abort"`).
+- Windows memakai WebView2 `downloadBootstrapper`, bukan offline installer, agar installer tetap kecil.
 
 ## Workflow
 

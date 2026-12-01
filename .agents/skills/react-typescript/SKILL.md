@@ -37,9 +37,9 @@ description: React 19 + TypeScript frontend work for TitikPOS — feature UI, Ta
 ## Checks (must pass)
 
 ```powershell
-pnpm biome check .
-pnpm test
-pnpm build
+pnpm exec biome check .
+pnpm --filter pos-client test
+pnpm --filter pos-client build
 ```
 
 Biome handles both lint and format; do not add ESLint/Prettier.
