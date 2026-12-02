@@ -90,10 +90,10 @@ Alur client saat ini:
 6. Saat backend mati, config cache + katalog SQLite + order pending tetap aman; sinkronisasi dicoba lagi saat online.
 7. Selama shift aktif, perangkat memegang lease pada config; `/pos/ui` Odoo diblokir untuk config itu sampai shift ditutup atau lease kedaluwarsa.
 8. Topbar menyediakan buka/tutup shift; banner menampilkan order pending dan tombol sinkronisasi.
-9. Halaman **Order** menampilkan daftar order lokal, filter tanggal/status, search order, detail order, dan retry sinkronisasi.
+9. Halaman **Order** menampilkan daftar order lokal, filter tanggal/status, search order, detail order, dan retry sinkronisasi. Order bisa **ditahan sebagai draft lokal** (multi-order), lalu dilanjutkan dari panel keranjang atau halaman Order; draft belum mengirim apa pun ke Odoo sampai dibayar.
 10. Odoo menyediakan menu **Point of Sale → Configuration → TitikPOS Devices** untuk monitor pairing, last seen, session, dan lease perangkat.
 
-Belum diimplementasikan: diskon/split payment, halaman retry untuk `needs_review`, cetak ESC/POS, dan antrean shift saat offline. Kode pairing yang sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
+Belum diimplementasikan: diskon/split payment, halaman retry untuk `needs_review`, cetak ESC/POS, dan antrean shift saat offline. Draft/hold lokal tidak memakai nomor legal Odoo; nomor `HLD-…` hanya identifier lokal. Kode pairing yang sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
 
 Nomor di Odoo 20:
 - `pos.order.name` = **Order Ref** (mis. `TitikPOS Dev - 000008`).
