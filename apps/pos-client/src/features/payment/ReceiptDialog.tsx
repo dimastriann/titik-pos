@@ -12,6 +12,8 @@ type ReceiptDialogProps = {
   methodName: string;
   syncState: SyncState;
   lines: CartLine[];
+  serverReference: string | null;
+  serverName: string | null;
   outletName: string;
   cashierName: string;
   onNewSale: () => void;
@@ -29,6 +31,8 @@ export function ReceiptDialog({
   methodName,
   syncState,
   lines,
+  serverReference,
+  serverName,
   outletName,
   cashierName,
   onNewSale,
@@ -47,7 +51,7 @@ export function ReceiptDialog({
             </small>
           </div>
           <div className="r-meta">
-            <span>{order.provisional_number}</span>
+            <span>{serverReference ?? order.provisional_number}</span>
             <span>{order.created_at}</span>
           </div>
           <div className="r-dashed" />
@@ -119,16 +123,38 @@ export function ReceiptDialog({
               <span>Pembayaran</span>
               <b>Lunas</b>
             </div>
+            {serverReference ? (
+              <div className="kv">
+                <span>Receipt number</span>
+                <b>{serverReference}</b>
+              </div>
+            ) : null}
+            {serverName ? (
+              <div className="kv">
+                <span>Order ref</span>
+                <b>{serverName}</b>
+              </div>
+            ) : null}
           </div>
 
-          <div className="provisional">
-            <span>ℹ️</span>
-            <div>
-              <b>Nomor provisional</b>
-              Nomor legal (POS/xxxxx) diberikan Odoo setelah order tersinkron. Struk fiskal bisa
-              dicetak ulang nanti.
+          {serverReference ? (
+            <div className="provisional">
+              <span>✅</span>
+              <div>
+                <b>Nomor legal Odoo</b>
+                Receipt number dan order ref sudah diterima dari Odoo.
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="provisional">
+              <span>ℹ️</span>
+              <div>
+                <b>Nomor provisional</b>
+                Nomor legal (POS/xxxxx) diberikan Odoo setelah order tersinkron. Struk fiskal bisa
+                dicetak ulang nanti.
+              </div>
+            </div>
+          )}
 
           <div className="card receipt-actions">
             <div className="section-title">Aksi</div>

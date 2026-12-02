@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   clearDeviceSession,
   type DeviceSession,
-  getOrderStatus,
+  getOrderDetail,
   getShiftStatus,
   heartbeat,
   type LocalOrder,
@@ -33,6 +33,8 @@ type ReceiptState = {
   order: LocalOrder;
   methodName: string;
   lines: CartLine[];
+  serverReference: string | null;
+  serverName: string | null;
   sync: "pending" | "synced" | "review";
 };
 
@@ -166,18 +168,23 @@ export function PosScreen({ session }: PosScreenProps) {
       order,
       methodName: meta.methodName,
       lines: receiptLines,
+      serverReference: null,
+      serverName: null,
       sync: "pending",
     });
     void syncPendingOrders()
       .then(async () => {
         await queryClient.invalidateQueries({ queryKey: ["pendingOrders"] });
-        const status = await getOrderStatus(order.id).catch(() => null);
+        const detail = await getOrderDetail(order.id).catch(() => null);
         setReceipt((current) => {
           if (!current || current.order.id !== order.id) {
             return current;
           }
+          const status = detail?.order.status;
           return {
             ...current,
+            serverReference: detail?.server_reference ?? null,
+            serverName: detail?.server_name ?? null,
             sync: status === "synced" ? "synced" : status === "needs_review" ? "review" : "pending",
           };
         });
@@ -279,6 +286,8 @@ export function PosScreen({ session }: PosScreenProps) {
           methodName={receipt.methodName}
           syncState={receipt.sync}
           lines={receipt.lines}
+          serverReference={receipt.serverReference}
+          serverName={receipt.serverName}
           outletName={config?.outlet.name ?? "Outlet"}
           cashierName={config?.user.name ?? "-"}
           onNewSale={() => setReceipt(null)}

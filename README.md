@@ -98,7 +98,7 @@ Belum diimplementasikan: diskon/split payment, halaman retry untuk `needs_review
 Nomor di Odoo 20:
 - `pos.order.name` = **Order Ref** (mis. `TitikPOS Dev - 000008`).
 - `pos.order.pos_reference` = **Receipt Number** (mis. `260-1-000008`, format `YY<device>-<config>-<seq>`).
-- Client memakai `PRV-…` sebagai nomor provisional sebelum sync, lalu menyimpan kedua nomor Odoo setelah order diterima.
+- Client memakai `PRV-…` sebagai nomor provisional sebelum sync, lalu menyimpan kedua nomor Odoo setelah order diterima. Struk yang masih terbuka otomatis berganti ke receipt number/order ref Odoo setelah sinkronisasi.
 
 ### Build & ukuran
 
