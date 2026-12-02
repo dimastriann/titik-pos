@@ -19,6 +19,7 @@ import { strings } from "../../lib/strings";
 import { CartPanel } from "../cart/CartPanel";
 import { type CartLine, useCartStore } from "../cart/cart-store";
 import { ProductGrid } from "../catalog/ProductGrid";
+import { OrderDetailScreen } from "../orders/OrderDetailScreen";
 import { OrdersScreen } from "../orders/OrdersScreen";
 import { PaymentDialog } from "../payment/PaymentDialog";
 import { ReceiptDialog } from "../payment/ReceiptDialog";
@@ -43,6 +44,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const [search, setSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
   const [screen, setScreen] = useState<"pos" | "orders">("pos");
+  const [orderDetailId, setOrderDetailId] = useState<string | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
@@ -197,7 +199,7 @@ export function PosScreen({ session }: PosScreenProps) {
             </span>
           </div>
         </div>
-        {!paymentOpen && !receipt && !shiftDialog ? (
+        {!paymentOpen && !receipt && !shiftDialog && !orderDetailId ? (
           <div className="search">
             <span aria-hidden="true">⌕</span>
             <input
@@ -226,7 +228,10 @@ export function PosScreen({ session }: PosScreenProps) {
             <button
               type="button"
               className={`screen-nav-button ${screen === "pos" ? "active" : ""}`}
-              onClick={() => setScreen("pos")}
+              onClick={() => {
+                setScreen("pos");
+                setOrderDetailId(null);
+              }}
             >
               {strings.pos.cashierNav}
             </button>
@@ -235,6 +240,7 @@ export function PosScreen({ session }: PosScreenProps) {
               className={`screen-nav-button ${screen === "orders" ? "active" : ""}`}
               onClick={() => {
                 setScreen("orders");
+                setOrderDetailId(null);
                 setPaymentOpen(false);
                 setReceipt(null);
                 setShiftDialog(null);
@@ -301,8 +307,16 @@ export function PosScreen({ session }: PosScreenProps) {
           onClose={() => setPaymentOpen(false)}
           onPaid={handlePaid}
         />
+      ) : orderDetailId ? (
+        <OrderDetailScreen
+          orderId={orderDetailId}
+          currency={currency}
+          outletName={config?.outlet.name ?? "Outlet"}
+          cashierName={config?.user.name ?? "-"}
+          onBack={() => setOrderDetailId(null)}
+        />
       ) : screen === "orders" ? (
-        <OrdersScreen search={orderSearch} currency={currency} />
+        <OrdersScreen search={orderSearch} currency={currency} onOpenOrder={setOrderDetailId} />
       ) : (
         <main className="pos-main">
           <section className="catalog-panel">

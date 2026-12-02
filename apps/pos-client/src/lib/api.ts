@@ -141,6 +141,32 @@ export type OrderSummary = {
   sync_error: string | null;
 };
 
+export type OrderLineDetail = {
+  product_id: number;
+  name: string;
+  qty: number;
+  unit_price: number;
+  tax_ids: number[];
+  subtotal: number;
+  tax: number;
+  total: number;
+};
+
+export type OrderPaymentDetail = {
+  payment_method_id: number;
+  method: string;
+  amount: number;
+  reference: string | null;
+};
+
+export type OrderDetail = {
+  order: LocalOrder;
+  lines: OrderLineDetail[];
+  payments: OrderPaymentDetail[];
+  server_name: string | null;
+  sync_error: string | null;
+};
+
 export type Health = {
   status: string;
   service: string;
@@ -197,6 +223,14 @@ export function closeShift(countedCash: number): Promise<void> {
 
 export function listOrders(): Promise<OrderSummary[]> {
   return invoke<OrderSummary[]>("list_orders");
+}
+
+export function getOrderDetail(orderId: string): Promise<OrderDetail> {
+  return invoke<OrderDetail>("get_order_detail", { orderId });
+}
+
+export function retryOrder(orderId: string): Promise<void> {
+  return invoke<void>("retry_order", { orderId });
 }
 
 export function syncCatalog(): Promise<CatalogSyncResult> {

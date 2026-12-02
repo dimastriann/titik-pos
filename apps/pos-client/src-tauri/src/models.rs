@@ -136,6 +136,35 @@ pub struct OrderSummary {
     pub sync_error: Option<String>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct OrderLineDetail {
+    pub product_id: i64,
+    pub name: String,
+    pub qty: f64,
+    pub unit_price: i64,
+    pub tax_ids: Vec<i64>,
+    pub subtotal: i64,
+    pub tax: i64,
+    pub total: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct OrderPaymentDetail {
+    pub payment_method_id: i64,
+    pub method: String,
+    pub amount: i64,
+    pub reference: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct OrderDetail {
+    pub order: LocalOrder,
+    pub lines: Vec<OrderLineDetail>,
+    pub payments: Vec<OrderPaymentDetail>,
+    pub server_name: Option<String>,
+    pub sync_error: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct PendingOrder {
     pub id: String,

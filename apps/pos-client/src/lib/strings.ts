@@ -94,6 +94,11 @@ export const strings = {
     ordersTime: "Waktu",
     ordersNumber: "Nomor Order",
     ordersTotal: "Total",
+    orderDetailTitle: "Detail Order",
+    orderDetailBack: "Kembali",
+    orderDetailRetry: "Coba Sinkronkan",
+    orderDetailSyncedTo: "Nomor legal Odoo",
+    orderDetailError: "Order ditolak Odoo",
   },
   common: {
     retry: "Coba lagi",

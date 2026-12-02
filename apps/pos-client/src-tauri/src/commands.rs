@@ -7,8 +7,8 @@ use crate::api::ApiClient;
 use crate::db::Db;
 use crate::error::CommandError;
 use crate::models::{
-    CatalogSyncResult, CheckoutRequest, ConfigEnvelope, DeviceSession, LocalOrder, OrderSummary,
-    Product, ShiftStatusResponse, StoredSession, SyncSummary,
+    CatalogSyncResult, CheckoutRequest, ConfigEnvelope, DeviceSession, LocalOrder, OrderDetail,
+    OrderSummary, Product, ShiftStatusResponse, StoredSession, SyncSummary,
 };
 use crate::secrets;
 use crate::sync;
@@ -128,6 +128,21 @@ pub async fn pending_order_count(db: State<'_, Db>) -> Result<i64, CommandError>
 pub async fn list_orders(db: State<'_, Db>) -> Result<Vec<OrderSummary>, CommandError> {
     let db = db.inner().clone();
     blocking(move || db.list_orders()).await
+}
+
+#[tauri::command]
+pub async fn get_order_detail(
+    order_id: String,
+    db: State<'_, Db>,
+) -> Result<OrderDetail, CommandError> {
+    let db = db.inner().clone();
+    blocking(move || db.get_order_detail(&order_id)).await
+}
+
+#[tauri::command]
+pub async fn retry_order(order_id: String, db: State<'_, Db>) -> Result<(), CommandError> {
+    let db = db.inner().clone();
+    blocking(move || db.retry_order(&order_id)).await
 }
 
 #[tauri::command]

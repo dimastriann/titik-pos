@@ -5,7 +5,10 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::json;
 
 use crate::error::CommandError;
-use crate::models::{CheckoutRequest, LocalOrder, OrderSummary, PendingOrder, Product};
+use crate::models::{
+    CheckoutRequest, LocalOrder, OrderDetail, OrderLineDetail, OrderPaymentDetail, OrderSummary,
+    PendingOrder, Product,
+};
 
 const SCHEMA: &str = r#"
 PRAGMA journal_mode = WAL;
@@ -407,7 +410,6 @@ impl Db {
             "UPDATE orders SET status = 'needs_review', sync_error = ?2 WHERE id = ?1",
             params![id, error],
         )?;
-        tx.execute("DELETE FROM outbox WHERE order_id = ?1", [id])?;
         tx.commit()?;
         Ok(())
     }
@@ -478,6 +480,113 @@ impl Db {
             orders.push(order?);
         }
         Ok(orders)
+    }
+
+    pub fn get_order_detail(&self, id: &str) -> Result<OrderDetail, CommandError> {
+        let conn = self.lock()?;
+        let order = conn
+            .query_row(
+                "SELECT
+                    id, provisional_number, status, subtotal, tax, total,
+                    tendered, change, created_at, server_name, sync_error
+                 FROM orders WHERE id = ?1",
+                [id],
+                |row| {
+                    Ok((
+                        LocalOrder {
+                            id: row.get(0)?,
+                            provisional_number: row.get(1)?,
+                            status: row.get(2)?,
+                            subtotal: row.get(3)?,
+                            tax: row.get(4)?,
+                            total: row.get(5)?,
+                            tendered: row.get(6)?,
+                            change: row.get(7)?,
+                            created_at: row.get(8)?,
+                        },
+                        row.get::<_, Option<String>>(9)?,
+                        row.get::<_, Option<String>>(10)?,
+                    ))
+                },
+            )
+            .optional()?
+            .ok_or_else(|| CommandError::new("NOT_FOUND", "Order not found."))?;
+
+        let mut line_stmt = conn.prepare(
+            "SELECT product_id, name, qty, unit_price, tax_ids, subtotal, tax, total
+             FROM order_lines WHERE order_id = ?1 ORDER BY rowid",
+        )?;
+        let line_rows = line_stmt.query_map([id], |row| {
+            let tax_ids: String = row.get(4)?;
+            Ok(OrderLineDetail {
+                product_id: row.get(0)?,
+                name: row.get(1)?,
+                qty: row.get(2)?,
+                unit_price: row.get(3)?,
+                tax_ids: serde_json::from_str(&tax_ids).unwrap_or_default(),
+                subtotal: row.get(5)?,
+                tax: row.get(6)?,
+                total: row.get(7)?,
+            })
+        })?;
+        let mut lines = Vec::new();
+        for line in line_rows {
+            lines.push(line?);
+        }
+
+        let mut payment_stmt = conn.prepare(
+            "SELECT payment_method_id, method, amount, reference
+             FROM order_payments WHERE order_id = ?1 ORDER BY rowid",
+        )?;
+        let payment_rows = payment_stmt.query_map([id], |row| {
+            Ok(OrderPaymentDetail {
+                payment_method_id: row.get(0)?,
+                method: row.get(1)?,
+                amount: row.get(2)?,
+                reference: row.get(3)?,
+            })
+        })?;
+        let mut payments = Vec::new();
+        for payment in payment_rows {
+            payments.push(payment?);
+        }
+
+        Ok(OrderDetail {
+            order: order.0,
+            lines,
+            payments,
+            server_name: order.1,
+            sync_error: order.2,
+        })
+    }
+
+    pub fn retry_order(&self, id: &str) -> Result<(), CommandError> {
+        let conn = self.lock()?;
+        let outbox_exists: bool = conn
+            .query_row(
+                "SELECT COUNT(*) FROM outbox WHERE order_id = ?1",
+                [id],
+                |row| row.get::<_, i64>(0),
+            )
+            .map(|count| count > 0)?;
+        if !outbox_exists {
+            return Err(CommandError::new(
+                "NOT_RETRYABLE",
+                "Order has no outbox payload to retry.",
+            ));
+        }
+        let updated = conn.execute(
+            "UPDATE orders SET status = 'pending', sync_error = NULL
+             WHERE id = ?1 AND status IN ('pending', 'needs_review')",
+            [id],
+        )?;
+        if updated == 0 {
+            return Err(CommandError::new(
+                "NOT_RETRYABLE",
+                "Only pending or needs_review orders can be retried.",
+            ));
+        }
+        Ok(())
     }
 
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, Connection>, CommandError> {
@@ -599,5 +708,25 @@ mod tests {
         assert_eq!(orders[0].item_count, 1);
         assert!(orders[0].line_names.contains("Kopi Susu"));
         assert_eq!(orders[0].payment_method, "cash");
+
+        let detail = db.get_order_detail("order-1").expect("detail");
+        assert_eq!(detail.lines.len(), 1);
+        assert_eq!(detail.lines[0].name, "Kopi Susu");
+        assert_eq!(detail.payments.len(), 1);
+        assert_eq!(detail.payments[0].method, "cash");
+
+        db.mark_order_needs_review("order-1", "rejected by Odoo")
+            .expect("mark review");
+        assert_eq!(
+            db.order_status("order-1").expect("status"),
+            Some("needs_review".to_string())
+        );
+        assert_eq!(db.pending_orders().expect("pending").len(), 1);
+        db.retry_order("order-1").expect("retry");
+        assert_eq!(
+            db.order_status("order-1").expect("status"),
+            Some("pending".to_string())
+        );
+        assert_eq!(db.pending_orders().expect("pending").len(), 2);
     }
 }

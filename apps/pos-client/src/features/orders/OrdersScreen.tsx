@@ -11,6 +11,7 @@ type StatusFilter = "all" | OrderSummary["status"];
 type OrdersScreenProps = {
   search: string;
   currency: Currency;
+  onOpenOrder: (orderId: string) => void;
 };
 
 function dateDaysAgo(days: number): string {
@@ -39,7 +40,7 @@ function statusLabel(status: OrderSummary["status"]): string {
   return strings.pos.ordersPendingStatus;
 }
 
-export function OrdersScreen({ search, currency }: OrdersScreenProps) {
+export function OrdersScreen({ search, currency, onOpenOrder }: OrdersScreenProps) {
   const queryClient = useQueryClient();
   const [dateFilter, setDateFilter] = useState<DateFilter>("today");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -233,18 +234,13 @@ export function OrdersScreen({ search, currency }: OrdersScreenProps) {
                     </span>
                   </td>
                   <td className="right">
-                    {order.status === "pending" ? (
-                      <button
-                        type="button"
-                        className="link-button"
-                        onClick={() => syncMutation.mutate()}
-                        disabled={syncMutation.isPending}
-                      >
-                        {strings.pos.ordersSync}
-                      </button>
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => onOpenOrder(order.id)}
+                    >
+                      {strings.pos.ordersView}
+                    </button>
                   </td>
                 </tr>
               ))}

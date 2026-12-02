@@ -54,7 +54,7 @@ function renderOrders(search = "") {
   });
   return render(
     <QueryClientProvider client={client}>
-      <OrdersScreen search={search} currency={currency} />
+      <OrdersScreen search={search} currency={currency} onOpenOrder={vi.fn()} />
     </QueryClientProvider>,
   );
 }
