@@ -611,7 +611,7 @@ Jika ingin dua repo terpisah: bagikan `contract/openapi.yaml` + paket `api-clien
 
 **Acceptance criteria:** pairing → pull → katalog tampil tanpa jaringan; tidak ada duplikat/terlewat.
 
-> Status client: pairing, cache config, katalog SQLite, pencarian, keranjang qty, checkout/payment lokal, outbox, push order, dan UI shift buka/tutup sudah ada.
+> Status client: pairing, cache config, katalog SQLite, pencarian, keranjang qty, checkout/payment lokal, outbox, push order, UI shift buka/tutup, dan daftar order lokal sudah ada.
 > Diskon/split payment, retry UI `needs_review`, cetak ESC/POS, dan antrean shift offline belum. Offline read/write memakai config cache + SQLite.
 
 ### Phase 2 — Transaction Core Lokal (≈3–4 minggu)
