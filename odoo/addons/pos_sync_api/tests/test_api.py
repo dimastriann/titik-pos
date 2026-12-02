@@ -142,6 +142,18 @@ class TestPosSyncApi(HttpCase):
                 }
             )
 
+    def test_device_monitoring_actions(self):
+        self._pair()
+        self.device.invalidate_recordset()
+        self.assertFalse(self.device.pairing_code)
+        self.device.action_generate_pairing_code()
+        self.device.invalidate_recordset()
+        self.assertTrue(self.device.pairing_code)
+        self.device.action_unpair()
+        self.device.invalidate_recordset()
+        self.assertFalse(self.device.token_hash)
+        self.assertFalse(self.device.paired_at)
+
     def test_heartbeat_and_lease_guard(self):
         pair = self._pair()
         self.pos_config.invalidate_recordset()

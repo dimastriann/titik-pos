@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pos_sync_device_list" model="ir.ui.view">
+        <field name="name">pos.sync.device.list</field>
+        <field name="model">pos.sync.device</field>
+        <field name="arch" type="xml">
+            <list
+                string="TitikPOS Devices"
+                decoration-success="device_status == 'online'"
+                decoration-warning="device_status == 'unpaired'"
+                decoration-danger="device_status == 'offline'"
+            >
+                <field name="name" />
+                <field name="pos_config_id" />
+                <field name="user_id" />
+                <field name="device_status" widget="badge" />
+                <field name="pairing_code" />
+                <field name="last_seen" />
+                <field name="lease_until" />
+                <field name="active" widget="boolean_toggle" />
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pos_sync_device_form" model="ir.ui.view">
+        <field name="name">pos.sync.device.form</field>
+        <field name="model">pos.sync.device</field>
+        <field name="arch" type="xml">
+            <form string="TitikPOS Device">
+                <header>
+                    <button
+                        name="action_generate_pairing_code"
+                        type="object"
+                        string="Generate Pairing Code"
+                        class="btn-primary"
+                    />
+                    <button name="action_unpair" type="object" string="Unpair" />
+                    <button
+                        name="action_open_pos_config"
+                        type="object"
+                        string="Open POS Config"
+                    />
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" />
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="device_status" />
+                            <field name="device_uuid" />
+                            <field name="user_id" />
+                            <field name="pos_config_id" />
+                            <field name="company_id" />
+                            <field name="active" />
+                        </group>
+                        <group>
+                            <field name="pairing_code" readonly="1" />
+                            <field name="pairing_code_expires_at" readonly="1" />
+                            <field name="paired_at" />
+                            <field name="last_seen" />
+                            <field name="lease_until" />
+                            <field name="current_session_id" />
+                        </group>
+                    </group>
+                    <group string="Device Info">
+                        <field name="device_info" nolabel="1" />
+                    </group>
+                    <group string="Security" groups="base.group_system">
+                        <field name="token_hash" password="True" />
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_pos_sync_device_search" model="ir.ui.view">
+        <field name="name">pos.sync.device.search</field>
+        <field name="model">pos.sync.device</field>
+        <field name="arch" type="xml">
+            <search string="TitikPOS Devices">
+                <field name="name" />
+                <field name="device_uuid" />
+                <field name="pos_config_id" />
+                <field name="user_id" />
+                <filter name="active" string="Active" domain="[('active', '=', True)]" />
+                <filter name="inactive" string="Inactive" domain="[('active', '=', False)]" />
+                <filter name="unpaired" string="Unpaired" domain="[('paired_at', '=', False)]" />
+                <group>
+                    <filter
+                        name="group_config"
+                        string="POS Config"
+                        context="{'group_by': 'pos_config_id'}"
+                    />
+                    <filter
+                        name="group_user"
+                        string="User"
+                        context="{'group_by': 'user_id'}"
+                    />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_pos_sync_device" model="ir.actions.act_window">
+        <field name="name">TitikPOS Devices</field>
+        <field name="res_model">pos.sync.device</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_pos_sync_device_search" />
+        <field name="context">{'search_default_active': 1}</field>
+    </record>
+
+    <record id="view_pos_config_form_inherit_titikpos" model="ir.ui.view">
+        <field name="name">pos.config.form.titikpos</field>
+        <field name="model">pos.config</field>
+        <field name="inherit_id" ref="point_of_sale.pos_config_view_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="TitikPOS Sync" groups="point_of_sale.group_pos_manager">
+                    <field name="sync_device_id" readonly="1" />
+                    <field name="sync_lease_until" readonly="1" />
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <menuitem
+        id="menu_pos_sync_device"
+        name="TitikPOS Devices"
+        parent="point_of_sale.menu_point_config_product"
+        action="action_pos_sync_device"
+        sequence="20"
+        groups="point_of_sale.group_pos_manager,base.group_system"
+    />
+</odoo>

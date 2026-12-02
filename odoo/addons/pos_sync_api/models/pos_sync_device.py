@@ -27,6 +27,45 @@ class PosSyncDevice(models.Model):
     paired_at = fields.Datetime(copy=False, readonly=True)
     last_seen = fields.Datetime(copy=False, readonly=True)
     device_info = fields.Text()
+    current_session_id = fields.Many2one(
+        related="pos_config_id.current_session_id",
+        string="Current Session",
+        readonly=True,
+    )
+    lease_until = fields.Datetime(
+        related="pos_config_id.sync_lease_until",
+        string="Lease Until",
+        readonly=True,
+    )
+    lease_active = fields.Boolean(compute="_compute_monitoring")
+    is_online = fields.Boolean(compute="_compute_monitoring")
+    device_status = fields.Selection(
+        [
+            ("unpaired", "Belum dipasangkan"),
+            ("online", "Online"),
+            ("locked", "Session aktif"),
+            ("offline", "Offline"),
+        ],
+        compute="_compute_monitoring",
+    )
+
+    @api.depends("paired_at", "last_seen", "pos_config_id.sync_lease_until")
+    def _compute_monitoring(self):
+        now = fields.Datetime.now()
+        online_after = now - timedelta(minutes=5)
+        for device in self:
+            device.is_online = bool(device.last_seen and device.last_seen >= online_after)
+            device.lease_active = bool(
+                device.pos_config_id.sync_lease_until and device.pos_config_id.sync_lease_until > now
+            )
+            if not device.paired_at:
+                device.device_status = "unpaired"
+            elif device.lease_active:
+                device.device_status = "locked"
+            elif device.is_online:
+                device.device_status = "online"
+            else:
+                device.device_status = "offline"
 
     _sql_constraints = [
         ("device_uuid_uniq", "unique(device_uuid)", "Device UUID must be unique."),
@@ -126,3 +165,56 @@ class PosSyncDevice(models.Model):
                 "sync_lease_until": fields.Datetime.now() + timedelta(minutes=LEASE_MINUTES),
             }
         )
+
+    def action_generate_pairing_code(self):
+        self.ensure_one()
+        code = secrets.token_hex(4).upper()
+        self.sudo().write(
+            {
+                "pairing_code": code,
+                "pairing_code_expires_at": fields.Datetime.now() + timedelta(hours=1),
+                "token_hash": False,
+                "paired_at": False,
+            }
+        )
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": "Pairing code",
+                "message": code,
+                "sticky": True,
+            },
+        }
+
+    def action_unpair(self):
+        self.ensure_one()
+        self.sudo().write(
+            {
+                "pairing_code": False,
+                "pairing_code_expires_at": False,
+                "token_hash": False,
+                "paired_at": False,
+            }
+        )
+        self.pos_config_id.sudo().write({"sync_lease_until": False})
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": "Device unpaired",
+                "message": "Token perangkat dihapus; buat pairing code baru untuk menghubungkan ulang.",
+                "sticky": False,
+            },
+        }
+
+    def action_open_pos_config(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": "POS Config",
+            "res_model": "pos.config",
+            "res_id": self.pos_config_id.id,
+            "view_mode": "form",
+            "target": "current",
+        }

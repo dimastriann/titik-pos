@@ -5,8 +5,8 @@
     "category": "Point of Sale",
     "summary": "Canonical /api/v1 for the TitikPOS client",
     "depends": ["point_of_sale"],
-    "data": ["security/ir.access.csv"],
+    "data": ["security/ir.access.csv", "views/pos_sync_device_views.xml"],
     "installable": True,
     "application": False,
-    "license": "MIT",
+    "license": "LGPL-3",
 }
