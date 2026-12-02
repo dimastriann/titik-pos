@@ -1,6 +1,8 @@
 import type { Currency, LocalOrder } from "../../lib/api";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
+import { calculateLineTotals } from "../../lib/tax";
+import type { CartLine } from "../cart/cart-store";
 
 type SyncState = "pending" | "synced" | "review";
 
@@ -9,6 +11,9 @@ type ReceiptDialogProps = {
   currency: Currency;
   methodName: string;
   syncState: SyncState;
+  lines: CartLine[];
+  outletName: string;
+  cashierName: string;
   onNewSale: () => void;
 };
 
@@ -23,56 +28,124 @@ export function ReceiptDialog({
   currency,
   methodName,
   syncState,
+  lines,
+  outletName,
+  cashierName,
   onNewSale,
 }: ReceiptDialogProps) {
   return (
-    <div className="modal-backdrop">
-      <section
-        className="modal receipt"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="receipt-title"
-      >
-        <div className="receipt-mark">✓</div>
-        <h2 id="receipt-title">{strings.pos.receiptTitle}</h2>
-        <dl>
-          <div>
-            <dt>{strings.pos.provisionalNumber}</dt>
-            <dd>{order.provisional_number}</dd>
+    <section className="receipt-screen">
+      <div className="receipt-wrap">
+        <article className="receipt-paper">
+          <div className="r-head">
+            <div className="r-logo">☕</div>
+            <b>{outletName.toUpperCase()}</b>
+            <small>
+              TitikPOS · Outlet {outletName}
+              <br />
+              Kasir: {cashierName}
+            </small>
           </div>
-          <div>
-            <dt>{strings.pos.paymentMethod}</dt>
-            <dd>{methodName}</dd>
+          <div className="r-meta">
+            <span>{order.provisional_number}</span>
+            <span>{order.created_at}</span>
           </div>
-          <div>
-            <dt>{strings.pos.itemSubtotal}</dt>
-            <dd>{formatMoney(order.subtotal, currency)}</dd>
+          <div className="r-dashed" />
+
+          {lines.map(({ product, qty }) => {
+            const total = calculateLineTotals({ product, qty }, currency.decimal_places);
+            return (
+              <div key={product.id} className="r-line">
+                <span className="nm">{product.name}</span>
+                <span>
+                  {qty} × {formatMoney(product.price, currency)}
+                </span>
+                <span>{formatMoney(total.total, currency)}</span>
+              </div>
+            );
+          })}
+
+          <div className="r-dashed" />
+          <div className="r-line">
+            <span className="nm">{strings.pos.itemSubtotal}</span>
+            <span />
+            <span>{formatMoney(order.subtotal, currency)}</span>
           </div>
-          <div>
-            <dt>{strings.pos.itemTax}</dt>
-            <dd>{formatMoney(order.tax, currency)}</dd>
+          <div className="r-line">
+            <span className="nm">{strings.pos.itemTax}</span>
+            <span />
+            <span>{formatMoney(order.tax, currency)}</span>
           </div>
-          <div>
-            <dt>{strings.pos.itemTotal}</dt>
-            <dd>{formatMoney(order.total, currency)}</dd>
+          <div className="r-dashed" />
+          <div className="r-total">
+            <span>{strings.pos.itemTotal.toUpperCase()}</span>
+            <span>{formatMoney(order.total, currency)}</span>
           </div>
-          <div>
-            <dt>{strings.pos.paid}</dt>
-            <dd>{formatMoney(order.tendered, currency)}</dd>
+          <div className="r-line">
+            <span className="nm">{methodName}</span>
+            <span />
+            <span>{formatMoney(order.tendered, currency)}</span>
           </div>
-          <div>
-            <dt>{strings.pos.change}</dt>
-            <dd>{formatMoney(order.change, currency)}</dd>
+          <div className="r-line">
+            <span className="nm">{strings.pos.change}</span>
+            <span />
+            <span>{formatMoney(order.change, currency)}</span>
           </div>
-          <div>
-            <dt>{strings.pos.syncLabel}</dt>
-            <dd>{syncLabel[syncState]}</dd>
+
+          <div className="qr" />
+          <div className="r-foot">
+            Terima kasih telah berkunjung!
+            <br />
+            Transaksi via TitikPOS.
+            <br />
+            Struk ini bukan bukti fiskal resmi.
+            <br />
+            Nomor legal diterbitkan saat sinkronisasi.
           </div>
-        </dl>
-        <button type="button" className="checkout" onClick={onNewSale}>
-          {strings.pos.newSale}
-        </button>
-      </section>
-    </div>
+        </article>
+
+        <aside className="receipt-side">
+          <div className="card">
+            <div className="section-title">Status</div>
+            <div className="kv">
+              <span>Penyimpanan</span>
+              <b className="ok">Tersimpan lokal</b>
+            </div>
+            <div className="kv">
+              <span>{strings.pos.syncLabel}</span>
+              <b className={syncState === "synced" ? "ok" : "warn"}>{syncLabel[syncState]}</b>
+            </div>
+            <div className="kv">
+              <span>Pembayaran</span>
+              <b>Lunas</b>
+            </div>
+          </div>
+
+          <div className="provisional">
+            <span>ℹ️</span>
+            <div>
+              <b>Nomor provisional</b>
+              Nomor legal (POS/xxxxx) diberikan Odoo setelah order tersinkron. Struk fiskal bisa
+              dicetak ulang nanti.
+            </div>
+          </div>
+
+          <div className="card receipt-actions">
+            <div className="section-title">Aksi</div>
+            <button type="button" className="checkout" disabled>
+              🖨️ Cetak Struk
+            </button>
+            <button type="button" className="link-button" disabled>
+              📧 Kirim ke Email
+            </button>
+            <button type="button" className="link-button" onClick={onNewSale}>
+              {strings.pos.newSale}
+            </button>
+          </div>
+
+          <p className="muted center">Printer thermal 80mm · menyusul</p>
+        </aside>
+      </div>
+    </section>
   );
 }

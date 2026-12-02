@@ -2,35 +2,51 @@ import { type FormEvent, useState } from "react";
 
 import { type Currency, closeShift, openShift, type ShiftSession } from "../../lib/api";
 import { type ApiError, toApiError } from "../../lib/errors";
+import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
 
 type ShiftDialogProps = {
   mode: "open" | "close";
   currency: Currency;
   session: ShiftSession | null;
+  outletName: string;
+  cashierName: string;
+  deviceName: string;
+  pendingCount?: number;
   onClose: () => void;
   onSuccess: () => void;
 };
 
-export function ShiftDialog({ mode, currency, session, onClose, onSuccess }: ShiftDialogProps) {
+export function ShiftDialog({
+  mode,
+  currency,
+  session,
+  outletName,
+  cashierName,
+  deviceName,
+  pendingCount = 0,
+  onClose,
+  onSuccess,
+}: ShiftDialogProps) {
   const isOpen = mode === "open";
   const [amount, setAmount] = useState(
     isOpen && session ? (session.opening_balance / 10 ** currency.decimal_places).toString() : "0",
   );
-  const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const openingBalance = session?.opening_balance ?? 0;
+  const counted = Math.round((Number(amount) || 0) * 10 ** currency.decimal_places);
+  const difference = counted - openingBalance;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
     try {
-      const minor = Math.round((Number(amount) || 0) * 10 ** currency.decimal_places);
       if (isOpen) {
-        await openShift(minor, notes || undefined);
+        await openShift(counted);
       } else {
-        await closeShift(minor);
+        await closeShift(counted);
       }
       onSuccess();
     } catch (err) {
@@ -41,49 +57,67 @@ export function ShiftDialog({ mode, currency, session, onClose, onSuccess }: Shi
   };
 
   return (
-    <div className="modal-backdrop">
-      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="shift-title">
-        <div className="modal-head">
-          <h2 id="shift-title">
-            {isOpen ? strings.pos.shiftOpenTitle : strings.pos.shiftCloseTitle}
-          </h2>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={strings.pos.closeDialog}
-            onClick={onClose}
-            disabled={submitting}
-          >
-            ×
-          </button>
+    <section className="shift-screen">
+      <form className="shift-card" onSubmit={submit}>
+        <div className="sc-head">
+          <small>
+            {isOpen ? "Buka Shift" : "Tutup Shift"} · {deviceName}
+          </small>
+          <h2>{isOpen ? "Mulai Sesi Kasir" : "Rekonsiliasi Kas"}</h2>
+          <p>
+            {outletName} · {cashierName}
+            {session ? ` · ${session.name}` : ""}
+          </p>
         </div>
 
-        <p className="muted">{isOpen ? strings.pos.shiftOpenHint : strings.pos.shiftCloseHint}</p>
+        <div className="sc-body">
+          <div className="kv">
+            <span>Outlet</span>
+            <b>{outletName}</b>
+          </div>
+          <div className="kv">
+            <span>Perangkat</span>
+            <b>{deviceName}</b>
+          </div>
+          <div className="kv">
+            <span>Kasir</span>
+            <b>{cashierName}</b>
+          </div>
+          <div className="kv">
+            <span>Kas awal</span>
+            <b>{formatMoney(openingBalance, currency)}</b>
+          </div>
 
-        <form className="payment-form" onSubmit={submit}>
-          <label htmlFor="shift-amount">
-            {isOpen ? strings.pos.shiftOpeningBalance : strings.pos.shiftCountedCash}
+          <label className="input-field" htmlFor="shift-amount">
+            <span>{isOpen ? strings.pos.shiftOpeningBalance : strings.pos.shiftCountedCash}</span>
+            <input
+              id="shift-amount"
+              type="number"
+              min="0"
+              step="0.01"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              disabled={submitting}
+            />
           </label>
-          <input
-            id="shift-amount"
-            type="number"
-            min="0"
-            step="0.01"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            disabled={submitting}
-          />
 
-          {isOpen ? (
-            <>
-              <label htmlFor="shift-notes">{strings.pos.shiftNotes}</label>
-              <input
-                id="shift-notes"
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                disabled={submitting}
-              />
-            </>
+          {!isOpen ? (
+            <div className="kv total">
+              <span>Selisih</span>
+              <b className={difference === 0 ? "ok" : "danger"}>
+                {formatMoney(difference, currency)}
+              </b>
+            </div>
+          ) : null}
+
+          {pendingCount > 0 ? (
+            <div className="provisional">
+              <span>⚠️</span>
+              <div>
+                <b>{strings.pos.pendingOrders(pendingCount)}</b>
+                Sinkronkan order sebelum menutup shift agar tidak ada antrean tertinggal.
+              </div>
+            </div>
           ) : null}
 
           {error ? (
@@ -92,15 +126,20 @@ export function ShiftDialog({ mode, currency, session, onClose, onSuccess }: Shi
             </p>
           ) : null}
 
-          <button type="submit" className="checkout" disabled={submitting}>
-            {submitting
-              ? strings.pos.shiftProcessing
-              : isOpen
-                ? strings.pos.shiftOpenAction
-                : strings.pos.shiftCloseAction}
-          </button>
-        </form>
-      </section>
-    </div>
+          <div className="sc-actions">
+            <button type="button" className="link-button" onClick={onClose} disabled={submitting}>
+              Batal
+            </button>
+            <button type="submit" className="checkout" disabled={submitting}>
+              {submitting
+                ? strings.pos.shiftProcessing
+                : isOpen
+                  ? strings.pos.shiftOpenAction
+                  : strings.pos.shiftCloseAction}
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
   );
 }

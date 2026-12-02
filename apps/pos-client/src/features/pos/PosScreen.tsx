@@ -17,7 +17,7 @@ import {
 import { toApiError } from "../../lib/errors";
 import { strings } from "../../lib/strings";
 import { CartPanel } from "../cart/CartPanel";
-import { useCartStore } from "../cart/cart-store";
+import { type CartLine, useCartStore } from "../cart/cart-store";
 import { ProductGrid } from "../catalog/ProductGrid";
 import { PaymentDialog } from "../payment/PaymentDialog";
 import { ReceiptDialog } from "../payment/ReceiptDialog";
@@ -30,6 +30,7 @@ type PosScreenProps = {
 type ReceiptState = {
   order: LocalOrder;
   methodName: string;
+  lines: CartLine[];
   sync: "pending" | "synced" | "review";
 };
 
@@ -149,9 +150,15 @@ export function PosScreen({ session }: PosScreenProps) {
       : strings.pos.statusOffline;
 
   const handlePaid = (order: LocalOrder, meta: { methodName: string }) => {
+    const receiptLines = cartLines;
     setPaymentOpen(false);
     clearCart();
-    setReceipt({ order, methodName: meta.methodName, sync: "pending" });
+    setReceipt({
+      order,
+      methodName: meta.methodName,
+      lines: receiptLines,
+      sync: "pending",
+    });
     void syncPendingOrders()
       .then(async () => {
         await queryClient.invalidateQueries({ queryKey: ["pendingOrders"] });
@@ -183,18 +190,20 @@ export function PosScreen({ session }: PosScreenProps) {
             </span>
           </div>
         </div>
-        <div className="search">
-          <span aria-hidden="true">⌕</span>
-          <input
-            ref={searchRef}
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={strings.pos.searchPlaceholder}
-            aria-label={strings.pos.searchLabel}
-          />
-          <span className="kbd">F2</span>
-        </div>
+        {!paymentOpen ? (
+          <div className="search">
+            <span aria-hidden="true">⌕</span>
+            <input
+              ref={searchRef}
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={strings.pos.searchPlaceholder}
+              aria-label={strings.pos.searchLabel}
+            />
+            <span className="kbd">F2</span>
+          </div>
+        ) : null}
         <div className="topbar-actions">
           <span className={`status-pill ${status}`}>
             <i />
@@ -329,6 +338,9 @@ export function PosScreen({ session }: PosScreenProps) {
           currency={currency}
           methodName={receipt.methodName}
           syncState={receipt.sync}
+          lines={receipt.lines}
+          outletName={config?.outlet.name ?? "Outlet"}
+          cashierName={config?.user.name ?? "-"}
           onNewSale={() => setReceipt(null)}
         />
       ) : null}
@@ -337,6 +349,10 @@ export function PosScreen({ session }: PosScreenProps) {
           mode={shiftDialog}
           currency={currency}
           session={shiftQuery.data?.session ?? null}
+          outletName={config?.outlet.name ?? "Outlet"}
+          cashierName={config?.user.name ?? "-"}
+          deviceName={session.device_uuid.slice(0, 8)}
+          pendingCount={pendingQuery.data ?? 0}
           onClose={() => setShiftDialog(null)}
           onSuccess={() => {
             setShiftDialog(null);

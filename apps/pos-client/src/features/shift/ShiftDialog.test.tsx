@@ -31,6 +31,9 @@ describe("ShiftDialog", () => {
         mode="open"
         currency={currency}
         session={null}
+        outletName="Kopi Senja"
+        cashierName="Dimas"
+        deviceName="DEV-01"
         onClose={vi.fn()}
         onSuccess={onSuccess}
       />,
@@ -57,6 +60,9 @@ describe("ShiftDialog", () => {
         mode="close"
         currency={currency}
         session={null}
+        outletName="Kopi Senja"
+        cashierName="Dimas"
+        deviceName="DEV-01"
         onClose={vi.fn()}
         onSuccess={onSuccess}
       />,
