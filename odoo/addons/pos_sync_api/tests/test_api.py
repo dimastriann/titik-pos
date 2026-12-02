@@ -281,6 +281,49 @@ class TestPosSyncApi(HttpCase):
             1,
         )
 
+    def test_order_total_mismatch_is_rejected_without_creating_order(self):
+        pair = self._pair()
+        order_uuid = str(uuid.uuid4())
+        amount = int(round(10000.0 * 10**self.currency.decimal_places))
+        wrong_total = amount - 100
+        payload = {
+            "orders": [
+                {
+                    "id": order_uuid,
+                    "lines": [
+                        {
+                            "product_id": self.product.id,
+                            "qty": 1,
+                            "unit_price": amount,
+                            "tax_ids": [],
+                        }
+                    ],
+                    "payments": [
+                        {
+                            "payment_method_id": self.payment_method.id,
+                            "amount": wrong_total,
+                            "method": "cash",
+                        }
+                    ],
+                    "totals": {"total": wrong_total, "tax": 0},
+                }
+            ]
+        }
+
+        response = self.url_open(
+            "/api/v1/sync/orders",
+            json=payload,
+            headers=self._headers(pair["device_token"]),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()["results"][0]
+        self.assertEqual(result["status"], "rejected")
+        self.assertIn("total mismatch", result["message"])
+        self.assertEqual(
+            self.env["pos.order"].search_count([("uuid", "=", order_uuid)]),
+            0,
+        )
+
     def test_shift_open_close(self):
         pair = self._pair()
         token = pair["device_token"]

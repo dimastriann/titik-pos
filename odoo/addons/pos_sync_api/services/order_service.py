@@ -35,6 +35,8 @@ def _resolve_payment_method(config, payment):
 
 def _build_lines(env, order, currency):
     lines = []
+    total = 0.0
+    total_tax = 0.0
     for raw in order.get("lines") or []:
         product_id = raw.get("product_id")
         if not product_id:
@@ -57,6 +59,8 @@ def _build_lines(env, order, currency):
 
         price = price_unit * (1 - discount / 100.0)
         tax_result = taxes.compute_all(price, currency, qty, product)
+        total += tax_result["total_included"]
+        total_tax += tax_result["total_included"] - tax_result["total_excluded"]
         lines.append(
             Command.create(
                 {
@@ -72,7 +76,7 @@ def _build_lines(env, order, currency):
         )
     if not lines:
         raise ValueError("VALIDATION: at least one line is required.")
-    return lines
+    return lines, total, total_tax
 
 
 def _build_order(env, device, order):
@@ -86,6 +90,13 @@ def _build_order(env, device, order):
     payments = order.get("payments") or []
     if not payments:
         raise ValueError("VALIDATION: at least one payment is required.")
+
+    lines, odoo_total, odoo_tax = _build_lines(env, order, currency)
+    client_total = _to_major(totals.get("total"), currency)
+    if currency.compare_amounts(odoo_total, client_total) != 0:
+        raise ValueError(
+            f"VALIDATION: order total mismatch (client {client_total}, Odoo {odoo_total}). Sinkronkan katalog."
+        )
 
     payment_commands = []
     paid = 0.0
@@ -105,10 +116,8 @@ def _build_order(env, device, order):
             )
         )
 
-    total = _to_major(totals.get("total"), currency)
-    amount_tax = _to_major(totals.get("tax"), currency)
-    if paid + 1e-6 < total:
-        raise ValueError("VALIDATION: payment amount is less than order total.")
+    if currency.compare_amounts(paid, odoo_total) < 0:
+        raise ValueError(f"VALIDATION: payment amount is less than Odoo order total (paid {paid}, total {odoo_total}).")
 
     partner_id = order.get("customer_id") or False
     if partner_id:
@@ -123,12 +132,12 @@ def _build_order(env, device, order):
         "pricelist_id": config.pricelist_id.id or False,
         "fiscal_position_id": config.default_fiscal_position_id.id or False,
         "amount_paid": paid,
-        "amount_return": total - paid,
-        "amount_tax": amount_tax,
-        "amount_total": total,
+        "amount_return": odoo_total - paid,
+        "amount_tax": odoo_tax,
+        "amount_total": odoo_total,
         "state": "paid",
         "to_invoice": bool(order.get("to_invoice", False)),
-        "lines": _build_lines(env, order, currency),
+        "lines": lines,
         "payment_ids": payment_commands,
     }
 
@@ -152,8 +161,9 @@ def sync_orders(env, device, orders):
 
         before = PosOrder.search([("uuid", "=", order_uuid)], limit=1)
         try:
-            odoo_order = _build_order(user_env, device, order)
-            PosOrder.sync_from_ui([odoo_order])
+            with user_env.cr.savepoint():
+                odoo_order = _build_order(user_env, device, order)
+                PosOrder.sync_from_ui([odoo_order])
         except (UserError, ValidationError, ValueError) as exc:
             results.append(
                 {
