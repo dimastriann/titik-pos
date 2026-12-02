@@ -12,7 +12,7 @@ export const strings = {
   },
   pos: {
     searchLabel: "Cari produk",
-    searchPlaceholder: "Nama, SKU, atau barcode",
+    searchPlaceholder: "Cari produk atau scan barcode…",
     sync: "Sinkron katalog",
     syncing: "Menyinkronkan…",
     logout: "Lupakan perangkat",

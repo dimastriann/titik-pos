@@ -42,6 +42,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const configQuery = useQuery({
     queryKey: ["config"],
@@ -101,6 +102,17 @@ export function PosScreen({ session }: PosScreenProps) {
       void heartbeat().catch(() => undefined);
     }, 60_000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if (event.key === "F2") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
   }, []);
 
   const products = productsQuery.data ?? [];
@@ -171,6 +183,18 @@ export function PosScreen({ session }: PosScreenProps) {
             </span>
           </div>
         </div>
+        <div className="search">
+          <span aria-hidden="true">⌕</span>
+          <input
+            ref={searchRef}
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={strings.pos.searchPlaceholder}
+            aria-label={strings.pos.searchLabel}
+          />
+          <span className="kbd">F2</span>
+        </div>
         <div className="topbar-actions">
           <span className={`status-pill ${status}`}>
             <i />
@@ -195,108 +219,6 @@ export function PosScreen({ session }: PosScreenProps) {
         </div>
       </header>
 
-      <main className="pos-main">
-        <section className="catalog-panel">
-          <div className="panel-head">
-            <div>
-              <p className="eyebrow">Katalog</p>
-              <h1>{config?.outlet.name ?? "Outlet"}</h1>
-              <p className="muted">{strings.pos.productCount(products.length)}</p>
-            </div>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => syncMutation.mutate()}
-              disabled={syncMutation.isPending}
-            >
-              {syncMutation.isPending ? strings.pos.syncing : strings.pos.sync}
-            </button>
-          </div>
-
-          {isOffline || configError ? (
-            <p className="banner" role="status">
-              {strings.pos.offline}
-            </p>
-          ) : null}
-          {shiftQuery.isSuccess && shiftQuery.data?.status !== "open" ? (
-            <p className="banner" role="status">
-              {strings.pos.shiftClosedBanner}
-            </p>
-          ) : null}
-          {pendingQuery.data && pendingQuery.data > 0 ? (
-            <p className="banner" role="status">
-              {strings.pos.pendingOrders(pendingQuery.data)}{" "}
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => syncPendingMutation.mutate()}
-                disabled={syncPendingMutation.isPending}
-              >
-                {syncPendingMutation.isPending ? strings.pos.syncing : strings.pos.syncOrders}
-              </button>
-            </p>
-          ) : null}
-          {syncPendingMutation.error ? (
-            <p className="error-box" role="alert">
-              {toApiError(syncPendingMutation.error).message}
-            </p>
-          ) : null}
-          {syncMutation.data ? (
-            <p className="banner success" role="status">
-              {strings.pos.synced(syncMutation.data.upserted)} · total {syncMutation.data.total}
-            </p>
-          ) : null}
-          {configError ? (
-            <p className="error-box" role="alert">
-              {configError.message} <code>{configError.code}</code>
-            </p>
-          ) : null}
-          {syncError ? (
-            <p className="error-box" role="alert">
-              {syncError.message} <code>{syncError.code}</code>
-            </p>
-          ) : null}
-
-          <label className="search-field">
-            <span className="sr-only">{strings.pos.searchLabel}</span>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={strings.pos.searchPlaceholder}
-            />
-          </label>
-
-          {productsQuery.isLoading ? <p className="empty">{strings.pos.loadingProducts}</p> : null}
-          {productsError ? (
-            <p className="error-box" role="alert">
-              {productsError.message} <code>{productsError.code}</code>
-            </p>
-          ) : null}
-          {!productsQuery.isLoading && !productsError && products.length === 0 ? (
-            <div className="empty">
-              <strong>{strings.pos.noProducts}</strong>
-              <span>{strings.pos.noProductsHint}</span>
-            </div>
-          ) : null}
-          {products.length > 0 && filteredProducts.length === 0 ? (
-            <p className="empty">Tidak ada produk yang cocok.</p>
-          ) : null}
-          {filteredProducts.length > 0 ? (
-            <ProductGrid products={filteredProducts} currency={currency} onAdd={addToCart} />
-          ) : null}
-        </section>
-
-        <CartPanel
-          currency={currency}
-          onCheckout={() => {
-            if (config) {
-              setPaymentOpen(true);
-            }
-          }}
-        />
-      </main>
-
       {paymentOpen && config ? (
         <PaymentDialog
           currency={config.currency}
@@ -305,7 +227,102 @@ export function PosScreen({ session }: PosScreenProps) {
           onClose={() => setPaymentOpen(false)}
           onPaid={handlePaid}
         />
-      ) : null}
+      ) : (
+        <main className="pos-main">
+          <section className="catalog-panel">
+            <div className="panel-head">
+              <div>
+                <p className="eyebrow">Katalog</p>
+                <h1>{config?.outlet.name ?? "Outlet"}</h1>
+                <p className="muted">{strings.pos.productCount(products.length)}</p>
+              </div>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => syncMutation.mutate()}
+                disabled={syncMutation.isPending}
+              >
+                {syncMutation.isPending ? strings.pos.syncing : strings.pos.sync}
+              </button>
+            </div>
+
+            {isOffline || configError ? (
+              <p className="banner" role="status">
+                {strings.pos.offline}
+              </p>
+            ) : null}
+            {shiftQuery.isSuccess && shiftQuery.data?.status !== "open" ? (
+              <p className="banner" role="status">
+                {strings.pos.shiftClosedBanner}
+              </p>
+            ) : null}
+            {pendingQuery.data && pendingQuery.data > 0 ? (
+              <p className="banner" role="status">
+                {strings.pos.pendingOrders(pendingQuery.data)}{" "}
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => syncPendingMutation.mutate()}
+                  disabled={syncPendingMutation.isPending}
+                >
+                  {syncPendingMutation.isPending ? strings.pos.syncing : strings.pos.syncOrders}
+                </button>
+              </p>
+            ) : null}
+            {syncPendingMutation.error ? (
+              <p className="error-box" role="alert">
+                {toApiError(syncPendingMutation.error).message}
+              </p>
+            ) : null}
+            {syncMutation.data ? (
+              <p className="banner success" role="status">
+                {strings.pos.synced(syncMutation.data.upserted)} · total {syncMutation.data.total}
+              </p>
+            ) : null}
+            {configError ? (
+              <p className="error-box" role="alert">
+                {configError.message} <code>{configError.code}</code>
+              </p>
+            ) : null}
+            {syncError ? (
+              <p className="error-box" role="alert">
+                {syncError.message} <code>{syncError.code}</code>
+              </p>
+            ) : null}
+
+            {productsQuery.isLoading ? (
+              <p className="empty">{strings.pos.loadingProducts}</p>
+            ) : null}
+            {productsError ? (
+              <p className="error-box" role="alert">
+                {productsError.message} <code>{productsError.code}</code>
+              </p>
+            ) : null}
+            {!productsQuery.isLoading && !productsError && products.length === 0 ? (
+              <div className="empty">
+                <strong>{strings.pos.noProducts}</strong>
+                <span>{strings.pos.noProductsHint}</span>
+              </div>
+            ) : null}
+            {products.length > 0 && filteredProducts.length === 0 ? (
+              <p className="empty">Tidak ada produk yang cocok.</p>
+            ) : null}
+            {filteredProducts.length > 0 ? (
+              <ProductGrid products={filteredProducts} currency={currency} onAdd={addToCart} />
+            ) : null}
+          </section>
+
+          <CartPanel
+            currency={currency}
+            onCheckout={() => {
+              if (config) {
+                setPaymentOpen(true);
+              }
+            }}
+          />
+        </main>
+      )}
+
       {receipt ? (
         <ReceiptDialog
           order={receipt.order}
