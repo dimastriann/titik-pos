@@ -36,6 +36,7 @@ pub fn run() {
             commands::sync_pending_orders,
             commands::get_order_status,
             commands::pending_order_count,
+            commands::list_orders,
             commands::shift_status,
             commands::open_shift,
             commands::close_shift,

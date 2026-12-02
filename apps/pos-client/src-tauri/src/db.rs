@@ -5,7 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::json;
 
 use crate::error::CommandError;
-use crate::models::{CheckoutRequest, LocalOrder, PendingOrder, Product};
+use crate::models::{CheckoutRequest, LocalOrder, OrderSummary, PendingOrder, Product};
 
 const SCHEMA: &str = r#"
 PRAGMA journal_mode = WAL;
@@ -442,6 +442,44 @@ impl Db {
         .map_err(CommandError::from)
     }
 
+    pub fn list_orders(&self) -> Result<Vec<OrderSummary>, CommandError> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT
+                o.id,
+                o.provisional_number,
+                o.status,
+                o.total,
+                o.created_at,
+                (SELECT COUNT(*) FROM order_lines l WHERE l.order_id = o.id),
+                (SELECT GROUP_CONCAT(l.name, ' · ') FROM order_lines l WHERE l.order_id = o.id),
+                (SELECT p.method FROM order_payments p WHERE p.order_id = o.id LIMIT 1),
+                o.server_name,
+                o.sync_error
+             FROM orders o
+             ORDER BY o.created_at DESC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(OrderSummary {
+                id: row.get(0)?,
+                provisional_number: row.get(1)?,
+                status: row.get(2)?,
+                total: row.get(3)?,
+                created_at: row.get(4)?,
+                item_count: row.get(5)?,
+                line_names: row.get::<_, Option<String>>(6)?.unwrap_or_default(),
+                payment_method: row.get::<_, Option<String>>(7)?.unwrap_or_default(),
+                server_name: row.get(8)?,
+                sync_error: row.get(9)?,
+            })
+        })?;
+        let mut orders = Vec::new();
+        for order in rows {
+            orders.push(order?);
+        }
+        Ok(orders)
+    }
+
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, Connection>, CommandError> {
         self.conn
             .lock()
@@ -554,5 +592,12 @@ mod tests {
             )
             .expect("create second order");
         assert_eq!(second.provisional_number, "PRV-1-device-a-20261201-0002");
+
+        let orders = db.list_orders().expect("list orders");
+        assert_eq!(orders.len(), 2);
+        assert_eq!(orders[0].provisional_number, "PRV-1-device-a-20261201-0002");
+        assert_eq!(orders[0].item_count, 1);
+        assert!(orders[0].line_names.contains("Kopi Susu"));
+        assert_eq!(orders[0].payment_method, "cash");
     }
 }

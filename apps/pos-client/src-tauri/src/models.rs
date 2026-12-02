@@ -122,6 +122,20 @@ pub struct SyncSummary {
     pub pending: usize,
 }
 
+#[derive(Debug, Serialize)]
+pub struct OrderSummary {
+    pub id: String,
+    pub provisional_number: String,
+    pub status: String,
+    pub total: i64,
+    pub created_at: String,
+    pub item_count: i64,
+    pub line_names: String,
+    pub payment_method: String,
+    pub server_name: Option<String>,
+    pub sync_error: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct PendingOrder {
     pub id: String,

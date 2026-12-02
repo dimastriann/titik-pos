@@ -19,6 +19,7 @@ import { strings } from "../../lib/strings";
 import { CartPanel } from "../cart/CartPanel";
 import { type CartLine, useCartStore } from "../cart/cart-store";
 import { ProductGrid } from "../catalog/ProductGrid";
+import { OrdersScreen } from "../orders/OrdersScreen";
 import { PaymentDialog } from "../payment/PaymentDialog";
 import { ReceiptDialog } from "../payment/ReceiptDialog";
 import { ShiftDialog } from "../shift/ShiftDialog";
@@ -40,6 +41,8 @@ export function PosScreen({ session }: PosScreenProps) {
   const cartLines = useCartStore((state) => state.lines);
   const clearCart = useCartStore((state) => state.clear);
   const [search, setSearch] = useState("");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [screen, setScreen] = useState<"pos" | "orders">("pos");
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
@@ -107,14 +110,18 @@ export function PosScreen({ session }: PosScreenProps) {
 
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
-      if (event.key === "F2") {
+      if (event.key === "F2" && screen === "pos") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (event.key === "F3" && screen === "orders") {
         event.preventDefault();
         searchRef.current?.focus();
       }
     };
     window.addEventListener("keydown", focusSearch);
     return () => window.removeEventListener("keydown", focusSearch);
-  }, []);
+  }, [screen]);
 
   const products = productsQuery.data ?? [];
   const config = configQuery.data?.data;
@@ -196,15 +203,46 @@ export function PosScreen({ session }: PosScreenProps) {
             <input
               ref={searchRef}
               type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={strings.pos.searchPlaceholder}
-              aria-label={strings.pos.searchLabel}
+              value={screen === "orders" ? orderSearch : search}
+              onChange={(event) =>
+                screen === "orders"
+                  ? setOrderSearch(event.target.value)
+                  : setSearch(event.target.value)
+              }
+              placeholder={
+                screen === "orders"
+                  ? strings.pos.ordersSearchPlaceholder
+                  : strings.pos.searchPlaceholder
+              }
+              aria-label={
+                screen === "orders" ? strings.pos.ordersSearchPlaceholder : strings.pos.searchLabel
+              }
             />
-            <span className="kbd">F2</span>
+            <span className="kbd">{screen === "orders" ? "F3" : "F2"}</span>
           </div>
         ) : null}
         <div className="topbar-actions">
+          <div className="screen-nav">
+            <button
+              type="button"
+              className={`screen-nav-button ${screen === "pos" ? "active" : ""}`}
+              onClick={() => setScreen("pos")}
+            >
+              {strings.pos.cashierNav}
+            </button>
+            <button
+              type="button"
+              className={`screen-nav-button ${screen === "orders" ? "active" : ""}`}
+              onClick={() => {
+                setScreen("orders");
+                setPaymentOpen(false);
+                setReceipt(null);
+                setShiftDialog(null);
+              }}
+            >
+              {strings.pos.ordersNav}
+            </button>
+          </div>
           <span className={`status-pill ${status}`}>
             <i />
             {statusLabel}
@@ -263,6 +301,8 @@ export function PosScreen({ session }: PosScreenProps) {
           onClose={() => setPaymentOpen(false)}
           onPaid={handlePaid}
         />
+      ) : screen === "orders" ? (
+        <OrdersScreen search={orderSearch} currency={currency} />
       ) : (
         <main className="pos-main">
           <section className="catalog-panel">
