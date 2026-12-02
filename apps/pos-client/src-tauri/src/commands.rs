@@ -8,7 +8,7 @@ use crate::db::Db;
 use crate::error::CommandError;
 use crate::models::{
     CatalogSyncResult, CheckoutRequest, ConfigEnvelope, DeviceSession, LocalOrder, Product,
-    StoredSession, SyncSummary,
+    ShiftStatusResponse, StoredSession, SyncSummary,
 };
 use crate::secrets;
 use crate::sync;
@@ -116,4 +116,44 @@ pub async fn get_order_status(
 ) -> Result<Option<String>, CommandError> {
     let db = db.inner().clone();
     blocking(move || db.order_status(&order_id)).await
+}
+
+#[tauri::command]
+pub async fn pending_order_count(db: State<'_, Db>) -> Result<i64, CommandError> {
+    let db = db.inner().clone();
+    blocking(move || db.pending_order_count()).await
+}
+
+#[tauri::command]
+pub async fn shift_status() -> Result<ShiftStatusResponse, CommandError> {
+    let session = require_session()?;
+    ApiClient::default()
+        .shift_status(&session.device_token)
+        .await
+}
+
+#[tauri::command]
+pub async fn open_shift(
+    opening_balance: i64,
+    notes: Option<String>,
+) -> Result<Value, CommandError> {
+    let session = require_session()?;
+    let session_uuid = Uuid::now_v7().to_string();
+    ApiClient::default()
+        .open_shift(
+            &session.device_token,
+            opening_balance,
+            notes.as_deref(),
+            &session_uuid,
+        )
+        .await
+}
+
+#[tauri::command]
+pub async fn close_shift(counted_cash: i64) -> Result<Value, CommandError> {
+    let session = require_session()?;
+    let session_uuid = Uuid::now_v7().to_string();
+    ApiClient::default()
+        .close_shift(&session.device_token, counted_cash, &session_uuid)
+        .await
 }

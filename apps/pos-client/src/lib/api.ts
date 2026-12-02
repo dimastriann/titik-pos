@@ -114,6 +114,20 @@ export type SyncSummary = {
   pending: number;
 };
 
+export type ShiftSession = {
+  id: number;
+  name: string;
+  state: string;
+  config_id: number;
+  currency: string;
+  opening_balance: number;
+};
+
+export type ShiftStatus = {
+  status: "open" | "closed";
+  session: ShiftSession | null;
+};
+
 export type Health = {
   status: string;
   service: string;
@@ -150,6 +164,22 @@ export function syncPendingOrders(): Promise<SyncSummary> {
 
 export function getOrderStatus(orderId: string): Promise<string | null> {
   return invoke<string | null>("get_order_status", { orderId });
+}
+
+export function pendingOrderCount(): Promise<number> {
+  return invoke<number>("pending_order_count");
+}
+
+export function getShiftStatus(): Promise<ShiftStatus> {
+  return invoke<ShiftStatus>("shift_status");
+}
+
+export function openShift(openingBalance: number, notes?: string): Promise<void> {
+  return invoke<void>("open_shift", { openingBalance, notes });
+}
+
+export function closeShift(countedCash: number): Promise<void> {
+  return invoke<void>("close_shift", { countedCash });
 }
 
 export function syncCatalog(): Promise<CatalogSyncResult> {

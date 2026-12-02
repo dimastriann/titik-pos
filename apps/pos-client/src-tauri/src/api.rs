@@ -4,7 +4,7 @@ use reqwest::header::{HeaderMap, HeaderValue};
 use serde::Deserialize;
 
 use crate::error::CommandError;
-use crate::models::{CatalogPage, PairResponse, StoredSession};
+use crate::models::{CatalogPage, PairResponse, ShiftStatusResponse, StoredSession};
 
 const DEFAULT_BASE_URL: &str = "http://127.0.0.1:8069";
 
@@ -167,6 +167,74 @@ impl ApiClient {
         let response = self
             .client
             .post(format!("{}/api/v1/sync/orders", self.base_url))
+            .bearer_auth(device_token)
+            .json(&body)
+            .send()
+            .await?;
+        let response = self.ensure_success(response).await?;
+        response
+            .json::<serde_json::Value>()
+            .await
+            .map_err(CommandError::from)
+    }
+
+    pub async fn shift_status(
+        &self,
+        device_token: &str,
+    ) -> Result<ShiftStatusResponse, CommandError> {
+        let response = self
+            .client
+            .get(format!("{}/api/v1/sync/shifts/status", self.base_url))
+            .bearer_auth(device_token)
+            .send()
+            .await?;
+        let response = self.ensure_success(response).await?;
+        response
+            .json::<ShiftStatusResponse>()
+            .await
+            .map_err(CommandError::from)
+    }
+
+    pub async fn open_shift(
+        &self,
+        device_token: &str,
+        opening_balance: i64,
+        notes: Option<&str>,
+        session_uuid: &str,
+    ) -> Result<serde_json::Value, CommandError> {
+        let body = serde_json::json!({
+            "opening_balance": opening_balance,
+            "notes": notes,
+            "session_uuid": session_uuid,
+        });
+        let response = self
+            .client
+            .post(format!("{}/api/v1/sync/shifts/open", self.base_url))
+            .bearer_auth(device_token)
+            .json(&body)
+            .send()
+            .await?;
+        let response = self.ensure_success(response).await?;
+        response
+            .json::<serde_json::Value>()
+            .await
+            .map_err(CommandError::from)
+    }
+
+    pub async fn close_shift(
+        &self,
+        device_token: &str,
+        counted_cash: i64,
+        session_uuid: &str,
+    ) -> Result<serde_json::Value, CommandError> {
+        let body = serde_json::json!({
+            "counted_cash": counted_cash,
+            "payment_methods": [],
+            "session_uuid": session_uuid,
+        });
+        let response = self
+            .client
+            .post(format!("{}/api/v1/sync/shifts/close", self.base_url))
             .bearer_auth(device_token)
             .json(&body)
             .send()

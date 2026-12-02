@@ -5,10 +5,12 @@ import {
   clearDeviceSession,
   type DeviceSession,
   getOrderStatus,
+  getShiftStatus,
   heartbeat,
   type LocalOrder,
   listProducts,
   loadConfig,
+  pendingOrderCount,
   syncCatalog,
   syncPendingOrders,
 } from "../../lib/api";
@@ -19,6 +21,7 @@ import { useCartStore } from "../cart/cart-store";
 import { ProductGrid } from "../catalog/ProductGrid";
 import { PaymentDialog } from "../payment/PaymentDialog";
 import { ReceiptDialog } from "../payment/ReceiptDialog";
+import { ShiftDialog } from "../shift/ShiftDialog";
 
 type PosScreenProps = {
   session: DeviceSession;
@@ -38,6 +41,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const [search, setSearch] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
+  const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
 
   const configQuery = useQuery({
     queryKey: ["config"],
@@ -48,11 +52,27 @@ export function PosScreen({ session }: PosScreenProps) {
     queryKey: ["products"],
     queryFn: listProducts,
   });
+  const shiftQuery = useQuery({
+    queryKey: ["shift"],
+    queryFn: getShiftStatus,
+    refetchInterval: 30_000,
+  });
+  const pendingQuery = useQuery({
+    queryKey: ["pendingOrders"],
+    queryFn: pendingOrderCount,
+    refetchInterval: 30_000,
+  });
 
   const syncMutation = useMutation({
     mutationFn: syncCatalog,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["products"] });
+    },
+  });
+  const syncPendingMutation = useMutation({
+    mutationFn: syncPendingOrders,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["pendingOrders"] });
     },
   });
   const logoutMutation = useMutation({
@@ -122,6 +142,7 @@ export function PosScreen({ session }: PosScreenProps) {
     setReceipt({ order, methodName: meta.methodName, sync: "pending" });
     void syncPendingOrders()
       .then(async () => {
+        await queryClient.invalidateQueries({ queryKey: ["pendingOrders"] });
         const status = await getOrderStatus(order.id).catch(() => null);
         setReceipt((current) => {
           if (!current || current.order.id !== order.id) {
@@ -158,6 +179,14 @@ export function PosScreen({ session }: PosScreenProps) {
           <button
             type="button"
             className="link-button"
+            onClick={() => setShiftDialog(shiftQuery.data?.status === "open" ? "close" : "open")}
+            disabled={shiftQuery.isLoading}
+          >
+            {shiftQuery.data?.status === "open" ? strings.pos.closeShift : strings.pos.openShift}
+          </button>
+          <button
+            type="button"
+            className="link-button"
             onClick={() => logoutMutation.mutate()}
             disabled={logoutMutation.isPending}
           >
@@ -187,6 +216,29 @@ export function PosScreen({ session }: PosScreenProps) {
           {isOffline || configError ? (
             <p className="banner" role="status">
               {strings.pos.offline}
+            </p>
+          ) : null}
+          {shiftQuery.isSuccess && shiftQuery.data?.status !== "open" ? (
+            <p className="banner" role="status">
+              {strings.pos.shiftClosedBanner}
+            </p>
+          ) : null}
+          {pendingQuery.data && pendingQuery.data > 0 ? (
+            <p className="banner" role="status">
+              {strings.pos.pendingOrders(pendingQuery.data)}{" "}
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => syncPendingMutation.mutate()}
+                disabled={syncPendingMutation.isPending}
+              >
+                {syncPendingMutation.isPending ? strings.pos.syncing : strings.pos.syncOrders}
+              </button>
+            </p>
+          ) : null}
+          {syncPendingMutation.error ? (
+            <p className="error-box" role="alert">
+              {toApiError(syncPendingMutation.error).message}
             </p>
           ) : null}
           {syncMutation.data ? (
@@ -261,6 +313,19 @@ export function PosScreen({ session }: PosScreenProps) {
           methodName={receipt.methodName}
           syncState={receipt.sync}
           onNewSale={() => setReceipt(null)}
+        />
+      ) : null}
+      {shiftDialog ? (
+        <ShiftDialog
+          mode={shiftDialog}
+          currency={currency}
+          session={shiftQuery.data?.session ?? null}
+          onClose={() => setShiftDialog(null)}
+          onSuccess={() => {
+            setShiftDialog(null);
+            void queryClient.invalidateQueries({ queryKey: ["shift"] });
+            void queryClient.invalidateQueries({ queryKey: ["pendingOrders"] });
+          }}
         />
       ) : null}
     </div>

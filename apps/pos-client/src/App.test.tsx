@@ -46,6 +46,10 @@ beforeEach(() => {
         return Promise.resolve(envelope);
       case "list_products":
         return Promise.resolve([product]);
+      case "shift_status":
+        return Promise.resolve({ status: "open", session: null });
+      case "pending_order_count":
+        return Promise.resolve(0);
       default:
         return Promise.resolve(null);
     }

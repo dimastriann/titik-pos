@@ -127,3 +127,19 @@ pub struct PendingOrder {
     pub id: String,
     pub payload: String,
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ShiftSession {
+    pub id: i64,
+    pub name: String,
+    pub state: String,
+    pub config_id: i64,
+    pub currency: String,
+    pub opening_balance: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ShiftStatusResponse {
+    pub status: String,
+    pub session: Option<ShiftSession>,
+}

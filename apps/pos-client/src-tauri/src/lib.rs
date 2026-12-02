@@ -35,6 +35,10 @@ pub fn run() {
             commands::checkout_order,
             commands::sync_pending_orders,
             commands::get_order_status,
+            commands::pending_order_count,
+            commands::shift_status,
+            commands::open_shift,
+            commands::close_shift,
         ])
         .run(tauri::generate_context!())
         .expect("error while running TitikPOS");
