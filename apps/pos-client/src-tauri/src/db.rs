@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS orders (
     created_at TEXT NOT NULL,
     server_order_id INTEGER,
     server_name TEXT,
+    server_reference TEXT,
     sync_error TEXT
 );
 CREATE TABLE IF NOT EXISTS order_lines (
@@ -91,6 +92,14 @@ impl Db {
                 [],
             )?;
             conn.execute("DELETE FROM app_meta WHERE key = 'products_cursor'", [])?;
+        }
+        let has_server_reference: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'server_reference'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_server_reference == 0 {
+            conn.execute("ALTER TABLE orders ADD COLUMN server_reference TEXT", [])?;
         }
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
@@ -389,14 +398,16 @@ impl Db {
         id: &str,
         server_order_id: Option<i64>,
         server_name: Option<&str>,
+        server_reference: Option<&str>,
     ) -> Result<(), CommandError> {
         let mut conn = self.lock()?;
         let tx = conn.transaction()?;
         tx.execute(
             "UPDATE orders
-             SET status = 'synced', server_order_id = ?2, server_name = ?3, sync_error = NULL
+             SET status = 'synced', server_order_id = ?2, server_name = ?3,
+                 server_reference = ?4, sync_error = NULL
              WHERE id = ?1",
-            params![id, server_order_id, server_name],
+            params![id, server_order_id, server_name, server_reference],
         )?;
         tx.execute("DELETE FROM outbox WHERE order_id = ?1", [id])?;
         tx.commit()?;
@@ -457,6 +468,7 @@ impl Db {
                 (SELECT GROUP_CONCAT(l.name, ' · ') FROM order_lines l WHERE l.order_id = o.id),
                 (SELECT p.method FROM order_payments p WHERE p.order_id = o.id LIMIT 1),
                 o.server_name,
+                o.server_reference,
                 o.sync_error
              FROM orders o
              ORDER BY o.created_at DESC",
@@ -472,7 +484,8 @@ impl Db {
                 line_names: row.get::<_, Option<String>>(6)?.unwrap_or_default(),
                 payment_method: row.get::<_, Option<String>>(7)?.unwrap_or_default(),
                 server_name: row.get(8)?,
-                sync_error: row.get(9)?,
+                server_reference: row.get(9)?,
+                sync_error: row.get(10)?,
             })
         })?;
         let mut orders = Vec::new();
@@ -488,7 +501,8 @@ impl Db {
             .query_row(
                 "SELECT
                     id, provisional_number, status, subtotal, tax, total,
-                    tendered, change, created_at, server_name, sync_error
+                    tendered, change, created_at, server_name, sync_error,
+                    server_reference
                  FROM orders WHERE id = ?1",
                 [id],
                 |row| {
@@ -506,6 +520,7 @@ impl Db {
                         },
                         row.get::<_, Option<String>>(9)?,
                         row.get::<_, Option<String>>(10)?,
+                        row.get::<_, Option<String>>(11)?,
                     ))
                 },
             )
@@ -556,6 +571,7 @@ impl Db {
             lines,
             payments,
             server_name: order.1,
+            server_reference: order.3,
             sync_error: order.2,
         })
     }

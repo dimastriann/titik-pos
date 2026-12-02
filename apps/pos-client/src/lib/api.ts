@@ -138,6 +138,7 @@ export type OrderSummary = {
   line_names: string;
   payment_method: string;
   server_name: string | null;
+  server_reference: string | null;
   sync_error: string | null;
 };
 
@@ -164,6 +165,7 @@ export type OrderDetail = {
   lines: OrderLineDetail[];
   payments: OrderPaymentDetail[];
   server_name: string | null;
+  server_reference: string | null;
   sync_error: string | null;
 };
 

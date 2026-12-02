@@ -123,10 +123,18 @@ pub async fn sync_pending_orders(
                     let server_name = result
                         .and_then(|item| item["server_name"].as_str())
                         .map(str::to_string);
+                    let server_reference = result
+                        .and_then(|item| item["server_reference"].as_str())
+                        .map(str::to_string);
                     let db_handle = db.clone();
                     let id = order.id.clone();
                     blocking(move || {
-                        db_handle.mark_order_synced(&id, server_order_id, server_name.as_deref())
+                        db_handle.mark_order_synced(
+                            &id,
+                            server_order_id,
+                            server_name.as_deref(),
+                            server_reference.as_deref(),
+                        )
                     })
                     .await?;
                     synced += 1;
@@ -377,6 +385,7 @@ mod tests {
                     "status": "accepted",
                     "server_order_id": 42,
                     "server_name": "POS/0042",
+                    "server_reference": "260-1-000042",
                     "state": "paid"
                 }]
             }));

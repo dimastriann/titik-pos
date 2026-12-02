@@ -209,6 +209,9 @@ export function OrdersScreen({ search, currency, onOpenOrder }: OrdersScreenProp
                     {order.server_name ? (
                       <small className="order-sub">{order.server_name}</small>
                     ) : null}
+                    {order.server_reference ? (
+                      <small className="order-sub">{order.server_reference}</small>
+                    ) : null}
                   </td>
                   <td>{order.created_at}</td>
                   <td>

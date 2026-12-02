@@ -133,6 +133,7 @@ pub struct OrderSummary {
     pub line_names: String,
     pub payment_method: String,
     pub server_name: Option<String>,
+    pub server_reference: Option<String>,
     pub sync_error: Option<String>,
 }
 
@@ -162,6 +163,7 @@ pub struct OrderDetail {
     pub lines: Vec<OrderLineDetail>,
     pub payments: Vec<OrderPaymentDetail>,
     pub server_name: Option<String>,
+    pub server_reference: Option<String>,
     pub sync_error: Option<String>,
 }
 

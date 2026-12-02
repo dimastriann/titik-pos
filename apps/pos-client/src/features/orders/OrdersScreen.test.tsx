@@ -32,6 +32,7 @@ const orders: OrderSummary[] = [
     line_names: "Kopi Susu",
     payment_method: "cash",
     server_name: "POS/0001",
+    server_reference: "260-1-000001",
     sync_error: null,
   },
   {
@@ -44,6 +45,7 @@ const orders: OrderSummary[] = [
     line_names: "Teh",
     payment_method: "bank",
     server_name: null,
+    server_reference: null,
     sync_error: null,
   },
 ];

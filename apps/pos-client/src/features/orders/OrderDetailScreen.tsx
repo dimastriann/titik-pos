@@ -166,6 +166,12 @@ export function OrderDetailScreen({
                 {statusLabel(order.status)}
               </b>
             </div>
+            {detail.server_reference ? (
+              <div className="kv">
+                <span>Receipt number</span>
+                <b>{detail.server_reference}</b>
+              </div>
+            ) : null}
             {detail.server_name ? (
               <div className="kv">
                 <span>{strings.pos.orderDetailSyncedTo}</span>
