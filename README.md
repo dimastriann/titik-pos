@@ -99,6 +99,7 @@ Nomor di Odoo 20:
 - `pos.order.name` = **Order Ref** (mis. `TitikPOS Dev - 000008`).
 - `pos.order.pos_reference` = **Receipt Number** (mis. `260-1-000008`, format `YY<device>-<config>-<seq>`).
 - Client memakai `PRV-…` sebagai nomor provisional sebelum sync, lalu menyimpan kedua nomor Odoo setelah order diterima. Struk yang masih terbuka otomatis berganti ke receipt number/order ref Odoo setelah sinkronisasi.
+- Jika cache produk belum punya detail pajak (`taxes: []`), client otomatis melakukan full sync katalog dan memblokir checkout sampai data pajak lengkap. Odoo juga menolak order sebelum membuat record jika total client tidak sama dengan total hitungan pajak Odoo.
 
 ### Build & ukuran
 

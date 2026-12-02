@@ -238,6 +238,18 @@ impl Db {
         .map_err(CommandError::from)
     }
 
+    pub fn has_missing_tax_details(&self) -> Result<bool, CommandError> {
+        let conn = self.lock()?;
+        let count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM products
+             WHERE active = 1 AND available_in_pos = 1
+               AND tax_ids != '[]' AND taxes = '[]'",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(count > 0)
+    }
+
     pub fn create_order(
         &self,
         request: &CheckoutRequest,
@@ -797,7 +809,7 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{CheckoutLine, CheckoutPayment, HeldLine, HoldOrderRequest};
+    use crate::models::{CheckoutLine, CheckoutPayment, HeldLine, HoldOrderRequest, Tax};
 
     fn product(id: i64, name: &str, price: i64) -> Product {
         Product {
@@ -881,6 +893,26 @@ mod tests {
         assert_eq!(db.get_meta("cursor").expect("get"), Some("abc".to_string()));
         db.clear_meta("cursor").expect("clear");
         assert_eq!(db.get_meta("cursor").expect("get"), None);
+    }
+
+    #[test]
+    fn detects_products_with_missing_tax_details() {
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        db.upsert_products(&[product(1, "Kopi Susu", 2400000)])
+            .expect("insert");
+        assert!(db.has_missing_tax_details().expect("missing"));
+
+        let mut taxed = product(1, "Kopi Susu", 2400000);
+        taxed.taxes = vec![Tax {
+            id: 5,
+            name: "PPN 11%".to_string(),
+            amount: 11.0,
+            amount_type: "percent".to_string(),
+            price_include: false,
+            include_base_amount: false,
+        }];
+        db.upsert_products(&[taxed]).expect("update");
+        assert!(!db.has_missing_tax_details().expect("missing"));
     }
 
     #[test]

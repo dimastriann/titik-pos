@@ -150,7 +150,11 @@ export function PosScreen({ session }: PosScreenProps) {
     if (autoSync.current || !productsQuery.isSuccess) {
       return;
     }
-    if (productsQuery.data.length > 0) {
+    const data = productsQuery.data;
+    const missingTax = data.some(
+      (product) => product.tax_ids.length > 0 && product.taxes.length === 0,
+    );
+    if (data.length > 0 && !missingTax) {
       return;
     }
     autoSync.current = true;
@@ -182,6 +186,9 @@ export function PosScreen({ session }: PosScreenProps) {
   const products = productsQuery.data ?? [];
   const config = configQuery.data?.data;
   const isOffline = configQuery.data?.source === "cache";
+  const taxIncomplete = products.some(
+    (product) => product.tax_ids.length > 0 && product.taxes.length === 0,
+  );
   const currency = config?.currency ?? {
     id: 0,
     name: "IDR",
@@ -461,6 +468,11 @@ export function PosScreen({ session }: PosScreenProps) {
                 {strings.pos.offline}
               </p>
             ) : null}
+            {taxIncomplete ? (
+              <p className="banner" role="status">
+                {strings.pos.taxDataIncomplete}
+              </p>
+            ) : null}
             {shiftQuery.isSuccess && shiftQuery.data?.status !== "open" ? (
               <p className="banner" role="status">
                 {strings.pos.shiftClosedBanner}
@@ -528,15 +540,17 @@ export function PosScreen({ session }: PosScreenProps) {
             activeHoldId={activeHoldId}
             holdPending={holdMutation.isPending}
             holdError={holdError}
-            onHold={holdCurrentCart}
+            onHold={taxIncomplete ? undefined : holdCurrentCart}
             onResumeHeld={resumeHeld}
             onDiscardHeld={discardHeld}
             onClear={() => {
               setActiveHoldId(null);
               setHoldWarning(null);
             }}
+            checkoutDisabled={taxIncomplete}
+            checkoutDisabledHint={taxIncomplete ? strings.pos.taxDataIncomplete : undefined}
             onCheckout={() => {
-              if (config) {
+              if (config && !taxIncomplete) {
                 setPaymentOpen(true);
               }
             }}

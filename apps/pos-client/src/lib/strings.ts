@@ -34,6 +34,8 @@ export const strings = {
     noProducts: "Katalog belum tersedia.",
     noProductsHint: "Sinkronkan katalog saat backend online.",
     offline: "Mode offline — memakai data tersimpan.",
+    taxDataIncomplete:
+      "Data pajak produk belum lengkap. Sinkronkan katalog sebelum membayar agar total sama dengan Odoo.",
     loadingProducts: "Memuat katalog…",
     productCount: (count: number) => `${count} produk`,
     synced: (count: number) => `${count} produk tersinkron`,

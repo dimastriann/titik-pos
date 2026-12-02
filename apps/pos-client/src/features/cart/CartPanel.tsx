@@ -14,6 +14,8 @@ type CartPanelProps = {
   onResumeHeld?: (orderId: string) => void;
   onDiscardHeld?: (orderId: string) => void;
   onClear?: () => void;
+  checkoutDisabled?: boolean;
+  checkoutDisabledHint?: string;
   onCheckout?: () => void;
 };
 
@@ -27,6 +29,8 @@ export function CartPanel({
   onResumeHeld,
   onDiscardHeld,
   onClear,
+  checkoutDisabled = false,
+  checkoutDisabledHint,
   onCheckout,
 }: CartPanelProps) {
   const lines = useCartStore((state) => state.lines);
@@ -177,10 +181,15 @@ export function CartPanel({
         </div>
       </div>
 
-      <button type="button" className="checkout" disabled={lines.length === 0} onClick={onCheckout}>
+      <button
+        type="button"
+        className="checkout"
+        disabled={lines.length === 0 || checkoutDisabled}
+        onClick={onCheckout}
+      >
         {strings.pos.checkout}
       </button>
-      <p className="muted center">{strings.pos.checkoutHint}</p>
+      <p className="muted center">{checkoutDisabledHint ?? strings.pos.checkoutHint}</p>
     </aside>
   );
 }

@@ -50,6 +50,12 @@ pub async fn sync_catalog(
 ) -> Result<CatalogSyncResult, CommandError> {
     let db_handle = db.clone();
     let mut cursor = blocking(move || db_handle.get_meta(CURSOR_KEY)).await?;
+    let db_handle = db.clone();
+    if blocking(move || db_handle.has_missing_tax_details()).await? {
+        cursor = None;
+        let db_handle = db.clone();
+        blocking(move || db_handle.clear_meta(CURSOR_KEY)).await?;
+    }
     let mut pages = 0u32;
     let mut upserted = 0usize;
 
@@ -175,7 +181,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::models::{CheckoutLine, CheckoutPayment, CheckoutRequest};
+    use crate::models::{CheckoutLine, CheckoutPayment, CheckoutRequest, Product};
 
     fn checkout_request() -> CheckoutRequest {
         CheckoutRequest {
@@ -370,6 +376,57 @@ mod tests {
         assert_eq!(result.source, "network");
         assert_eq!(result.data["outlet"]["name"], "Network Outlet");
         assert!(db.get_meta(CONFIG_KEY).expect("cache").is_some());
+    }
+
+    #[tokio::test]
+    async fn sync_catalog_refreshes_completely_when_tax_details_are_missing() {
+        let server = MockServer::start();
+        let full_sync = server.mock(|when, then| {
+            when.method(GET)
+                .path("/api/v1/catalog/products")
+                .query_param("limit", "100");
+            then.status(200).json_body(json!({
+                "items": [{
+                    "id": 1,
+                    "name": "Kopi Susu",
+                    "default_code": "SKU-1",
+                    "barcode": "",
+                    "price": 2400000,
+                    "currency": "IDR",
+                    "tax_ids": [5],
+                    "taxes": [{
+                        "id": 5,
+                        "name": "PPN 11%",
+                        "amount": 11,
+                        "amount_type": "percent",
+                        "price_include": false,
+                        "include_base_amount": false
+                    }],
+                    "category_ids": [],
+                    "active": true,
+                    "available_in_pos": true,
+                    "updated_at": "2026-12-01 08:00:00"
+                }],
+                "next_cursor": "cursor-new",
+                "has_more": false
+            }));
+        });
+
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        let mut stale: Product =
+            serde_json::from_value(product_json(1, "Kopi Susu", 2400000)).expect("product");
+        stale.tax_ids = vec![5];
+        db.upsert_products(&[stale]).expect("insert stale");
+        db.set_meta(CURSOR_KEY, "stale-cursor").expect("cursor");
+        let client = ApiClient::new(server.base_url());
+
+        let result = sync_catalog(&client, &db, "token").await.expect("sync");
+        assert_eq!(result.upserted, 1);
+        full_sync.assert();
+        let products = db.list_products().expect("products");
+        assert_eq!(products[0].taxes.len(), 1);
+        assert_eq!(products[0].taxes[0].amount, 11.0);
+        assert!(!db.has_missing_tax_details().expect("missing"));
     }
 
     #[tokio::test]
