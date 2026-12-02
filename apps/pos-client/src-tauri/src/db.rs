@@ -6,8 +6,8 @@ use serde_json::json;
 
 use crate::error::CommandError;
 use crate::models::{
-    CheckoutRequest, LocalOrder, OrderDetail, OrderLineDetail, OrderPaymentDetail, OrderSummary,
-    PendingOrder, Product,
+    CheckoutRequest, HeldLine, HeldOrder, HoldOrderRequest, LocalOrder, OrderDetail,
+    OrderLineDetail, OrderPaymentDetail, OrderSummary, PendingOrder, Product,
 };
 
 const SCHEMA: &str = r#"
@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS orders (
     server_order_id INTEGER,
     server_name TEXT,
     server_reference TEXT,
-    sync_error TEXT
+    sync_error TEXT,
+    cart_snapshot TEXT
 );
 CREATE TABLE IF NOT EXISTS order_lines (
     order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
@@ -100,6 +101,14 @@ impl Db {
         )?;
         if has_server_reference == 0 {
             conn.execute("ALTER TABLE orders ADD COLUMN server_reference TEXT", [])?;
+        }
+        let has_cart_snapshot: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'cart_snapshot'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_cart_snapshot == 0 {
+            conn.execute("ALTER TABLE orders ADD COLUMN cart_snapshot TEXT", [])?;
         }
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
@@ -236,6 +245,7 @@ impl Db {
         outlet: &str,
         device: &str,
         created_at: &str,
+        hold_order_id: Option<&str>,
     ) -> Result<LocalOrder, CommandError> {
         if request.lines.is_empty() {
             return Err(CommandError::new(
@@ -356,6 +366,12 @@ impl Db {
             "INSERT INTO outbox (order_id, payload) VALUES (?1, ?2)",
             params![id, serde_json::to_string(&payload)?],
         )?;
+        if let Some(hold_id) = hold_order_id {
+            tx.execute(
+                "DELETE FROM orders WHERE id = ?1 AND status = 'held'",
+                [hold_id],
+            )?;
+        }
         tx.commit()?;
 
         Ok(LocalOrder {
@@ -369,6 +385,172 @@ impl Db {
             change,
             created_at: created_at.to_string(),
         })
+    }
+
+    pub fn hold_order(
+        &self,
+        request: &HoldOrderRequest,
+        id: &str,
+        outlet: &str,
+        device: &str,
+        created_at: &str,
+        hold_order_id: Option<&str>,
+    ) -> Result<LocalOrder, CommandError> {
+        if request.lines.is_empty() {
+            return Err(CommandError::new(
+                "VALIDATION",
+                "Order needs at least one line.",
+            ));
+        }
+
+        let cart_snapshot = serde_json::to_string(&request.lines)?;
+        let mut conn = self.lock()?;
+        let tx = conn.transaction()?;
+        let (order_id, provisional_number, order_created_at) = if let Some(hold_id) = hold_order_id
+        {
+            let existing: Option<(String, String)> = tx
+                .query_row(
+                    "SELECT provisional_number, created_at
+                         FROM orders WHERE id = ?1 AND status = 'held'",
+                    [hold_id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?;
+            let (provisional_number, order_created_at) =
+                existing.ok_or_else(|| CommandError::new("NOT_FOUND", "Held order not found."))?;
+            tx.execute(
+                "UPDATE orders
+                     SET subtotal = ?2, tax = ?3, total = ?4, cart_snapshot = ?5,
+                         tendered = 0, change = 0, sync_error = NULL
+                     WHERE id = ?1 AND status = 'held'",
+                params![
+                    hold_id,
+                    request.subtotal,
+                    request.tax,
+                    request.total,
+                    cart_snapshot,
+                ],
+            )?;
+            (hold_id.to_string(), provisional_number, order_created_at)
+        } else {
+            let sequence: i64 = tx
+                .query_row(
+                    "SELECT value FROM app_meta WHERE key = 'hold_seq'",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()?
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(0)
+                + 1;
+            tx.execute(
+                "INSERT INTO app_meta (key, value) VALUES ('hold_seq', ?1)
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [sequence.to_string()],
+            )?;
+            let date = created_at.get(0..10).unwrap_or("").replace('-', "");
+            let provisional_number = format!("HLD-{outlet}-{device}-{date}-{sequence:04}");
+            tx.execute(
+                "INSERT INTO orders (
+                        id, provisional_number, status, subtotal, tax, total,
+                        tendered, change, created_at, cart_snapshot
+                    ) VALUES (?1, ?2, 'held', ?3, ?4, ?5, 0, 0, ?6, ?7)",
+                params![
+                    id,
+                    provisional_number,
+                    request.subtotal,
+                    request.tax,
+                    request.total,
+                    created_at,
+                    cart_snapshot,
+                ],
+            )?;
+            (id.to_string(), provisional_number, created_at.to_string())
+        };
+
+        tx.execute(
+            "DELETE FROM order_lines WHERE order_id = ?1",
+            params![order_id],
+        )?;
+        {
+            let mut line_stmt = tx.prepare(
+                "INSERT INTO order_lines (
+                    order_id, product_id, name, qty, unit_price,
+                    tax_ids, subtotal, tax, total
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            )?;
+            for line in &request.lines {
+                line_stmt.execute(params![
+                    order_id,
+                    line.product.id,
+                    line.product.name,
+                    line.qty,
+                    line.product.price,
+                    serde_json::to_string(&line.product.tax_ids)?,
+                    line.subtotal,
+                    line.tax,
+                    line.total,
+                ])?;
+            }
+        }
+        tx.commit()?;
+
+        Ok(LocalOrder {
+            id: order_id,
+            provisional_number,
+            status: "held".to_string(),
+            subtotal: request.subtotal,
+            tax: request.tax,
+            total: request.total,
+            tendered: 0,
+            change: 0,
+            created_at: order_created_at,
+        })
+    }
+
+    pub fn get_held_order(&self, id: &str) -> Result<HeldOrder, CommandError> {
+        let conn = self.lock()?;
+        let (order, snapshot) = conn
+            .query_row(
+                "SELECT
+                    id, provisional_number, status, subtotal, tax, total,
+                    tendered, change, created_at, cart_snapshot
+                 FROM orders WHERE id = ?1 AND status = 'held'",
+                [id],
+                |row| {
+                    Ok((
+                        LocalOrder {
+                            id: row.get(0)?,
+                            provisional_number: row.get(1)?,
+                            status: row.get(2)?,
+                            subtotal: row.get(3)?,
+                            tax: row.get(4)?,
+                            total: row.get(5)?,
+                            tendered: row.get(6)?,
+                            change: row.get(7)?,
+                            created_at: row.get(8)?,
+                        },
+                        row.get::<_, Option<String>>(9)?,
+                    ))
+                },
+            )
+            .optional()?
+            .ok_or_else(|| CommandError::new("NOT_FOUND", "Held order not found."))?;
+
+        let lines = snapshot
+            .ok_or_else(|| CommandError::new("INVALID_STATE", "Held cart data is missing."))?;
+        let lines: Vec<HeldLine> = serde_json::from_str(&lines)
+            .map_err(|_| CommandError::new("INVALID_STATE", "Held cart data is invalid."))?;
+        Ok(HeldOrder { order, lines })
+    }
+
+    pub fn discard_held_order(&self, id: &str) -> Result<(), CommandError> {
+        let conn = self.lock()?;
+        let deleted = conn.execute("DELETE FROM orders WHERE id = ?1 AND status = 'held'", [id])?;
+        if deleted == 0 {
+            return Err(CommandError::new("NOT_FOUND", "Held order not found."));
+        }
+        Ok(())
     }
 
     pub fn pending_orders(&self) -> Result<Vec<PendingOrder>, CommandError> {
@@ -615,7 +797,7 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{CheckoutLine, CheckoutPayment};
+    use crate::models::{CheckoutLine, CheckoutPayment, HeldLine, HoldOrderRequest};
 
     fn product(id: i64, name: &str, price: i64) -> Product {
         Product {
@@ -659,6 +841,21 @@ mod tests {
         }
     }
 
+    fn hold_request() -> HoldOrderRequest {
+        HoldOrderRequest {
+            lines: vec![HeldLine {
+                product: product(1, "Kopi Susu", 2400000),
+                qty: 1.0,
+                subtotal: 2400000,
+                tax: 264000,
+                total: 2664000,
+            }],
+            subtotal: 2400000,
+            tax: 264000,
+            total: 2664000,
+        }
+    }
+
     #[test]
     fn upsert_and_list_products() {
         let db = Db::open(Path::new(":memory:")).expect("open db");
@@ -696,6 +893,7 @@ mod tests {
                 "1",
                 "device-a",
                 "2026-12-01 08:00:00",
+                None,
             )
             .expect("create order");
 
@@ -714,6 +912,7 @@ mod tests {
                 "1",
                 "device-a",
                 "2026-12-01 08:01:00",
+                None,
             )
             .expect("create second order");
         assert_eq!(second.provisional_number, "PRV-1-device-a-20261201-0002");
@@ -744,5 +943,75 @@ mod tests {
             Some("pending".to_string())
         );
         assert_eq!(db.pending_orders().expect("pending").len(), 2);
+    }
+
+    #[test]
+    fn holds_resumes_and_checkout_consumes_draft() {
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        let held = db
+            .hold_order(
+                &hold_request(),
+                "hold-1",
+                "1",
+                "device-a",
+                "2026-12-01 08:00:00",
+                None,
+            )
+            .expect("hold order");
+        assert_eq!(held.provisional_number, "HLD-1-device-a-20261201-0001");
+        assert_eq!(held.status, "held");
+        assert_eq!(db.pending_order_count().expect("pending"), 0);
+        assert!(db.pending_orders().expect("outbox").is_empty());
+
+        let summary = db.list_orders().expect("list");
+        assert_eq!(summary.len(), 1);
+        assert_eq!(summary[0].status, "held");
+        assert_eq!(summary[0].payment_method, "");
+
+        let resumed = db.get_held_order("hold-1").expect("resume");
+        assert_eq!(resumed.lines.len(), 1);
+        assert_eq!(resumed.lines[0].product.name, "Kopi Susu");
+        assert_eq!(resumed.lines[0].total, 2664000);
+
+        let updated = db
+            .hold_order(
+                &hold_request(),
+                "unused-id",
+                "1",
+                "device-a",
+                "2026-12-01 08:05:00",
+                Some("hold-1"),
+            )
+            .expect("update hold");
+        assert_eq!(updated.id, "hold-1");
+        assert_eq!(updated.provisional_number, "HLD-1-device-a-20261201-0001");
+        assert_eq!(db.list_orders().expect("list").len(), 1);
+
+        db.create_order(
+            &checkout_request(),
+            "order-1",
+            "1",
+            "device-a",
+            "2026-12-01 08:10:00",
+            Some("hold-1"),
+        )
+        .expect("checkout held order");
+        assert!(db.get_held_order("hold-1").is_err());
+        assert_eq!(db.pending_order_count().expect("pending"), 1);
+        assert_eq!(db.list_orders().expect("list").len(), 1);
+
+        let second = db
+            .hold_order(
+                &hold_request(),
+                "hold-2",
+                "1",
+                "device-a",
+                "2026-12-01 08:15:00",
+                None,
+            )
+            .expect("hold second order");
+        assert_eq!(second.provisional_number, "HLD-1-device-a-20261201-0002");
+        db.discard_held_order("hold-2").expect("discard");
+        assert!(db.get_held_order("hold-2").is_err());
     }
 }

@@ -102,6 +102,29 @@ pub struct CheckoutRequest {
     pub tendered: i64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HeldLine {
+    pub product: Product,
+    pub qty: f64,
+    pub subtotal: i64,
+    pub tax: i64,
+    pub total: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct HoldOrderRequest {
+    pub lines: Vec<HeldLine>,
+    pub subtotal: i64,
+    pub tax: i64,
+    pub total: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct HeldOrder {
+    pub order: LocalOrder,
+    pub lines: Vec<HeldLine>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct LocalOrder {
     pub id: String,

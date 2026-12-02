@@ -397,6 +397,7 @@ mod tests {
             "1",
             "device-a",
             "2026-12-01 08:00:00",
+            None,
         )
         .expect("create order");
         let client = ApiClient::new(server.base_url());

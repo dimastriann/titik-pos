@@ -7,8 +7,9 @@ use crate::api::ApiClient;
 use crate::db::Db;
 use crate::error::CommandError;
 use crate::models::{
-    CatalogSyncResult, CheckoutRequest, ConfigEnvelope, DeviceSession, LocalOrder, OrderDetail,
-    OrderSummary, Product, ShiftStatusResponse, StoredSession, SyncSummary,
+    CatalogSyncResult, CheckoutRequest, ConfigEnvelope, DeviceSession, HeldOrder, HoldOrderRequest,
+    LocalOrder, OrderDetail, OrderSummary, Product, ShiftStatusResponse, StoredSession,
+    SyncSummary,
 };
 use crate::secrets;
 use crate::sync;
@@ -17,6 +18,20 @@ use crate::task::blocking;
 fn require_session() -> Result<StoredSession, CommandError> {
     secrets::load()?
         .ok_or_else(|| CommandError::new("UNAUTHORIZED", "Perangkat belum dipasangkan."))
+}
+
+fn outlet_id(db: &Db) -> Result<String, CommandError> {
+    let outlet = db
+        .get_meta("config")?
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .and_then(|config| config["outlet"]["id"].as_i64())
+        .map(|id| id.to_string())
+        .unwrap_or_else(|| "0".to_string());
+    Ok(outlet)
+}
+
+fn device_id(session: &StoredSession) -> String {
+    session.device_uuid.chars().take(8).collect::<String>()
 }
 
 #[tauri::command]
@@ -80,27 +95,74 @@ pub async fn list_products(db: State<'_, Db>) -> Result<Vec<Product>, CommandErr
 #[tauri::command]
 pub async fn checkout_order(
     request: CheckoutRequest,
+    hold_order_id: Option<String>,
     db: State<'_, Db>,
 ) -> Result<LocalOrder, CommandError> {
     let session = require_session()?;
     let db_handle = db.inner().clone();
     let outlet = blocking({
         let db_handle = db_handle.clone();
-        move || {
-            let outlet = db_handle
-                .get_meta("config")?
-                .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-                .and_then(|config| config["outlet"]["id"].as_i64())
-                .map(|id| id.to_string())
-                .unwrap_or_else(|| "0".to_string());
-            Ok(outlet)
-        }
+        move || outlet_id(&db_handle)
     })
     .await?;
-    let device = session.device_uuid.chars().take(8).collect::<String>();
+    let device = device_id(&session);
     let id = Uuid::now_v7().to_string();
     let created_at = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
-    blocking(move || db_handle.create_order(&request, &id, &outlet, &device, &created_at)).await
+    blocking(move || {
+        db_handle.create_order(
+            &request,
+            &id,
+            &outlet,
+            &device,
+            &created_at,
+            hold_order_id.as_deref(),
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn hold_order(
+    request: HoldOrderRequest,
+    hold_order_id: Option<String>,
+    db: State<'_, Db>,
+) -> Result<LocalOrder, CommandError> {
+    let session = require_session()?;
+    let db_handle = db.inner().clone();
+    let outlet = blocking({
+        let db_handle = db_handle.clone();
+        move || outlet_id(&db_handle)
+    })
+    .await?;
+    let device = device_id(&session);
+    let id = Uuid::now_v7().to_string();
+    let created_at = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    blocking(move || {
+        db_handle.hold_order(
+            &request,
+            &id,
+            &outlet,
+            &device,
+            &created_at,
+            hold_order_id.as_deref(),
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn resume_held_order(
+    order_id: String,
+    db: State<'_, Db>,
+) -> Result<HeldOrder, CommandError> {
+    let db = db.inner().clone();
+    blocking(move || db.get_held_order(&order_id)).await
+}
+
+#[tauri::command]
+pub async fn discard_held_order(order_id: String, db: State<'_, Db>) -> Result<(), CommandError> {
+    let db = db.inner().clone();
+    blocking(move || db.discard_held_order(&order_id)).await
 }
 
 #[tauri::command]
