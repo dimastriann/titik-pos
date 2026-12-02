@@ -90,7 +90,8 @@ Alur client saat ini:
 6. Saat backend mati, config cache + katalog SQLite + order pending tetap aman; sinkronisasi dicoba lagi saat online.
 7. Selama shift aktif, perangkat memegang lease pada config; `/pos/ui` Odoo diblokir untuk config itu sampai shift ditutup atau lease kedaluwarsa.
 8. Topbar menyediakan buka/tutup shift; banner menampilkan order pending dan tombol sinkronisasi.
-9. Halaman **Order** menampilkan daftar order lokal, filter tanggal/status, search order, dan aksi sinkronisasi.
+9. Halaman **Order** menampilkan daftar order lokal, filter tanggal/status, search order, detail order, dan retry sinkronisasi.
+10. Odoo menyediakan menu **Point of Sale → Configuration → TitikPOS Devices** untuk monitor pairing, last seen, session, dan lease perangkat.
 
 Belum diimplementasikan: diskon/split payment, halaman retry untuk `needs_review`, cetak ESC/POS, dan antrean shift saat offline. Kode pairing yang sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
 
@@ -110,7 +111,7 @@ pnpm --filter pos-client test
 cd apps/pos-client/src-tauri
 cargo test
 
-# Odoo: HttpCase API suite (pair, auth, config, catalog, order, shift, lease)
+# Odoo: HttpCase API suite (12 test: pair, auth, config, catalog, order, shift, lease)
 & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin `
   -c C:\odoo-base\odoo20\odoo.conf -d titikpos `
   --test-tags /pos_sync_api --stop-after-init --http-port=8071
@@ -150,3 +151,6 @@ Baca [AGENTS.md](AGENTS.md) dan [CONTRIBUTING.md](CONTRIBUTING.md):
 ## License
 
 MIT — lihat [LICENSE](LICENSE). Copyright (c) 2026 TitikPOS contributors.
+
+Catatan: `odoo/addons/pos_sync_api/__manifest__.py` memakai `LGPL-3` karena field
+license Odoo 20 tidak mendukung MIT; kode repo tetap mengikuti lisensi MIT di atas.
