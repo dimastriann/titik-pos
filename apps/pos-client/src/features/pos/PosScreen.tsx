@@ -190,7 +190,7 @@ export function PosScreen({ session }: PosScreenProps) {
             </span>
           </div>
         </div>
-        {!paymentOpen ? (
+        {!paymentOpen && !receipt && !shiftDialog ? (
           <div className="search">
             <span aria-hidden="true">⌕</span>
             <input
@@ -228,7 +228,34 @@ export function PosScreen({ session }: PosScreenProps) {
         </div>
       </header>
 
-      {paymentOpen && config ? (
+      {receipt ? (
+        <ReceiptDialog
+          order={receipt.order}
+          currency={currency}
+          methodName={receipt.methodName}
+          syncState={receipt.sync}
+          lines={receipt.lines}
+          outletName={config?.outlet.name ?? "Outlet"}
+          cashierName={config?.user.name ?? "-"}
+          onNewSale={() => setReceipt(null)}
+        />
+      ) : shiftDialog ? (
+        <ShiftDialog
+          mode={shiftDialog}
+          currency={currency}
+          session={shiftQuery.data?.session ?? null}
+          outletName={config?.outlet.name ?? "Outlet"}
+          cashierName={config?.user.name ?? "-"}
+          deviceName={session.device_uuid.slice(0, 8)}
+          pendingCount={pendingQuery.data ?? 0}
+          onClose={() => setShiftDialog(null)}
+          onSuccess={() => {
+            setShiftDialog(null);
+            void queryClient.invalidateQueries({ queryKey: ["shift"] });
+            void queryClient.invalidateQueries({ queryKey: ["pendingOrders"] });
+          }}
+        />
+      ) : paymentOpen && config ? (
         <PaymentDialog
           currency={config.currency}
           lines={cartLines}
@@ -331,36 +358,6 @@ export function PosScreen({ session }: PosScreenProps) {
           />
         </main>
       )}
-
-      {receipt ? (
-        <ReceiptDialog
-          order={receipt.order}
-          currency={currency}
-          methodName={receipt.methodName}
-          syncState={receipt.sync}
-          lines={receipt.lines}
-          outletName={config?.outlet.name ?? "Outlet"}
-          cashierName={config?.user.name ?? "-"}
-          onNewSale={() => setReceipt(null)}
-        />
-      ) : null}
-      {shiftDialog ? (
-        <ShiftDialog
-          mode={shiftDialog}
-          currency={currency}
-          session={shiftQuery.data?.session ?? null}
-          outletName={config?.outlet.name ?? "Outlet"}
-          cashierName={config?.user.name ?? "-"}
-          deviceName={session.device_uuid.slice(0, 8)}
-          pendingCount={pendingQuery.data ?? 0}
-          onClose={() => setShiftDialog(null)}
-          onSuccess={() => {
-            setShiftDialog(null);
-            void queryClient.invalidateQueries({ queryKey: ["shift"] });
-            void queryClient.invalidateQueries({ queryKey: ["pendingOrders"] });
-          }}
-        />
-      ) : null}
     </div>
   );
 }
