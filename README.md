@@ -89,8 +89,9 @@ Alur client saat ini:
 5. Checkout menghitung subtotal/pajak/total, menyimpan order + lines + payments + outbox dalam satu transaksi SQLite, lalu push `/sync/orders` idempoten.
 6. Saat backend mati, config cache + katalog SQLite + order pending tetap aman; sinkronisasi dicoba lagi saat online.
 7. Selama shift aktif, perangkat memegang lease pada config; `/pos/ui` Odoo diblokir untuk config itu sampai shift ditutup atau lease kedaluwarsa.
+8. Topbar menyediakan buka/tutup shift; banner menampilkan order pending dan tombol sinkronisasi.
 
-Belum diimplementasikan: UI shift buka/tutup, diskon/split payment, retry UI untuk `needs_review`, dan cetak ESC/POS. Kode pairing yang sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
+Belum diimplementasikan: diskon/split payment, halaman retry untuk `needs_review`, cetak ESC/POS, dan antrean shift saat offline. Kode pairing yang sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
 
 ### Build & ukuran
 
@@ -101,7 +102,7 @@ Belum diimplementasikan: UI shift buka/tutup, diskon/split payment, retry UI unt
 ## Test
 
 ```powershell
-# React: unit + component + App integration (19 test)
+# React: unit + component + App integration (21 test)
 pnpm --filter pos-client test
 
 # Tauri/Rust: SQLite + mock HTTP integration (10 test, 1 keyring test ignored)
