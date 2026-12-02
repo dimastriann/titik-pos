@@ -525,8 +525,8 @@ Fallback ke **Odoo 19 CE** hanya jika benar-benar diperlukan; untuk v20 gunakan 
 ### 11.4 Penomoran
 
 - Lokal: `PRV-<outlet>-<device>-<yyyymmdd>-<seq>` (sequence unik per device).
-- Server: `pos.order.name` + `account.move.name`. Simpan mapping `client_uuid → name`.
-- Reprint "fiscal copy" setelah sync bila diminta.
+- Server: `pos.order.name` = **Order Ref** `<config> - <seq>`; `pos.order.pos_reference` = **Receipt Number** `YY<device>-<config>-<seq>`; invoice `account.move.name`.
+- Simpan mapping `client_uuid → (server_name, server_reference)`; reprint "fiscal copy" setelah sync bila diminta.
 - e-Faktur: hanya online, batch setelah sync.
 
 ### 11.5 Pajak, stok, refund

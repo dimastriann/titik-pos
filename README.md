@@ -95,6 +95,11 @@ Alur client saat ini:
 
 Belum diimplementasikan: diskon/split payment, halaman retry untuk `needs_review`, cetak ESC/POS, dan antrean shift saat offline. Kode pairing yang sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
 
+Nomor di Odoo 20:
+- `pos.order.name` = **Order Ref** (mis. `TitikPOS Dev - 000008`).
+- `pos.order.pos_reference` = **Receipt Number** (mis. `260-1-000008`, format `YY<device>-<config>-<seq>`).
+- Client memakai `PRV-…` sebagai nomor provisional sebelum sync, lalu menyimpan kedua nomor Odoo setelah order diterima.
+
 ### Build & ukuran
 
 - `apps/pos-client/src-tauri/target/` adalah cache build lokal (bisa 5–20GB), bukan ukuran aplikasi.
