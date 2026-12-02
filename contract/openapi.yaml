@@ -633,6 +633,9 @@ components:
           type: integer
         server_name:
           type: string
+        server_reference:
+          type: string
+          description: Odoo POS receipt number (`pos_reference`).
         state:
           type: string
     SyncOrdersResponse:

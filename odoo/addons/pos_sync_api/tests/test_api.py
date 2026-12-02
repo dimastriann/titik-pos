@@ -268,6 +268,8 @@ class TestPosSyncApi(HttpCase):
         first_result = first.json()["results"][0]
         self.assertEqual(first_result["status"], "accepted")
         self.assertTrue(first_result["server_name"])
+        self.assertNotEqual(first_result["server_name"], "/")
+        self.assertTrue(first_result["server_reference"])
 
         second = self.url_open("/api/v1/sync/orders", json=payload, headers=self._headers(token))
         self.assertEqual(second.status_code, 200, second.text)

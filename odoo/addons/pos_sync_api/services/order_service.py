@@ -177,6 +177,8 @@ def sync_orders(env, device, orders):
             continue
 
         saved = PosOrder.search([("uuid", "=", order_uuid)], limit=1)
+        if saved and saved.name == "/":
+            saved.write({"name": saved._compute_order_name()})
         status = "duplicate" if before and before.state != "draft" else "accepted"
         results.append(
             {
@@ -184,6 +186,7 @@ def sync_orders(env, device, orders):
                 "status": status,
                 "server_order_id": saved.id if saved else False,
                 "server_name": saved.name if saved else False,
+                "server_reference": saved.pos_reference if saved else False,
                 "state": saved.state if saved else False,
             }
         )
