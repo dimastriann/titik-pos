@@ -13,6 +13,7 @@ type CartState = {
   increment: (productId: number) => void;
   decrement: (productId: number) => void;
   remove: (productId: number) => void;
+  setLines: (lines: CartLine[]) => void;
   clear: () => void;
 };
 
@@ -49,6 +50,7 @@ export const useCartStore = create<CartState>((set) => ({
     set((state) => ({
       lines: state.lines.filter((line) => line.product.id !== productId),
     })),
+  setLines: (lines) => set({ lines }),
   clear: () => set({ lines: [] }),
 }));
 

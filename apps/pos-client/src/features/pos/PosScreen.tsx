@@ -4,18 +4,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   clearDeviceSession,
   type DeviceSession,
+  discardHeldOrder,
   getOrderDetail,
   getShiftStatus,
+  type HoldOrderRequest,
   heartbeat,
+  holdOrder,
   type LocalOrder,
+  listHeldOrders,
   listProducts,
   loadConfig,
   pendingOrderCount,
+  resumeHeldOrder,
   syncCatalog,
   syncPendingOrders,
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { strings } from "../../lib/strings";
+import { calculateCartTotals, calculateLineTotals } from "../../lib/tax";
 import { CartPanel } from "../cart/CartPanel";
 import { type CartLine, useCartStore } from "../cart/cart-store";
 import { ProductGrid } from "../catalog/ProductGrid";
@@ -50,6 +56,8 @@ export function PosScreen({ session }: PosScreenProps) {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
+  const [activeHoldId, setActiveHoldId] = useState<string | null>(null);
+  const [holdWarning, setHoldWarning] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const configQuery = useQuery({
@@ -71,6 +79,11 @@ export function PosScreen({ session }: PosScreenProps) {
     queryFn: pendingOrderCount,
     refetchInterval: 30_000,
   });
+  const heldQuery = useQuery({
+    queryKey: ["heldOrders"],
+    queryFn: listHeldOrders,
+    refetchInterval: 30_000,
+  });
 
   const syncMutation = useMutation({
     mutationFn: syncCatalog,
@@ -88,7 +101,46 @@ export function PosScreen({ session }: PosScreenProps) {
     mutationFn: clearDeviceSession,
     onSuccess: () => {
       useCartStore.getState().clear();
+      setActiveHoldId(null);
       queryClient.clear();
+    },
+  });
+  const holdMutation = useMutation({
+    mutationFn: ({ request, orderId }: { request: HoldOrderRequest; orderId: string | null }) =>
+      holdOrder(request, orderId),
+    onSuccess: async () => {
+      clearCart();
+      setActiveHoldId(null);
+      await queryClient.invalidateQueries({ queryKey: ["heldOrders"] });
+      await queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+  const resumeMutation = useMutation({
+    mutationFn: resumeHeldOrder,
+    onSuccess: (held) => {
+      useCartStore.getState().setLines(
+        held.lines.map(({ product, qty }) => ({
+          product,
+          qty,
+        })),
+      );
+      setActiveHoldId(held.order.id);
+      setScreen("pos");
+      setOrderDetailId(null);
+      setPaymentOpen(false);
+      setReceipt(null);
+      setShiftDialog(null);
+    },
+  });
+  const discardMutation = useMutation({
+    mutationFn: discardHeldOrder,
+    onSuccess: async (_result, orderId) => {
+      if (activeHoldId === orderId) {
+        clearCart();
+        setActiveHoldId(null);
+      }
+      await queryClient.invalidateQueries({ queryKey: ["heldOrders"] });
+      await queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });
 
@@ -160,10 +212,63 @@ export function PosScreen({ session }: PosScreenProps) {
       ? strings.pos.statusOnline
       : strings.pos.statusOffline;
 
+  const holdError =
+    holdWarning ??
+    (holdMutation.error
+      ? toApiError(holdMutation.error).message
+      : resumeMutation.error
+        ? toApiError(resumeMutation.error).message
+        : discardMutation.error
+          ? toApiError(discardMutation.error).message
+          : heldQuery.error
+            ? toApiError(heldQuery.error).message
+            : null);
+
+  const holdCurrentCart = () => {
+    if (cartLines.length === 0) {
+      return;
+    }
+    setHoldWarning(null);
+    const totals = calculateCartTotals(cartLines, currency.decimal_places);
+    const request: HoldOrderRequest = {
+      lines: cartLines.map(({ product, qty }) => {
+        const line = calculateLineTotals({ product, qty }, currency.decimal_places);
+        return {
+          product,
+          qty,
+          subtotal: line.subtotal,
+          tax: line.tax,
+          total: line.total,
+        };
+      }),
+      subtotal: totals.subtotal,
+      tax: totals.tax,
+      total: totals.total,
+    };
+    holdMutation.mutate({ request, orderId: activeHoldId });
+  };
+
+  const resumeHeld = (orderId: string) => {
+    if (cartLines.length > 0 && activeHoldId !== orderId) {
+      setHoldWarning(strings.pos.holdCartNotEmpty);
+      return;
+    }
+    setHoldWarning(null);
+    resumeMutation.mutate(orderId);
+  };
+
+  const discardHeld = (orderId: string) => {
+    setHoldWarning(null);
+    discardMutation.mutate(orderId);
+  };
+
   const handlePaid = (order: LocalOrder, meta: { methodName: string }) => {
     const receiptLines = cartLines;
     setPaymentOpen(false);
     clearCart();
+    setActiveHoldId(null);
+    setHoldWarning(null);
+    void queryClient.invalidateQueries({ queryKey: ["heldOrders"] });
     setReceipt({
       order,
       methodName: meta.methodName,
@@ -313,6 +418,7 @@ export function PosScreen({ session }: PosScreenProps) {
           currency={config.currency}
           lines={cartLines}
           paymentMethods={config.payment_methods}
+          holdOrderId={activeHoldId}
           onClose={() => setPaymentOpen(false)}
           onPaid={handlePaid}
         />
@@ -325,7 +431,12 @@ export function PosScreen({ session }: PosScreenProps) {
           onBack={() => setOrderDetailId(null)}
         />
       ) : screen === "orders" ? (
-        <OrdersScreen search={orderSearch} currency={currency} onOpenOrder={setOrderDetailId} />
+        <OrdersScreen
+          search={orderSearch}
+          currency={currency}
+          onOpenOrder={setOrderDetailId}
+          onResumeOrder={resumeHeld}
+        />
       ) : (
         <main className="pos-main">
           <section className="catalog-panel">
@@ -413,6 +524,17 @@ export function PosScreen({ session }: PosScreenProps) {
 
           <CartPanel
             currency={currency}
+            heldOrders={heldQuery.data ?? []}
+            activeHoldId={activeHoldId}
+            holdPending={holdMutation.isPending}
+            holdError={holdError}
+            onHold={holdCurrentCart}
+            onResumeHeld={resumeHeld}
+            onDiscardHeld={discardHeld}
+            onClear={() => {
+              setActiveHoldId(null);
+              setHoldWarning(null);
+            }}
             onCheckout={() => {
               if (config) {
                 setPaymentOpen(true);

@@ -30,6 +30,9 @@ function statusLabel(status: string): string {
   if (status === "needs_review") {
     return strings.pos.ordersReview;
   }
+  if (status === "held") {
+    return strings.pos.ordersHeldStatus;
+  }
   return strings.pos.ordersPendingStatus;
 }
 
@@ -83,7 +86,7 @@ export function OrderDetailScreen({
 
   const detail = detailQuery.data;
   const order = detail.order;
-  const canRetry = order.status !== "synced";
+  const canRetry = order.status === "pending" || order.status === "needs_review";
 
   return (
     <section className="receipt-screen">
@@ -130,19 +133,27 @@ export function OrderDetailScreen({
             <span>{strings.pos.itemTotal.toUpperCase()}</span>
             <span>{formatMoney(order.total, currency)}</span>
           </div>
-          {detail.payments.map((payment) => (
-            <div key={payment.payment_method_id} className="r-line">
-              <span className="nm">{paymentLabel(payment.method)}</span>
+          {order.status !== "held"
+            ? detail.payments.map((payment) => (
+                <div key={payment.payment_method_id} className="r-line">
+                  <span className="nm">{paymentLabel(payment.method)}</span>
+                  <span />
+                  <span>{formatMoney(payment.amount, currency)}</span>
+                </div>
+              ))
+            : null}
+          {order.status !== "held" ? (
+            <div className="r-line">
+              <span className="nm">{strings.pos.change}</span>
               <span />
-              <span>{formatMoney(payment.amount, currency)}</span>
+              <span>{formatMoney(order.change, currency)}</span>
             </div>
-          ))}
-          <div className="r-line">
-            <span className="nm">{strings.pos.change}</span>
-            <span />
-            <span>{formatMoney(order.change, currency)}</span>
+          ) : null}
+          <div className="r-foot">
+            {order.status === "held"
+              ? "Draft lokal — belum dibayar dan belum dikirim ke Odoo."
+              : "Nomor legal diterbitkan setelah order tersinkron ke Odoo."}
           </div>
-          <div className="r-foot">Nomor legal diterbitkan setelah order tersinkron ke Odoo.</div>
         </article>
 
         <aside className="receipt-side">
@@ -160,7 +171,9 @@ export function OrderDetailScreen({
                     ? "ok"
                     : order.status === "needs_review"
                       ? "danger"
-                      : "warn"
+                      : order.status === "held"
+                        ? "held"
+                        : "warn"
                 }
               >
                 {statusLabel(order.status)}

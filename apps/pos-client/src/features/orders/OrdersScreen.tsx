@@ -12,6 +12,7 @@ type OrdersScreenProps = {
   search: string;
   currency: Currency;
   onOpenOrder: (orderId: string) => void;
+  onResumeOrder?: (orderId: string) => void;
 };
 
 function dateDaysAgo(days: number): string {
@@ -21,13 +22,16 @@ function dateDaysAgo(days: number): string {
 }
 
 function paymentLabel(method: string): string {
+  if (!method) {
+    return strings.pos.ordersHeld;
+  }
   if (method === "cash") {
     return "Tunai";
   }
   if (method === "bank") {
     return "Kartu / QRIS";
   }
-  return method || "-";
+  return method;
 }
 
 function statusLabel(status: OrderSummary["status"]): string {
@@ -37,10 +41,13 @@ function statusLabel(status: OrderSummary["status"]): string {
   if (status === "needs_review") {
     return strings.pos.ordersReview;
   }
+  if (status === "held") {
+    return strings.pos.ordersHeldStatus;
+  }
   return strings.pos.ordersPendingStatus;
 }
 
-export function OrdersScreen({ search, currency, onOpenOrder }: OrdersScreenProps) {
+export function OrdersScreen({ search, currency, onOpenOrder, onResumeOrder }: OrdersScreenProps) {
   const queryClient = useQueryClient();
   const [dateFilter, setDateFilter] = useState<DateFilter>("today");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -60,7 +67,8 @@ export function OrdersScreen({ search, currency, onOpenOrder }: OrdersScreenProp
   const today = dateDaysAgo(0);
   const weekStart = dateDaysAgo(6);
   const orders = ordersQuery.data ?? [];
-  const todayOrders = orders.filter((order) => order.created_at.slice(0, 10) === today);
+  const salesOrders = orders.filter((order) => order.status !== "held");
+  const todayOrders = salesOrders.filter((order) => order.created_at.slice(0, 10) === today);
   const todayTotal = todayOrders.reduce((sum, order) => sum + order.total, 0);
   const pendingCount = orders.filter((order) => order.status === "pending").length;
 
@@ -148,6 +156,7 @@ export function OrdersScreen({ search, currency, onOpenOrder }: OrdersScreenProp
             ["synced", strings.pos.ordersSynced],
             ["pending", strings.pos.ordersPendingStatus],
             ["needs_review", strings.pos.ordersReview],
+            ["held", strings.pos.ordersHeldStatus],
           ] as const
         ).map(([value, label]) => (
           <button
@@ -230,20 +239,32 @@ export function OrdersScreen({ search, currency, onOpenOrder }: OrdersScreenProp
                           ? "ok"
                           : order.status === "needs_review"
                             ? "danger"
-                            : "warn"
+                            : order.status === "held"
+                              ? "held"
+                              : "warn"
                       }`}
                     >
                       {statusLabel(order.status)}
                     </span>
                   </td>
                   <td className="right">
-                    <button
-                      type="button"
-                      className="link-button"
-                      onClick={() => onOpenOrder(order.id)}
-                    >
-                      {strings.pos.ordersView}
-                    </button>
+                    {order.status === "held" && onResumeOrder ? (
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => onResumeOrder(order.id)}
+                      >
+                        {strings.pos.ordersResume}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => onOpenOrder(order.id)}
+                      >
+                        {strings.pos.ordersView}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

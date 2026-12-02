@@ -84,6 +84,7 @@ describe("PaymentDialog", () => {
       });
     });
     expect(mockInvoke).toHaveBeenCalledWith("checkout_order", {
+      holdOrderId: null,
       request: expect.objectContaining({
         subtotal: 2400000,
         tax: 264000,

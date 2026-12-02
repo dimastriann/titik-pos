@@ -96,10 +96,30 @@ export type CheckoutRequest = {
   tendered: number;
 };
 
+export type HeldLine = {
+  product: Product;
+  qty: number;
+  subtotal: number;
+  tax: number;
+  total: number;
+};
+
+export type HoldOrderRequest = {
+  lines: HeldLine[];
+  subtotal: number;
+  tax: number;
+  total: number;
+};
+
+export type HeldOrder = {
+  order: LocalOrder;
+  lines: HeldLine[];
+};
+
 export type LocalOrder = {
   id: string;
   provisional_number: string;
-  status: "pending" | "synced" | "needs_review";
+  status: "held" | "pending" | "synced" | "needs_review";
   subtotal: number;
   tax: number;
   total: number;
@@ -131,7 +151,7 @@ export type ShiftStatus = {
 export type OrderSummary = {
   id: string;
   provisional_number: string;
-  status: "pending" | "synced" | "needs_review";
+  status: "held" | "pending" | "synced" | "needs_review";
   total: number;
   created_at: string;
   item_count: number;
@@ -195,8 +215,26 @@ export function heartbeat(): Promise<void> {
   return invoke<void>("heartbeat");
 }
 
-export function checkoutOrder(request: CheckoutRequest): Promise<LocalOrder> {
-  return invoke<LocalOrder>("checkout_order", { request });
+export function checkoutOrder(
+  request: CheckoutRequest,
+  holdOrderId: string | null = null,
+): Promise<LocalOrder> {
+  return invoke<LocalOrder>("checkout_order", { request, holdOrderId });
+}
+
+export function holdOrder(
+  request: HoldOrderRequest,
+  holdOrderId: string | null = null,
+): Promise<LocalOrder> {
+  return invoke<LocalOrder>("hold_order", { request, holdOrderId });
+}
+
+export function resumeHeldOrder(orderId: string): Promise<HeldOrder> {
+  return invoke<HeldOrder>("resume_held_order", { orderId });
+}
+
+export function discardHeldOrder(orderId: string): Promise<void> {
+  return invoke<void>("discard_held_order", { orderId });
 }
 
 export function syncPendingOrders(): Promise<SyncSummary> {
@@ -225,6 +263,11 @@ export function closeShift(countedCash: number): Promise<void> {
 
 export function listOrders(): Promise<OrderSummary[]> {
   return invoke<OrderSummary[]>("list_orders");
+}
+
+export async function listHeldOrders(): Promise<OrderSummary[]> {
+  const orders = await listOrders();
+  return orders.filter((order) => order.status === "held");
 }
 
 export function getOrderDetail(orderId: string): Promise<OrderDetail> {

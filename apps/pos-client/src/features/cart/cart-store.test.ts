@@ -62,4 +62,12 @@ describe("cart store", () => {
       subtotal: 6600000,
     });
   });
+
+  it("replaces lines when resuming a held order", () => {
+    const { add, setLines } = useCartStore.getState();
+    add(coffee);
+    setLines([{ product: tea, qty: 3 }]);
+
+    expect(useCartStore.getState().lines).toEqual([{ product: tea, qty: 3 }]);
+  });
 });

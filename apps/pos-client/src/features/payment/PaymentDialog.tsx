@@ -17,6 +17,7 @@ type PaymentDialogProps = {
   currency: Currency;
   lines: CartLine[];
   paymentMethods: PaymentMethod[];
+  holdOrderId?: string | null;
   onClose: () => void;
   onPaid: (order: LocalOrder, meta: { methodName: string; change: number }) => void;
 };
@@ -39,6 +40,7 @@ export function PaymentDialog({
   currency,
   lines,
   paymentMethods,
+  holdOrderId = null,
   onClose,
   onPaid,
 }: PaymentDialogProps) {
@@ -112,7 +114,7 @@ export function PaymentDialog({
         total: totals.total,
         tendered,
       };
-      const order = await checkoutOrder(request);
+      const order = await checkoutOrder(request, holdOrderId);
       onPaid(order, { methodName: method.name, change });
     } catch (err) {
       setError(toApiError(err));

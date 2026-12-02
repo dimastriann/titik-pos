@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Currency, OrderSummary } from "../../lib/api";
@@ -50,13 +50,18 @@ const orders: OrderSummary[] = [
   },
 ];
 
-function renderOrders(search = "") {
+function renderOrders(search = "", onResumeOrder?: (orderId: string) => void) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <OrdersScreen search={search} currency={currency} onOpenOrder={vi.fn()} />
+      <OrdersScreen
+        search={search}
+        currency={currency}
+        onOpenOrder={vi.fn()}
+        onResumeOrder={onResumeOrder}
+      />
     </QueryClientProvider>,
   );
 }
@@ -78,5 +83,30 @@ describe("OrdersScreen", () => {
     renderOrders("Kopi");
     expect(await screen.findByText("PRV-1-abc-0001")).toBeTruthy();
     expect(screen.queryByText("PRV-1-abc-0002")).toBeNull();
+  });
+
+  it("resumes a held order", async () => {
+    mockInvoke.mockResolvedValue([
+      {
+        id: "hold-1",
+        provisional_number: "HLD-1-abc-0001",
+        status: "held",
+        total: 1800000,
+        created_at: `${today} 08:10:00`,
+        item_count: 1,
+        line_names: "Teh",
+        payment_method: "",
+        server_name: null,
+        server_reference: null,
+        sync_error: null,
+      },
+    ]);
+    const onResumeOrder = vi.fn();
+    renderOrders("", onResumeOrder);
+
+    expect(await screen.findByText("HLD-1-abc-0001")).toBeTruthy();
+    expect(screen.getAllByText("Ditahan").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Lanjutkan" }));
+    expect(onResumeOrder).toHaveBeenCalledWith("hold-1");
   });
 });
