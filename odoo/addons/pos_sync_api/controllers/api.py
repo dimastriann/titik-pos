@@ -160,6 +160,20 @@ class TitikPOSApi(http.Controller):
         return request.make_json_response(order_service.sync_orders(request.env, device, orders))
 
     @http.route(
+        "/api/v1/sync/shifts/status",
+        type="http",
+        auth="none",
+        methods=["GET"],
+        csrf=False,
+        save_session=False,
+    )
+    def shift_status(self, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        return request.make_json_response(session_service.shift_status(device))
+
+    @http.route(
         "/api/v1/sync/shifts/open",
         type="http",
         auth="none",

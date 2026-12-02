@@ -13,7 +13,16 @@ def _session_payload(session):
         "state": session.state,
         "config_id": session.config_id.id,
         "currency": session.currency_id.name,
+        "opening_balance": int(round(session.opening_balance * 10**session.currency_id.decimal_places)),
     }
+
+
+def shift_status(device):
+    config = device.pos_config_id
+    session = config.current_session_id
+    if not session:
+        return {"status": "closed", "session": None}
+    return {"status": "open", "session": _session_payload(session)}
 
 
 def open_shift(env, device, opening_balance, notes=None, session_uuid=None):

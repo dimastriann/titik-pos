@@ -272,6 +272,10 @@ class TestPosSyncApi(HttpCase):
         token = pair["device_token"]
         session_uuid = str(uuid.uuid4())
 
+        status = self._get("/api/v1/sync/shifts/status", token)
+        self.assertEqual(status["status"], "open")
+        self.assertEqual(status["session"]["config_id"], self.pos_config.id)
+
         opened = self.url_open(
             "/api/v1/sync/shifts/open",
             json={"opening_balance": 0, "session_uuid": session_uuid},
@@ -289,6 +293,10 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(closed.json()["status"], "closed")
         self.pos_config.invalidate_recordset()
         self.assertFalse(self.pos_config.sync_lease_until)
+
+        status = self._get("/api/v1/sync/shifts/status", token)
+        self.assertEqual(status["status"], "closed")
+        self.assertIsNone(status["session"])
 
         reopened = self.url_open(
             "/api/v1/sync/shifts/open",
