@@ -281,6 +281,54 @@ class TestPosSyncApi(HttpCase):
             1,
         )
 
+    def test_split_payment_order_is_accepted(self):
+        pair = self._pair()
+        order_uuid = str(uuid.uuid4())
+        amount = int(round(10000.0 * 10**self.currency.decimal_places))
+        first = int(amount * 0.4)
+        second = amount - first
+        payload = {
+            "orders": [
+                {
+                    "id": order_uuid,
+                    "lines": [
+                        {
+                            "product_id": self.product.id,
+                            "qty": 1,
+                            "unit_price": amount,
+                            "tax_ids": [],
+                        }
+                    ],
+                    "payments": [
+                        {
+                            "payment_method_id": self.payment_method.id,
+                            "amount": first,
+                            "method": "cash",
+                        },
+                        {
+                            "payment_method_id": self.payment_method.id,
+                            "amount": second,
+                            "method": "cash",
+                        },
+                    ],
+                    "totals": {"total": amount, "tax": 0},
+                }
+            ]
+        }
+
+        response = self.url_open(
+            "/api/v1/sync/orders",
+            json=payload,
+            headers=self._headers(pair["device_token"]),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()["results"][0]
+        self.assertEqual(result["status"], "accepted")
+        saved = self.env["pos.order"].search([("uuid", "=", order_uuid)], limit=1)
+        self.assertTrue(saved)
+        self.assertEqual(len(saved.payment_ids), 2)
+        self.assertNotEqual(saved.name, "/")
+
     def test_order_total_mismatch_is_rejected_without_creating_order(self):
         pair = self._pair()
         order_uuid = str(uuid.uuid4())
