@@ -26,24 +26,88 @@ def _session_payload(session):
     }
 
 
+def _session_payload(session):
+    return {
+        "id": session.id,
+        "name": session.name,
+        "state": session.state,
+        "config_id": session.config_id.id,
+        "currency": session.currency_id.name,
+        "opening_balance": int(round(session.opening_balance * 10**session.currency_id.decimal_places)),
+    }
+
+
+def _previous_closing_balance(device, config):
+    session = (
+        device.env["pos.session"]
+        .sudo()
+        .search(
+            [("config_id", "=", config.id), ("state", "=", "closed")],
+            order="stop_at desc, id desc",
+            limit=1,
+        )
+    )
+    if not session or not session.bank_statement_id:
+        return 0
+    statement = session.bank_statement_id
+    value = statement.balance_end_real or statement.balance_end or 0
+    return _to_minor(value, config.currency_id)
+
+
 def shift_status(device):
     config = device.pos_config_id
+    currency = config.currency_id
+    previous_closing_balance = _previous_closing_balance(device, config)
     session = config.current_session_id
     if not session:
-        return {"status": "closed", "session": None}
+        return {
+            "status": "closed",
+            "session": None,
+            "closing": None,
+            "previous_closing_balance": previous_closing_balance,
+        }
 
     payload = _session_payload(session)
+    closing = None
     try:
-        closing = session.with_user(device.user_id.id).get_closing_control_data()
-        cash = closing.get("default_cash_details") or {}
-        currency = config.currency_id
-        payload["cash_sales"] = _to_minor(cash.get("payment_amount"), currency)
-        payload["suggested_cash"] = payload["opening_balance"] + payload["cash_sales"]
+        control = session.with_user(device.user_id.id).get_closing_control_data()
+        cash = control.get("default_cash_details") or {}
+        cash_sales = _to_minor(cash.get("payment_amount"), currency)
+        cash_suggested = payload["opening_balance"] + cash_sales
+        payload["cash_sales"] = cash_sales
+        payload["suggested_cash"] = cash_suggested
+        closing = {
+            "order_count": (control.get("orders_details") or {}).get("quantity", 0),
+            "order_amount": _to_minor((control.get("orders_details") or {}).get("amount"), currency),
+            "cash": {
+                "payment_method_id": cash.get("id"),
+                "name": cash.get("name"),
+                "sales": cash_sales,
+                "opening": payload["opening_balance"],
+                "suggested": cash_suggested,
+            },
+            "methods": [
+                {
+                    "payment_method_id": item.get("id"),
+                    "name": item.get("name"),
+                    "type": item.get("type"),
+                    "sales": _to_minor(item.get("amount"), currency),
+                    "payment_count": item.get("number", 0),
+                    "suggested": _to_minor(item.get("amount"), currency),
+                }
+                for item in control.get("non_cash_payment_methods") or []
+            ],
+        }
     except Exception:  # noqa: BLE001
         _logger.exception("Failed to compute suggested cash for session %s", session.id)
         payload["cash_sales"] = None
         payload["suggested_cash"] = None
-    return {"status": "open", "session": payload}
+    return {
+        "status": "open",
+        "session": payload,
+        "closing": closing,
+        "previous_closing_balance": previous_closing_balance,
+    }
 
 
 def open_shift(env, device, opening_balance, notes=None, session_uuid=None):

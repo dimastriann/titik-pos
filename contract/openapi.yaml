@@ -685,6 +685,13 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ShiftSession"
             - type: "null"
+        closing:
+          oneOf:
+            - $ref: "#/components/schemas/ShiftClosingData"
+            - type: "null"
+        previous_closing_balance:
+          type: integer
+          description: Closing cash of the previous session, in minor units.
     ShiftOpenRequest:
       type: object
       required: [opening_balance]
@@ -731,9 +738,61 @@ components:
             $ref: "#/components/schemas/ShiftClosingMethod"
         session_uuid:
           type: string
+    ShiftClosingMethod:
+      type: object
+      required: [payment_method_id, amount, name, type, sales, payment_count, suggested]
+      properties:
+        payment_method_id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+        sales:
+          type: integer
+          description: Recorded sales for this method in minor units.
+        payment_count:
+          type: integer
+        suggested:
+          type: integer
+          description: Suggested counted amount in minor units.
+    ShiftClosingCash:
+      type: object
+      required: [payment_method_id, name, sales, opening, suggested]
+      properties:
+        payment_method_id:
+          type: integer
+        name:
+          type: string
+        sales:
+          type: integer
+        opening:
+          type: integer
+        suggested:
+          type: integer
     ShiftClosingData:
       type: object
-      additionalProperties: true
+      required: [order_count, order_amount, cash, methods]
+      properties:
+        order_count:
+          type: integer
+        order_amount:
+          type: integer
+        cash:
+          $ref: "#/components/schemas/ShiftClosingCash"
+        methods:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShiftClosingMethod"
+    ShiftClosingMethodCount:
+      type: object
+      required: [payment_method_id, amount]
+      properties:
+        payment_method_id:
+          type: integer
+        amount:
+          type: integer
+          description: Counted amount in integer minor units.
     ShiftCloseResponse:
       type: object
       required: [status, session]
