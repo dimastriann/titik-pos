@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { Currency, LocalOrder } from "../../lib/api";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
@@ -16,6 +18,8 @@ type ReceiptDialogProps = {
   serverName: string | null;
   outletName: string;
   cashierName: string;
+  printNotice: string | null;
+  onPrint: () => void;
   onNewSale: () => void;
 };
 
@@ -35,8 +39,11 @@ export function ReceiptDialog({
   serverName,
   outletName,
   cashierName,
+  printNotice,
+  onPrint,
   onNewSale,
 }: ReceiptDialogProps) {
+  const [printing, setPrinting] = useState(false);
   return (
     <section className="receipt-screen">
       <div className="receipt-wrap">
@@ -168,8 +175,20 @@ export function ReceiptDialog({
 
           <div className="card receipt-actions">
             <div className="section-title">Aksi</div>
-            <button type="button" className="checkout" disabled>
-              🖨️ Cetak Struk
+            <button
+              type="button"
+              className="checkout"
+              disabled={printing}
+              onClick={() => {
+                setPrinting(true);
+                try {
+                  onPrint();
+                } finally {
+                  setPrinting(false);
+                }
+              }}
+            >
+              {strings.pos.printReceipt}
             </button>
             <button type="button" className="link-button" disabled>
               📧 Kirim ke Email
@@ -179,7 +198,13 @@ export function ReceiptDialog({
             </button>
           </div>
 
-          <p className="muted center">Printer thermal 80mm · menyusul</p>
+          {printNotice ? (
+            <p className="muted center" role="status">
+              {printNotice}
+            </p>
+          ) : (
+            <p className="muted center">Printer thermal 80mm ? ESC/POS</p>
+          )}
         </aside>
       </div>
     </section>

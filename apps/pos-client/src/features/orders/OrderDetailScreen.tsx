@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
-import { type Currency, getOrderDetail, retryOrder, syncPendingOrders } from "../../lib/api";
+import {
+  type Currency,
+  getOrderDetail,
+  printReceipt,
+  retryOrder,
+  syncPendingOrders,
+} from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
@@ -44,6 +51,7 @@ export function OrderDetailScreen({
   onBack,
 }: OrderDetailScreenProps) {
   const queryClient = useQueryClient();
+  const [printNotice, setPrintNotice] = useState<string | null>(null);
   const detailQuery = useQuery({
     queryKey: ["order", orderId],
     queryFn: () => getOrderDetail(orderId),
@@ -230,10 +238,26 @@ export function OrderDetailScreen({
                 {retryMutation.isPending ? strings.pos.processing : strings.pos.orderDetailRetry}
               </button>
             ) : null}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                void printReceipt(orderId)
+                  .then((path) => setPrintNotice(strings.pos.printSaved(path)))
+                  .catch((err) => setPrintNotice(toApiError(err).message));
+              }}
+            >
+              {strings.pos.printReceipt}
+            </button>
             <button type="button" className="link-button" onClick={onBack}>
               {strings.pos.orderDetailBack}
             </button>
           </div>
+          {printNotice ? (
+            <p className="muted center" role="status">
+              {printNotice}
+            </p>
+          ) : null}
         </aside>
       </div>
     </section>

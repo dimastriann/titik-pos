@@ -1,11 +1,12 @@
 use chrono::Utc;
 use serde_json::Value;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 use uuid::Uuid;
 
 use crate::api::ApiClient;
 use crate::db::Db;
 use crate::error::CommandError;
+use crate::escpos::{self, ReceiptData};
 use crate::models::{
     CatalogSyncResult, CheckoutRequest, ConfigEnvelope, DeviceSession, HeldOrder, HoldOrderRequest,
     LocalOrder, OrderDetail, OrderSummary, Product, ShiftStatusResponse, StoredSession,
@@ -205,6 +206,53 @@ pub async fn get_order_detail(
 pub async fn retry_order(order_id: String, db: State<'_, Db>) -> Result<(), CommandError> {
     let db = db.inner().clone();
     blocking(move || db.retry_order(&order_id)).await
+}
+
+#[tauri::command]
+pub async fn print_receipt(
+    order_id: String,
+    db: State<'_, Db>,
+    app: AppHandle,
+) -> Result<String, CommandError> {
+    let db_handle = db.inner().clone();
+    let meta = db_handle
+        .get_meta(sync::CONFIG_KEY)
+        .unwrap_or_default()
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .unwrap_or_default();
+    let outlet = meta["outlet"]["name"].as_str().unwrap_or("TitikPOS");
+    let cashier = meta["user"]["name"].as_str().unwrap_or("Cashier");
+    let detail = blocking(move || db_handle.get_order_detail(&order_id)).await?;
+    let bytes = escpos::build_receipt(&ReceiptData {
+        order: &detail.order,
+        lines: &detail.lines,
+        payments: &detail.payments,
+        server_name: detail.server_name.as_deref(),
+        server_reference: detail.server_reference.as_deref(),
+        outlet,
+        cashier,
+    });
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|err| CommandError::new("PRINT", err.to_string()))?
+        .join("receipts");
+    std::fs::create_dir_all(&dir).map_err(|err| CommandError::new("PRINT", err.to_string()))?;
+    let safe_name: String = detail
+        .order
+        .provisional_number
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let path = dir.join(format!("{safe_name}.bin"));
+    std::fs::write(&path, bytes).map_err(|err| CommandError::new("PRINT", err.to_string()))?;
+    Ok(path.to_string_lossy().to_string())
 }
 
 #[tauri::command]

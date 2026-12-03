@@ -15,6 +15,7 @@ import {
   listProducts,
   loadConfig,
   pendingOrderCount,
+  printReceipt,
   resumeHeldOrder,
   syncCatalog,
   syncPendingOrders,
@@ -57,6 +58,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
+  const [printNotice, setPrintNotice] = useState<string | null>(null);
   const [activeHoldId, setActiveHoldId] = useState<string | null>(null);
   const [holdWarning, setHoldWarning] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -273,12 +275,22 @@ export function PosScreen({ session }: PosScreenProps) {
     discardMutation.mutate(orderId);
   };
 
+  const handlePrint = async (orderId: string) => {
+    try {
+      const path = await printReceipt(orderId);
+      setPrintNotice(strings.pos.printSaved(path));
+    } catch (err) {
+      setPrintNotice(toApiError(err).message);
+    }
+  };
+
   const handlePaid = (order: LocalOrder, meta: { methodName: string }) => {
     const receiptLines = cartLines;
     setPaymentOpen(false);
     clearCart();
     setActiveHoldId(null);
     setHoldWarning(null);
+    setPrintNotice(null);
     void queryClient.invalidateQueries({ queryKey: ["heldOrders"] });
     setReceipt({
       order,
@@ -414,6 +426,8 @@ export function PosScreen({ session }: PosScreenProps) {
           serverName={receipt.serverName}
           outletName={config?.outlet.name ?? "Outlet"}
           cashierName={config?.user.name ?? "-"}
+          printNotice={printNotice}
+          onPrint={() => void handlePrint(receipt.order.id)}
           onNewSale={() => setReceipt(null)}
         />
       ) : shiftDialog ? (

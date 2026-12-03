@@ -2,6 +2,7 @@ mod api;
 mod commands;
 mod db;
 mod error;
+mod escpos;
 mod models;
 mod secrets;
 mod sync;
@@ -42,6 +43,7 @@ pub fn run() {
             commands::list_orders,
             commands::get_order_detail,
             commands::retry_order,
+            commands::print_receipt,
             commands::shift_status,
             commands::open_shift,
             commands::close_shift,

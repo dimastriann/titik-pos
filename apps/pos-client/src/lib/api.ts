@@ -320,6 +320,10 @@ export function retryOrder(orderId: string): Promise<void> {
   return invoke<void>("retry_order", { orderId });
 }
 
+export function printReceipt(orderId: string): Promise<string> {
+  return invoke<string>("print_receipt", { orderId });
+}
+
 export function syncCatalog(): Promise<CatalogSyncResult> {
   return invoke<CatalogSyncResult>("sync_catalog");
 }
