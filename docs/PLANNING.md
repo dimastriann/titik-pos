@@ -612,7 +612,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 **Acceptance criteria:** pairing → pull → catalog displayed without network; no duplicates or misses.
 
 > Client status: pairing, config cache, SQLite catalog, search, cart qty, local checkout/payment with split payment, outbox, order push, hold/resume of local multi-order drafts, open/close shift UI, order list, order detail, and sync retry are present.
-> Line discounts, advanced `needs_review` retry UI, ESC/POS printing, and offline shift queue are not yet done. Odoo has a TitikPOS Devices monitor menu (pairing, lease, last seen). Offline read/write uses the config cache + SQLite.
+> Line discounts, advanced `needs_review` retry UI, direct hardware printing, and offline shift queue are not yet done. ESC/POS byte-stream generation and local spool files are available. Odoo has a TitikPOS Devices monitor menu (pairing, lease, last seen). Offline read/write uses the config cache + SQLite.
 
 ### Phase 2 — Local Transaction Core (≈3–4 weeks)
 
@@ -620,7 +620,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T2.2 Cart, qty, tax, line discounts (order discounts/coupons to follow).
 - [x] T2.3 Checkout + single-method payment (cash/card/QRIS; split to follow).
 - [x] T2.4 Order/lines/payments tables + outbox (atomic transaction).
-- [ ] T2.5 Provisional receipt + ESC/POS template.
+- [x] T2.5 Provisional receipt + ESC/POS template (byte stream + local spool; hardware adapter pending).
 - [x] T2.6 Open/close shift UI (online; offline queue to follow).
 - [ ] T2.7 Flow parity check vs Odoo POS (two-panel layout, numpad, payment flow, customer).
 
