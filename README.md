@@ -93,7 +93,7 @@ Current client flow:
 9. The **Order** page shows a list of local orders, date/status filters, order search, order details, and sync retry. Orders can be **held as a local draft** (multiple orders), then resumed from the cart panel or the Order page; drafts do not send anything to Odoo until paid.
 10. Odoo provides the **Point of Sale → Configuration → TitikPOS Devices** menu to monitor pairing, last seen, session, and device lease.
 
-Not yet implemented: discounts, a retry page for `needs_review`, ESC/POS printing, and an offline shift queue. Payments can already be split across multiple methods (cash + card/QRIS) in a single order. Local drafts/holds do not use Odoo legal numbers; the `HLD-…` number is only a local identifier. A used pairing code can be regenerated via the device record in Odoo or the Odoo shell.
+Not yet implemented: order-level discounts/coupons with supervisor approval, a retry page for `needs_review`, ESC/POS printing, and an offline shift queue. Line discounts are supported, applied before tax, and stored in the order payload. Payments can already be split across multiple methods (cash + card/QRIS) in a single order. Local drafts/holds do not use Odoo legal numbers; the `HLD-…` number is only a local identifier. A used pairing code can be regenerated via the device record in Odoo or the Odoo shell.
 
 Numbers in Odoo 20:
 - `pos.order.name` = **Order Ref** (e.g. `TitikPOS Dev - 000008`).
