@@ -38,7 +38,7 @@ def shift_status(device):
         cash = closing.get("default_cash_details") or {}
         currency = config.currency_id
         payload["cash_sales"] = _to_minor(cash.get("payment_amount"), currency)
-        payload["suggested_cash"] = _to_minor(cash.get("amount"), currency)
+        payload["suggested_cash"] = payload["opening_balance"] + payload["cash_sales"]
     except Exception:  # noqa: BLE001
         _logger.exception("Failed to compute suggested cash for session %s", session.id)
         payload["cash_sales"] = None
