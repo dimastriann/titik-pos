@@ -331,6 +331,52 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(len(saved.payment_ids), 2)
         self.assertNotEqual(saved.name, "/")
 
+    def test_discounted_order_is_accepted(self):
+        pair = self._pair()
+        amount = int(round(10000.0 * 10**self.currency.decimal_places))
+        discounted = int(round(9000.0 * 10**self.currency.decimal_places))
+        payload = {
+            "orders": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "lines": [
+                        {
+                            "product_id": self.product.id,
+                            "qty": 1,
+                            "unit_price": amount,
+                            "tax_ids": [],
+                            "discount": 10,
+                        }
+                    ],
+                    "payments": [
+                        {
+                            "payment_method_id": self.payment_method.id,
+                            "amount": discounted,
+                            "method": "cash",
+                        }
+                    ],
+                    "totals": {
+                        "subtotal": discounted,
+                        "discount": amount - discounted,
+                        "tax": 0,
+                        "total": discounted,
+                    },
+                }
+            ]
+        }
+
+        response = self.url_open(
+            "/api/v1/sync/orders",
+            json=payload,
+            headers=self._headers(pair["device_token"]),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()["results"][0]
+        self.assertEqual(result["status"], "accepted")
+        saved = self.env["pos.order"].search([("uuid", "=", payload["orders"][0]["id"])], limit=1)
+        self.assertEqual(saved.amount_total, 9000.0)
+        self.assertEqual(saved.lines[0].discount, 10.0)
+
     def test_order_total_mismatch_is_rejected_without_creating_order(self):
         pair = self._pair()
         order_uuid = str(uuid.uuid4())
