@@ -35,6 +35,7 @@ import { OrderDetailScreen } from "../orders/OrderDetailScreen";
 import { OrdersScreen } from "../orders/OrdersScreen";
 import { PaymentDialog } from "../payment/PaymentDialog";
 import { ReceiptDialog } from "../payment/ReceiptDialog";
+import { DataScreen } from "../reports/DataScreen";
 import { ShiftDialog } from "../shift/ShiftDialog";
 
 type PosScreenProps = {
@@ -57,7 +58,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const clearCart = useCartStore((state) => state.clear);
   const [search, setSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
-  const [screen, setScreen] = useState<"pos" | "orders" | "review">("pos");
+  const [screen, setScreen] = useState<"pos" | "orders" | "review" | "data">("pos");
   const [orderDetailId, setOrderDetailId] = useState<string | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
@@ -367,7 +368,12 @@ export function PosScreen({ session }: PosScreenProps) {
             </span>
           </div>
         </div>
-        {!paymentOpen && !receipt && !shiftDialog && !orderDetailId && screen !== "review" ? (
+        {!paymentOpen &&
+        !receipt &&
+        !shiftDialog &&
+        !orderDetailId &&
+        screen !== "review" &&
+        screen !== "data" ? (
           <div className="search">
             <span aria-hidden="true">⌕</span>
             <input
@@ -431,6 +437,19 @@ export function PosScreen({ session }: PosScreenProps) {
               {reviewQuery.data && reviewQuery.data.length > 0
                 ? ` (${reviewQuery.data.length})`
                 : ""}
+            </button>
+            <button
+              type="button"
+              className={`screen-nav-button ${screen === "data" ? "active" : ""}`}
+              onClick={() => {
+                setScreen("data");
+                setOrderDetailId(null);
+                setPaymentOpen(false);
+                setReceipt(null);
+                setShiftDialog(null);
+              }}
+            >
+              {strings.pos.dataNav}
             </button>
           </div>
           <span className={`status-pill ${status}`}>
@@ -528,6 +547,8 @@ export function PosScreen({ session }: PosScreenProps) {
             retryReviewMutation.mutate((reviewQuery.data ?? []).map((order) => order.id))
           }
         />
+      ) : screen === "data" ? (
+        <DataScreen currency={currency} />
       ) : screen === "orders" ? (
         <OrdersScreen
           search={orderSearch}

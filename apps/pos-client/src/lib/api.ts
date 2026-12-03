@@ -322,8 +322,54 @@ export function retryOrder(orderId: string): Promise<void> {
   return invoke<void>("retry_order", { orderId });
 }
 
+export type BackupFile = {
+  name: string;
+  path: string;
+  size: number;
+  created_at: string;
+};
+
+export type DailyPayment = {
+  method: string;
+  amount: number;
+  count: number;
+};
+
+export type DailyProduct = {
+  name: string;
+  qty: number;
+  total: number;
+};
+
+export type DailyReport = {
+  date: string;
+  order_count: number;
+  sales: number;
+  discount: number;
+  tax: number;
+  total: number;
+  payments: DailyPayment[];
+  products: DailyProduct[];
+};
+
 export function printReceipt(orderId: string): Promise<string> {
   return invoke<string>("print_receipt", { orderId });
+}
+
+export function backupDatabase(): Promise<string> {
+  return invoke<string>("backup_database");
+}
+
+export function listBackups(): Promise<BackupFile[]> {
+  return invoke<BackupFile[]>("list_backups");
+}
+
+export function restoreBackup(name: string): Promise<void> {
+  return invoke<void>("restore_backup", { name });
+}
+
+export function dailyReport(date?: string): Promise<DailyReport> {
+  return invoke<DailyReport>("daily_report", { date: date ?? null });
 }
 
 export function syncCatalog(): Promise<CatalogSyncResult> {
