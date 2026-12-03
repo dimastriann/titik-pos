@@ -1,6 +1,8 @@
 import json
 import logging
 
+from psycopg2.errors import SerializationFailure
+
 from odoo import fields, http
 from odoo.exceptions import UserError, ValidationError
 from odoo.http import request
@@ -216,7 +218,7 @@ class TitikPOSApi(http.Controller):
         save_session=False,
     )
     def shift_close(self, **kwargs):
-        device = self._authenticate_device()
+        device = self._authenticate_device(touch=False)
         if not device:
             return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
         try:
@@ -236,6 +238,8 @@ class TitikPOSApi(http.Controller):
             )
         except (UserError, ValidationError, ValueError) as exc:
             return _json_error("SHIFT_ERROR", str(exc), status=409)
+        except SerializationFailure:
+            raise
         except Exception:  # noqa: BLE001
             _logger.exception("Shift close failed")
             return _json_error("SERVER_ERROR", "Unexpected error while closing shift.", status=500)
@@ -261,11 +265,11 @@ class TitikPOSApi(http.Controller):
             }
         )
 
-    def _authenticate_device(self):
+    def _authenticate_device(self, touch=True):
         header = request.httprequest.headers.get("Authorization", "")
         if not header.startswith("Bearer "):
             return None
         token = header[7:].strip()
         if not token:
             return None
-        return request.env["pos.sync.device"].sudo().authenticate(token)
+        return request.env["pos.sync.device"].sudo().authenticate(token, touch=touch)
