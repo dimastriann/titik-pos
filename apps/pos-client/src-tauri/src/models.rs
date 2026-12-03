@@ -209,7 +209,42 @@ pub struct ShiftSession {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+pub struct ShiftClosingCash {
+    pub payment_method_id: i64,
+    pub name: String,
+    pub sales: i64,
+    pub opening: i64,
+    pub suggested: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ShiftClosingMethod {
+    pub payment_method_id: i64,
+    pub name: String,
+    pub r#type: String,
+    pub sales: i64,
+    pub payment_count: i64,
+    pub suggested: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ShiftClosingData {
+    pub order_count: i64,
+    pub order_amount: i64,
+    pub cash: ShiftClosingCash,
+    pub methods: Vec<ShiftClosingMethod>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ShiftClosingCount {
+    pub payment_method_id: i64,
+    pub amount: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 pub struct ShiftStatusResponse {
     pub status: String,
     pub session: Option<ShiftSession>,
+    pub closing: Option<ShiftClosingData>,
+    pub previous_closing_balance: i64,
 }

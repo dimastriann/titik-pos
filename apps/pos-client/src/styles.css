@@ -1586,6 +1586,27 @@ h2 {
   text-transform: uppercase;
 }
 
+.shift-methods {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shift-methods .input-field span {
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+}
+
+.shift-methods .input-field small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
 .input-field input {
   flex: 1;
   min-width: 0;

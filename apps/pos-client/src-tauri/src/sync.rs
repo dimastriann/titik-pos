@@ -285,6 +285,8 @@ mod tests {
                 .header("authorization", "Bearer device-token");
             then.status(200).json_body(json!({
                 "status": "open",
+                "previous_closing_balance": 50000000,
+                "closing": null,
                 "session": {
                     "id": 130,
                     "name": "TitikPOS Dev/00130",
@@ -303,6 +305,8 @@ mod tests {
             .shift_status("device-token")
             .await
             .expect("shift status");
+        assert_eq!(response.previous_closing_balance, 50000000);
+        assert!(response.closing.is_none());
         let session = response.session.expect("session");
         assert_eq!(session.opening_balance, 57992000);
         assert_eq!(session.cash_sales, Some(25530000));

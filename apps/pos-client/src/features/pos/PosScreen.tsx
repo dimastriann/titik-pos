@@ -409,6 +409,8 @@ export function PosScreen({ session }: PosScreenProps) {
           mode={shiftDialog}
           currency={currency}
           session={shiftQuery.data?.session ?? null}
+          closing={shiftQuery.data?.closing ?? null}
+          previousClosingBalance={shiftQuery.data?.previous_closing_balance ?? 0}
           outletName={config?.outlet.name ?? "Outlet"}
           cashierName={config?.user.name ?? "-"}
           deviceName={session.device_uuid.slice(0, 8)}

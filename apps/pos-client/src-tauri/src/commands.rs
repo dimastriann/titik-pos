@@ -233,10 +233,19 @@ pub async fn open_shift(
 }
 
 #[tauri::command]
-pub async fn close_shift(counted_cash: i64) -> Result<Value, CommandError> {
+pub async fn close_shift(
+    counted_cash: i64,
+    payment_methods: Option<Vec<crate::models::ShiftClosingCount>>,
+) -> Result<Value, CommandError> {
     let session = require_session()?;
     let session_uuid = Uuid::now_v7().to_string();
+    let payment_methods = payment_methods.unwrap_or_default();
     ApiClient::default()
-        .close_shift(&session.device_token, counted_cash, &session_uuid)
+        .close_shift(
+            &session.device_token,
+            counted_cash,
+            &payment_methods,
+            &session_uuid,
+        )
         .await
 }

@@ -148,6 +148,37 @@ export type ShiftSession = {
 export type ShiftStatus = {
   status: "open" | "closed";
   session: ShiftSession | null;
+  closing: ShiftClosingData | null;
+  previous_closing_balance: number;
+};
+
+export type ShiftClosingCash = {
+  payment_method_id: number;
+  name: string;
+  sales: number;
+  opening: number;
+  suggested: number;
+};
+
+export type ShiftClosingMethod = {
+  payment_method_id: number;
+  name: string;
+  type: string;
+  sales: number;
+  payment_count: number;
+  suggested: number;
+};
+
+export type ShiftClosingData = {
+  order_count: number;
+  order_amount: number;
+  cash: ShiftClosingCash;
+  methods: ShiftClosingMethod[];
+};
+
+export type ShiftClosingCount = {
+  payment_method_id: number;
+  amount: number;
 };
 
 export type OrderSummary = {
@@ -259,8 +290,11 @@ export function openShift(openingBalance: number, notes?: string): Promise<void>
   return invoke<void>("open_shift", { openingBalance, notes });
 }
 
-export function closeShift(countedCash: number): Promise<void> {
-  return invoke<void>("close_shift", { countedCash });
+export function closeShift(
+  countedCash: number,
+  paymentMethods: ShiftClosingCount[] = [],
+): Promise<void> {
+  return invoke<void>("close_shift", { countedCash, paymentMethods });
 }
 
 export function listOrders(): Promise<OrderSummary[]> {

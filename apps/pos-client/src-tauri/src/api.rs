@@ -225,11 +225,12 @@ impl ApiClient {
         &self,
         device_token: &str,
         counted_cash: i64,
+        payment_methods: &[crate::models::ShiftClosingCount],
         session_uuid: &str,
     ) -> Result<serde_json::Value, CommandError> {
         let body = serde_json::json!({
             "counted_cash": counted_cash,
-            "payment_methods": [],
+            "payment_methods": payment_methods,
             "session_uuid": session_uuid,
         });
         let response = self
