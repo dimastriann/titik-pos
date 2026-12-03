@@ -145,14 +145,14 @@ class PosSyncDevice(models.Model):
         return {"device": device, "token": token}, None
 
     @api.model
-    def authenticate(self, token):
+    def authenticate(self, token, touch=True):
         if not token:
             return None
         device = self.search(
             [("token_hash", "=", self._hash_token(token)), ("active", "=", True)],
             limit=1,
         )
-        if device:
+        if device and touch:
             device.write({"last_seen": fields.Datetime.now()})
             device.touch_lease()
         return device
