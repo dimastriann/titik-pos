@@ -611,8 +611,8 @@ Jika ingin dua repo terpisah: bagikan `contract/openapi.yaml` + paket `api-clien
 
 **Acceptance criteria:** pairing → pull → katalog tampil tanpa jaringan; tidak ada duplikat/terlewat.
 
-> Status client: pairing, cache config, katalog SQLite, pencarian, keranjang qty, checkout/payment lokal, outbox, push order, hold/resume draft lokal multi-order, UI shift buka/tutup, daftar order, detail order, dan retry sinkronisasi sudah ada.
-> Diskon/split payment, retry UI `needs_review` tingkat lanjut, cetak ESC/POS, dan antrean shift offline belum. Odoo punya menu monitor TitikPOS Devices (pairing, lease, last seen). Offline read/write memakai config cache + SQLite.
+> Status client: pairing, cache config, katalog SQLite, pencarian, keranjang qty, checkout/payment lokal dengan split payment, outbox, push order, hold/resume draft lokal multi-order, UI shift buka/tutup, daftar order, detail order, dan retry sinkronisasi sudah ada.
+> Diskon, retry UI `needs_review` tingkat lanjut, cetak ESC/POS, dan antrean shift offline belum. Odoo punya menu monitor TitikPOS Devices (pairing, lease, last seen). Offline read/write memakai config cache + SQLite.
 
 ### Phase 2 — Transaction Core Lokal (≈3–4 minggu)
 
