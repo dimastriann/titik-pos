@@ -12,11 +12,13 @@ import {
   holdOrder,
   type LocalOrder,
   listHeldOrders,
+  listOrders,
   listProducts,
   loadConfig,
   pendingOrderCount,
   printReceipt,
   resumeHeldOrder,
+  retryOrder,
   syncCatalog,
   syncPendingOrders,
 } from "../../lib/api";
@@ -27,6 +29,7 @@ import { calculateCartTotals, calculateLineTotals } from "../../lib/tax";
 import { CartPanel } from "../cart/CartPanel";
 import { type CartLine, useCartStore } from "../cart/cart-store";
 import { ProductGrid } from "../catalog/ProductGrid";
+import { NeedsReviewScreen } from "../orders/NeedsReviewScreen";
 import { OrderDetailScreen } from "../orders/OrderDetailScreen";
 import { OrdersScreen } from "../orders/OrdersScreen";
 import { PaymentDialog } from "../payment/PaymentDialog";
@@ -53,7 +56,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const clearCart = useCartStore((state) => state.clear);
   const [search, setSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
-  const [screen, setScreen] = useState<"pos" | "orders">("pos");
+  const [screen, setScreen] = useState<"pos" | "orders" | "review">("pos");
   const [orderDetailId, setOrderDetailId] = useState<string | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
@@ -87,6 +90,14 @@ export function PosScreen({ session }: PosScreenProps) {
     queryFn: listHeldOrders,
     refetchInterval: 30_000,
   });
+  const reviewQuery = useQuery({
+    queryKey: ["reviewOrders"],
+    queryFn: async () => {
+      const orders = await listOrders();
+      return orders.filter((order) => order.status === "needs_review");
+    },
+    refetchInterval: 30_000,
+  });
 
   const syncMutation = useMutation({
     mutationFn: syncCatalog,
@@ -98,6 +109,21 @@ export function PosScreen({ session }: PosScreenProps) {
     mutationFn: syncPendingOrders,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["pendingOrders"] });
+    },
+  });
+  const retryReviewMutation = useMutation({
+    mutationFn: async (orderIds: string[]) => {
+      for (const orderId of orderIds) {
+        await retryOrder(orderId);
+      }
+      await syncPendingOrders();
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["reviewOrders"] }),
+        queryClient.invalidateQueries({ queryKey: ["orders"] }),
+        queryClient.invalidateQueries({ queryKey: ["pendingOrders"] }),
+      ]);
     },
   });
   const logoutMutation = useMutation({
@@ -334,7 +360,7 @@ export function PosScreen({ session }: PosScreenProps) {
             </span>
           </div>
         </div>
-        {!paymentOpen && !receipt && !shiftDialog && !orderDetailId ? (
+        {!paymentOpen && !receipt && !shiftDialog && !orderDetailId && screen !== "review" ? (
           <div className="search">
             <span aria-hidden="true">⌕</span>
             <input
@@ -382,6 +408,22 @@ export function PosScreen({ session }: PosScreenProps) {
               }}
             >
               {strings.pos.ordersNav}
+            </button>
+            <button
+              type="button"
+              className={`screen-nav-button ${screen === "review" ? "active" : ""}`}
+              onClick={() => {
+                setScreen("review");
+                setOrderDetailId(null);
+                setPaymentOpen(false);
+                setReceipt(null);
+                setShiftDialog(null);
+              }}
+            >
+              {strings.pos.reviewNav}
+              {reviewQuery.data && reviewQuery.data.length > 0
+                ? ` (${reviewQuery.data.length})`
+                : ""}
             </button>
           </div>
           <span className={`status-pill ${status}`}>
@@ -464,6 +506,20 @@ export function PosScreen({ session }: PosScreenProps) {
           outletName={config?.outlet.name ?? "Outlet"}
           cashierName={config?.user.name ?? "-"}
           onBack={() => setOrderDetailId(null)}
+        />
+      ) : screen === "review" ? (
+        <NeedsReviewScreen
+          orders={reviewQuery.data ?? []}
+          currency={currency}
+          retryingIds={retryReviewMutation.isPending ? (retryReviewMutation.variables ?? []) : []}
+          retryingAll={
+            retryReviewMutation.isPending && (retryReviewMutation.variables?.length ?? 0) > 1
+          }
+          onOpenOrder={setOrderDetailId}
+          onRetry={(orderId) => retryReviewMutation.mutate([orderId])}
+          onRetryAll={() =>
+            retryReviewMutation.mutate((reviewQuery.data ?? []).map((order) => order.id))
+          }
         />
       ) : screen === "orders" ? (
         <OrdersScreen
