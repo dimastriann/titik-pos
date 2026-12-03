@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   type CheckoutRequest,
@@ -22,11 +22,17 @@ type PaymentDialogProps = {
   onPaid: (order: LocalOrder, meta: { methodName: string; change: number }) => void;
 };
 
+type PaymentRow = {
+  key: number;
+  methodId: number;
+  amount: number;
+};
+
 const methodIcon: Record<PaymentMethod["type"], string> = {
-  cash: "💵",
-  bank: "💳",
-  pay_later: "🏦",
-  online: "▦",
+  cash: "Rp",
+  bank: "QR",
+  pay_later: "PL",
+  online: "ON",
 };
 
 const methodCaption: Record<PaymentMethod["type"], string> = {
@@ -44,49 +50,143 @@ export function PaymentDialog({
   onClose,
   onPaid,
 }: PaymentDialogProps) {
+  const factor = 10 ** currency.decimal_places;
   const totals = calculateCartTotals(lines, currency.decimal_places);
   const defaultMethod =
     paymentMethods.find((method) => method.type === "cash") ?? paymentMethods[0];
-  const [methodId, setMethodId] = useState(defaultMethod?.id ?? 0);
-  const [cashInput, setCashInput] = useState(
-    (totals.total / 10 ** currency.decimal_places).toString(),
-  );
+  const toInput = useCallback((amount: number) => (amount / factor).toString(), [factor]);
+  const fromInput = (value: string) => Math.round((Number(value) || 0) * factor);
+
+  const [rows, setRows] = useState<PaymentRow[]>(() => [
+    { key: 1, methodId: defaultMethod?.id ?? 0, amount: totals.total },
+  ]);
+  const [activeKey, setActiveKey] = useState(1);
+  const [input, setInput] = useState(toInput(totals.total));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const nextKey = useRef(2);
+  const lastActiveKey = useRef(1);
 
-  const method = paymentMethods.find((item) => item.id === methodId) ?? defaultMethod;
-  const isCash = method?.type === "cash";
-  const tendered = isCash
-    ? Math.round((Number(cashInput) || 0) * 10 ** currency.decimal_places)
-    : totals.total;
-  const change = tendered - totals.total;
-  const insufficientCash = isCash && tendered < totals.total;
+  useEffect(() => {
+    if (lastActiveKey.current === activeKey) {
+      return;
+    }
+    lastActiveKey.current = activeKey;
+    const row = rows.find((item) => item.key === activeKey);
+    if (row) {
+      setInput(toInput(row.amount));
+    }
+  }, [activeKey, rows, toInput]);
+
+  const methodFor = (row: PaymentRow) =>
+    paymentMethods.find((method) => method.id === row.methodId);
+  const activeRow = rows.find((row) => row.key === activeKey) ?? rows[0];
+  const activeMethod = methodFor(activeRow);
+  const isCash = activeMethod?.type === "cash";
+  const nonCashTotal = rows
+    .filter((row) => methodFor(row)?.type !== "cash")
+    .reduce((sum, row) => sum + row.amount, 0);
+  const cashDue = Math.max(totals.total - nonCashTotal, 0);
+  const cashTendered = rows
+    .filter((row) => methodFor(row)?.type === "cash")
+    .reduce((sum, row) => sum + row.amount, 0);
+  const paidTotal = rows.reduce((sum, row) => sum + row.amount, 0);
+  const allocatedTotal = nonCashTotal + Math.min(cashTendered, cashDue);
+  const change = Math.max(paidTotal - totals.total, 0);
+  const remaining = totals.total - allocatedTotal;
+  const shortage = remaining > 0;
+  const overNonCash = nonCashTotal > totals.total;
   const itemCount = lines.reduce((count, line) => count + line.qty, 0);
+  const canSubmit =
+    !submitting &&
+    rows.length > 0 &&
+    !shortage &&
+    !overNonCash &&
+    rows.every((row) => methodFor(row) && row.amount > 0);
+
+  const setActive = (row: PaymentRow) => {
+    setActiveKey(row.key);
+    setInput(toInput(row.amount));
+    setNotice(null);
+  };
+
+  const updateAmount = (value: string) => {
+    setInput(value);
+    const amount = fromInput(value);
+    setRows((current) => current.map((row) => (row.key === activeKey ? { ...row, amount } : row)));
+  };
+
+  const chooseMethod = (method: PaymentMethod) => {
+    const existing = rows.find((row) => row.methodId === method.id);
+    if (existing) {
+      setActive(existing);
+      return;
+    }
+    if (method.type === "cash" && rows.some((row) => methodFor(row)?.type === "cash")) {
+      setNotice(strings.pos.paymentCashExists);
+      return;
+    }
+    const key = nextKey.current;
+    nextKey.current += 1;
+    const row = { key, methodId: method.id, amount: Math.max(remaining, 0) };
+    setRows((current) => [...current, row]);
+    setActive(row);
+  };
+
+  const removeRow = (key: number) => {
+    if (rows.length === 1) {
+      return;
+    }
+    const next = rows.filter((row) => row.key !== key);
+    setRows(next);
+    if (activeKey === key && next[0]) {
+      setActive(next[0]);
+    }
+    setNotice(null);
+  };
 
   const append = (value: string) => {
-    setCashInput((current) => {
-      if (value === "back") {
-        return current.slice(0, -1) || "0";
-      }
-      if (current === "0") {
-        return value === "00" ? "0" : value;
-      }
-      return `${current}${value}`;
-    });
+    const next =
+      value === "back"
+        ? input.slice(0, -1) || "0"
+        : input === "0"
+          ? value === "00"
+            ? "0"
+            : value
+          : `${input}${value}`;
+    updateAmount(next);
   };
 
   const setExact = () => {
-    setCashInput((totals.total / 10 ** currency.decimal_places).toString());
+    const target = isCash ? cashDue : Math.max(totals.total - nonCashTotal, 0);
+    updateAmount(toInput(target));
   };
 
   const submit = async () => {
-    if (!method || insufficientCash) {
+    if (!canSubmit) {
       return;
     }
 
     setSubmitting(true);
     setError(null);
     try {
+      const payments = rows
+        .map((row) => {
+          const method = methodFor(row);
+          if (!method) {
+            return null;
+          }
+          return {
+            payment_method_id: method.id,
+            method: method.type === "cash" ? ("cash" as const) : ("bank" as const),
+            amount: method.type === "cash" ? Math.min(row.amount, cashDue) : row.amount,
+            reference: null,
+          };
+        })
+        .filter((payment): payment is NonNullable<typeof payment> => payment !== null)
+        .filter((payment) => payment.amount > 0);
+
       const request: CheckoutRequest = {
         lines: lines.map(({ product, qty }) => {
           const line = calculateLineTotals({ product, qty }, currency.decimal_places);
@@ -101,27 +201,26 @@ export function PaymentDialog({
             total: line.total,
           };
         }),
-        payments: [
-          {
-            payment_method_id: method.id,
-            method: isCash ? "cash" : "bank",
-            amount: totals.total,
-            reference: null,
-          },
-        ],
+        payments,
         subtotal: totals.subtotal,
         tax: totals.tax,
         total: totals.total,
-        tendered,
+        tendered: paidTotal,
       };
+      const methodName = rows
+        .map((row) => methodFor(row)?.name)
+        .filter((name): name is string => Boolean(name))
+        .join(" + ");
       const order = await checkoutOrder(request, holdOrderId);
-      onPaid(order, { methodName: method.name, change });
+      onPaid(order, { methodName, change });
     } catch (err) {
       setError(toApiError(err));
     } finally {
       setSubmitting(false);
     }
   };
+
+  const singleCashShort = rows.length === 1 && isCash && shortage;
 
   return (
     <main className="pay-layout">
@@ -145,8 +244,8 @@ export function PaymentDialog({
                 <button
                   key={item.id}
                   type="button"
-                  className={`method ${item.id === method?.id ? "active" : ""}`}
-                  onClick={() => setMethodId(item.id)}
+                  className={`method ${item.id === activeMethod?.id ? "active" : ""}`}
+                  onClick={() => chooseMethod(item)}
                   disabled={submitting}
                 >
                   <span className="ico">{methodIcon[item.type]}</span>
@@ -157,6 +256,43 @@ export function PaymentDialog({
                 </button>
               ))}
             </div>
+
+            <div className="section-title" style={{ marginTop: 18 }}>
+              {strings.pos.paymentSplit}
+            </div>
+            <div className="payment-rows">
+              {rows.map((row) => {
+                const method = methodFor(row);
+                return (
+                  <div
+                    key={row.key}
+                    className={`payment-row ${row.key === activeKey ? "active" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className="payment-row-select"
+                      onClick={() => setActive(row)}
+                      disabled={submitting}
+                    >
+                      <b>{method?.name ?? "-"}</b>
+                      <span>{formatMoney(row.amount, currency)}</span>
+                    </button>
+                    {rows.length > 1 ? (
+                      <button
+                        type="button"
+                        className="payment-row-remove"
+                        aria-label={`${strings.pos.paymentRemove} ${method?.name ?? ""}`}
+                        onClick={() => removeRow(row.key)}
+                        disabled={submitting}
+                      >
+                        {strings.pos.paymentRemove}
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="muted">{strings.pos.paymentSplitHint}</p>
 
             <div className="section-title" style={{ marginTop: 18 }}>
               Rincian Pesanan
@@ -182,97 +318,114 @@ export function PaymentDialog({
 
           <section className="pay-card numpad">
             <div className="section-title">
-              {isCash ? strings.pos.cashReceived : strings.pos.paymentMethod}
+              {isCash ? strings.pos.cashReceived : strings.pos.paymentAmount}
             </div>
-            {isCash ? (
-              <>
-                <div className="cash-display">
-                  <span>Diterima</span>
-                  <input
-                    aria-label={strings.pos.cashReceived}
-                    className="cash-input"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={cashInput}
-                    onChange={(event) => setCashInput(event.target.value)}
-                    disabled={submitting}
-                  />
+            <div className="cash-display">
+              <span>{isCash ? "Diterima" : strings.pos.paymentAmount}</span>
+              <input
+                aria-label={
+                  isCash
+                    ? strings.pos.cashReceived
+                    : `${strings.pos.paymentAmount} ${activeMethod?.name ?? ""}`
+                }
+                className="cash-input"
+                type="number"
+                min="0"
+                step="0.01"
+                value={input}
+                onChange={(event) => updateAmount(event.target.value)}
+                disabled={submitting}
+              />
+            </div>
+            <div className="keys">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="key"
+                  onClick={() => append(key)}
+                  disabled={submitting}
+                >
+                  {key}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="key"
+                onClick={() => append("00")}
+                disabled={submitting}
+              >
+                00
+              </button>
+              <button
+                type="button"
+                className="key"
+                onClick={() => append("0")}
+                disabled={submitting}
+              >
+                0
+              </button>
+              <button
+                type="button"
+                className="key"
+                onClick={() => append("back")}
+                disabled={submitting}
+              >
+                Hapus
+              </button>
+            </div>
+            <div className="quick">
+              <button type="button" onClick={setExact} disabled={submitting}>
+                {isCash ? "Uang pas" : "Pas"}
+              </button>
+              {[100000, 150000, 200000].map((amount) => (
+                <button
+                  key={amount}
+                  type="button"
+                  onClick={() => updateAmount(amount.toString())}
+                  disabled={submitting}
+                >
+                  {amount.toLocaleString("id-ID")}
+                </button>
+              ))}
+            </div>
+            <div className="payment-remaining">
+              <span>{strings.pos.paymentRemaining}</span>
+              <b>{formatMoney(Math.max(remaining, 0), currency)}</b>
+            </div>
+            {cashRowsPresent(rows, methodFor) || change > 0 ? (
+              <div className="change">
+                <div>
+                  <small>{strings.pos.change}</small>
+                  <b>{formatMoney(change, currency)}</b>
                 </div>
-                <div className="keys">
-                  {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      className="key"
-                      onClick={() => append(key)}
-                      disabled={submitting}
-                    >
-                      {key}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="key"
-                    onClick={() => append("00")}
-                    disabled={submitting}
-                  >
-                    00
-                  </button>
-                  <button
-                    type="button"
-                    className="key"
-                    onClick={() => append("0")}
-                    disabled={submitting}
-                  >
-                    0
-                  </button>
-                  <button
-                    type="button"
-                    className="key"
-                    onClick={() => append("back")}
-                    disabled={submitting}
-                  >
-                    ⌫
-                  </button>
-                </div>
-                <div className="quick">
-                  <button type="button" onClick={setExact}>
-                    Uang pas
-                  </button>
-                  {[100000, 150000, 200000].map((amount) => (
-                    <button
-                      key={amount}
-                      type="button"
-                      onClick={() => setCashInput(amount.toString())}
-                    >
-                      {amount.toLocaleString("id-ID")}
-                    </button>
-                  ))}
-                </div>
-                <div className="change">
-                  <div>
-                    <small>{strings.pos.change}</small>
-                    <b>{formatMoney(Math.max(change, 0), currency)}</b>
-                  </div>
-                  <span>✓</span>
-                </div>
-              </>
-            ) : (
-              <div className="cash-display">
-                <span>{strings.pos.paid}</span>
-                <b>{formatMoney(totals.total, currency)}</b>
+                <span>Rp</span>
               </div>
-            )}
+            ) : null}
 
+            {notice ? (
+              <p className="error-box" role="alert">
+                {notice}
+              </p>
+            ) : null}
             {error ? (
               <p className="error-box" role="alert">
                 {error.message} <code>{error.code}</code>
               </p>
             ) : null}
-            {insufficientCash && !error ? (
+            {singleCashShort && !error ? (
               <p className="error-box" role="alert">
                 {strings.pos.insufficientCash}
+              </p>
+            ) : null}
+            {shortage && !singleCashShort && !error ? (
+              <p className="error-box" role="alert">
+                {strings.pos.paymentShort}
+              </p>
+            ) : null}
+            {overNonCash && !error ? (
+              <p className="error-box" role="alert">
+                {strings.pos.paymentOver}
               </p>
             ) : null}
           </section>
@@ -324,22 +477,15 @@ export function PaymentDialog({
             <span>{strings.pos.itemTotal}</span>
             <b>{formatMoney(totals.total, currency)}</b>
           </div>
-          {isCash ? null : (
-            <div className="payment-change">
-              <span>{strings.pos.paid}</span>
-              <strong>{formatMoney(totals.total, currency)}</strong>
-            </div>
-          )}
+          <div className="payment-change">
+            <span>{strings.pos.paymentSplit}</span>
+            <strong>{formatMoney(paidTotal, currency)}</strong>
+          </div>
           <div className="actions">
             <button type="button" className="link-button" onClick={onClose} disabled={submitting}>
               Kembali
             </button>
-            <button
-              type="button"
-              className="checkout"
-              onClick={submit}
-              disabled={submitting || insufficientCash || !method}
-            >
+            <button type="button" className="checkout" onClick={submit} disabled={!canSubmit}>
               {submitting ? strings.pos.processing : strings.pos.pay}
             </button>
           </div>
@@ -348,4 +494,11 @@ export function PaymentDialog({
       </aside>
     </main>
   );
+}
+
+function cashRowsPresent(
+  rows: PaymentRow[],
+  methodFor: (row: PaymentRow) => PaymentMethod | undefined,
+): boolean {
+  return rows.some((row) => methodFor(row)?.type === "cash");
 }

@@ -120,4 +120,56 @@ describe("PaymentDialog", () => {
     ).toBe(true);
     expect(screen.getByText("Uang diterima kurang dari total.")).toBeTruthy();
   });
+
+  it("splits a payment across cash and card methods", async () => {
+    const onPaid = vi.fn();
+    render(
+      <PaymentDialog
+        currency={currency}
+        lines={[{ product, qty: 1 }]}
+        paymentMethods={[
+          { id: 1, name: "Tunai", type: "cash" },
+          { id: 2, name: "Kartu", type: "bank" },
+        ]}
+        onClose={vi.fn()}
+        onPaid={onPaid}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Kartu Debit/ }));
+    fireEvent.change(screen.getByLabelText("Jumlah bayar Kartu"), {
+      target: { value: "10000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Tunai Cash/ }));
+    fireEvent.change(screen.getByLabelText("Uang diterima"), {
+      target: { value: "20000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Bayar sekarang" }));
+
+    await waitFor(() => {
+      expect(onPaid).toHaveBeenCalledWith(order, {
+        methodName: "Tunai + Kartu",
+        change: 336000,
+      });
+    });
+    expect(mockInvoke).toHaveBeenCalledWith("checkout_order", {
+      holdOrderId: null,
+      request: expect.objectContaining({
+        total: 2664000,
+        tendered: 3000000,
+        payments: expect.arrayContaining([
+          expect.objectContaining({
+            payment_method_id: 1,
+            method: "cash",
+            amount: 1664000,
+          }),
+          expect.objectContaining({
+            payment_method_id: 2,
+            method: "bank",
+            amount: 1000000,
+          }),
+        ]),
+      }),
+    });
+  });
 });

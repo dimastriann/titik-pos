@@ -1007,6 +1007,77 @@ h2 {
   font-weight: 600;
 }
 
+.payment-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+
+.payment-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.payment-row.active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.payment-row-select {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 9px;
+  text-align: left;
+}
+
+.payment-row-select b {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.payment-row-select span {
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-row-remove {
+  padding: 6px 9px;
+  border-radius: 8px;
+  color: var(--danger);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.payment-remaining {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.payment-remaining b {
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .cash-display {
   display: flex;
   align-items: center;
