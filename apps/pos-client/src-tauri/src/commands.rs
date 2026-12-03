@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use chrono::Utc;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
@@ -8,9 +10,9 @@ use crate::db::Db;
 use crate::error::CommandError;
 use crate::escpos::{self, ReceiptData};
 use crate::models::{
-    CatalogSyncResult, CheckoutRequest, ConfigEnvelope, DeviceSession, HeldOrder, HoldOrderRequest,
-    LocalOrder, OrderDetail, OrderSummary, Product, ShiftStatusResponse, StoredSession,
-    SyncSummary,
+    BackupFile, CatalogSyncResult, CheckoutRequest, ConfigEnvelope, DeviceSession, HeldOrder,
+    HoldOrderRequest, LocalOrder, OrderDetail, OrderSummary, Product, ShiftStatusResponse,
+    StoredSession, SyncSummary,
 };
 use crate::secrets;
 use crate::sync;
@@ -206,6 +208,72 @@ pub async fn get_order_detail(
 pub async fn retry_order(order_id: String, db: State<'_, Db>) -> Result<(), CommandError> {
     let db = db.inner().clone();
     blocking(move || db.retry_order(&order_id)).await
+}
+
+fn backups_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
+    app.path()
+        .app_data_dir()
+        .map(|dir| dir.join("backups"))
+        .map_err(|err| CommandError::new("BACKUP", err.to_string()))
+}
+
+#[tauri::command]
+pub async fn backup_database(db: State<'_, Db>, app: AppHandle) -> Result<String, CommandError> {
+    let dir = backups_dir(&app)?;
+    let db_handle = db.inner().clone();
+    blocking(move || db_handle.backup(&dir)).await
+}
+
+#[tauri::command]
+pub async fn list_backups(app: AppHandle) -> Result<Vec<BackupFile>, CommandError> {
+    let dir = backups_dir(&app)?;
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() || path.extension().and_then(|ext| ext.to_str()) != Some("db") {
+            continue;
+        }
+        let metadata = entry.metadata()?;
+        let created_at = metadata
+            .created()
+            .or_else(|_| metadata.modified())
+            .map(|time| {
+                chrono::DateTime::<Utc>::from(time)
+                    .format("%Y-%m-%d %H:%M:%S")
+                    .to_string()
+            })
+            .unwrap_or_default();
+        files.push(BackupFile {
+            name: entry.file_name().to_string_lossy().to_string(),
+            path: path.to_string_lossy().to_string(),
+            size: metadata.len(),
+            created_at,
+        });
+    }
+    files.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    Ok(files)
+}
+
+#[tauri::command]
+pub async fn restore_backup(
+    name: String,
+    db: State<'_, Db>,
+    app: AppHandle,
+) -> Result<(), CommandError> {
+    let dir = backups_dir(&app)?;
+    let db_handle = db.inner().clone();
+    blocking(move || db_handle.request_restore(&dir, &name)).await
+}
+
+#[tauri::command]
+pub async fn daily_report(date: Option<String>, db: State<'_, Db>) -> Result<Value, CommandError> {
+    let date = date.unwrap_or_else(|| Utc::now().format("%Y-%m-%d").to_string());
+    let db_handle = db.inner().clone();
+    blocking(move || crate::db::Db::daily_report(&db_handle, &date)).await
 }
 
 #[tauri::command]

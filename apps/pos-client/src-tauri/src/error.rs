@@ -15,6 +15,12 @@ impl CommandError {
     }
 }
 
+impl From<std::io::Error> for CommandError {
+    fn from(value: std::io::Error) -> Self {
+        Self::new("IO_ERROR", value.to_string())
+    }
+}
+
 impl From<rusqlite::Error> for CommandError {
     fn from(value: rusqlite::Error) -> Self {
         Self::new("DB_ERROR", value.to_string())

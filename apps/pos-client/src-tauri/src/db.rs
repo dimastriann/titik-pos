@@ -1,5 +1,7 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+
+use chrono::Utc;
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::json;
@@ -79,10 +81,26 @@ CREATE TABLE IF NOT EXISTS outbox (
 #[derive(Clone)]
 pub struct Db {
     conn: Arc<Mutex<Connection>>,
+    path: PathBuf,
 }
 
 impl Db {
     pub fn open(path: &Path) -> Result<Self, CommandError> {
+        let marker = PathBuf::from(format!("{}.restore_pending", path.to_string_lossy()));
+        if marker.exists() {
+            let backup = std::fs::read_to_string(&marker)?;
+            let backup_path = PathBuf::from(backup.trim());
+            if backup_path.exists() {
+                std::fs::copy(&backup_path, path)?;
+                for suffix in ["-wal", "-shm"] {
+                    let side = PathBuf::from(format!("{}{}", path.to_string_lossy(), suffix));
+                    if side.exists() {
+                        std::fs::remove_file(side)?;
+                    }
+                }
+            }
+            std::fs::remove_file(&marker)?;
+        }
         let conn = Connection::open(path)?;
         conn.execute_batch(SCHEMA)?;
         let has_taxes: i64 = conn.query_row(
@@ -145,7 +163,30 @@ impl Db {
         }
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
+            path: path.to_path_buf(),
         })
+    }
+
+    pub fn backup(&self, dir: &Path) -> Result<String, CommandError> {
+        std::fs::create_dir_all(dir)?;
+        let name = format!("titikpos-{}.db", Utc::now().format("%Y%m%d-%H%M%S"));
+        let path = dir.join(name);
+        let conn = self.lock()?;
+        conn.execute("VACUUM INTO ?1", [path.to_string_lossy().to_string()])?;
+        Ok(path.to_string_lossy().to_string())
+    }
+
+    pub fn request_restore(&self, dir: &Path, name: &str) -> Result<(), CommandError> {
+        if name.is_empty() || name.contains('/') || name.contains('\\') || !name.ends_with(".db") {
+            return Err(CommandError::new("VALIDATION", "Invalid backup name."));
+        }
+        let backup = dir.join(name);
+        if !backup.exists() {
+            return Err(CommandError::new("NOT_FOUND", "Backup not found."));
+        }
+        let marker = PathBuf::from(format!("{}.restore_pending", self.path.to_string_lossy()));
+        std::fs::write(marker, backup.to_string_lossy().to_string())?;
+        Ok(())
     }
 
     pub fn upsert_products(&self, products: &[Product]) -> Result<usize, CommandError> {
@@ -269,6 +310,75 @@ impl Db {
             |row| row.get(0),
         )
         .map_err(CommandError::from)
+    }
+
+    pub fn daily_report(&self, date: &str) -> Result<serde_json::Value, CommandError> {
+        let conn = self.lock()?;
+        let (order_count, sales, discount, tax, total): (i64, i64, i64, i64, i64) = conn
+            .query_row(
+                "SELECT COUNT(*), COALESCE(SUM(subtotal), 0), COALESCE(SUM(discount), 0),
+                    COALESCE(SUM(tax), 0), COALESCE(SUM(total), 0)
+             FROM orders
+             WHERE substr(created_at, 1, 10) = ?1 AND status != 'held'",
+                [date],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )?;
+
+        let mut payment_stmt = conn.prepare(
+            "SELECT p.method, COALESCE(SUM(p.amount), 0), COUNT(*)
+             FROM order_payments p
+             JOIN orders o ON o.id = p.order_id
+             WHERE substr(o.created_at, 1, 10) = ?1 AND o.status != 'held'
+             GROUP BY p.method
+             ORDER BY p.method",
+        )?;
+        let payments = payment_stmt
+            .query_map([date], |row| {
+                Ok(json!({
+                    "method": row.get::<_, String>(0)?,
+                    "amount": row.get::<_, i64>(1)?,
+                    "count": row.get::<_, i64>(2)?,
+                }))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut product_stmt = conn.prepare(
+            "SELECT l.name, COALESCE(SUM(l.qty), 0), COALESCE(SUM(l.total), 0)
+             FROM order_lines l
+             JOIN orders o ON o.id = l.order_id
+             WHERE substr(o.created_at, 1, 10) = ?1 AND o.status != 'held'
+             GROUP BY l.product_id, l.name
+             ORDER BY SUM(l.total) DESC
+             LIMIT 10",
+        )?;
+        let products = product_stmt
+            .query_map([date], |row| {
+                Ok(json!({
+                    "name": row.get::<_, String>(0)?,
+                    "qty": row.get::<_, f64>(1)?,
+                    "total": row.get::<_, i64>(2)?,
+                }))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(json!({
+            "date": date,
+            "order_count": order_count,
+            "sales": sales,
+            "discount": discount,
+            "tax": tax,
+            "total": total,
+            "payments": payments,
+            "products": products,
+        }))
     }
 
     pub fn has_missing_tax_details(&self) -> Result<bool, CommandError> {
@@ -984,6 +1094,39 @@ mod tests {
         }];
         db.upsert_products(&[taxed]).expect("update");
         assert!(!db.has_missing_tax_details().expect("missing"));
+    }
+
+    #[test]
+    fn backup_creates_a_database_file() {
+        let unique = format!(
+            "titikpos-test-{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        );
+        let dir = std::env::temp_dir().join(unique);
+        std::fs::create_dir_all(&dir).expect("create dir");
+        let db = Db::open(&dir.join("titikpos.db")).expect("open db");
+        let backup = db.backup(&dir.join("backups")).expect("backup");
+        assert!(std::path::Path::new(&backup).exists());
+        drop(db);
+        std::fs::remove_dir_all(dir).expect("cleanup");
+    }
+
+    #[test]
+    fn daily_report_sums_orders_and_payments() {
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        db.create_order(
+            &checkout_request(),
+            "order-1",
+            "1",
+            "device-a",
+            "2026-12-03 08:00:00",
+            None,
+        )
+        .expect("create order");
+        let report = db.daily_report("2026-12-03").expect("report");
+        assert_eq!(report["order_count"], 1);
+        assert_eq!(report["total"], 2664000);
+        assert_eq!(report["payments"][0]["amount"], 2664000);
     }
 
     #[test]

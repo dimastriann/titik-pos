@@ -218,6 +218,14 @@ pub struct ShiftSession {
     pub suggested_cash: Option<i64>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct BackupFile {
+    pub name: String,
+    pub path: String,
+    pub size: u64,
+    pub created_at: String,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ShiftClosingCash {
     pub payment_method_id: i64,
