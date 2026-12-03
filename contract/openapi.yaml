@@ -664,6 +664,16 @@ components:
         opening_balance:
           type: integer
           description: Opening cash in integer minor units.
+        cash_sales:
+          type:
+            - integer
+            - "null"
+          description: Cash payments recorded in the open session, in minor units.
+        suggested_cash:
+          type:
+            - integer
+            - "null"
+          description: Suggested counted cash (opening balance plus cash sales), in minor units.
     ShiftStatusResponse:
       type: object
       required: [status]

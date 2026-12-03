@@ -184,6 +184,7 @@ class PosSyncDevice(models.Model):
                 "title": "Pairing code",
                 "message": code,
                 "sticky": True,
+                "next": {"type": "ir.actions.client", "tag": "reload"},
             },
         }
 
@@ -205,6 +206,7 @@ class PosSyncDevice(models.Model):
                 "title": "Device unpaired",
                 "message": "Token perangkat dihapus; buat pairing code baru untuk menghubungkan ulang.",
                 "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "reload"},
             },
         }
 

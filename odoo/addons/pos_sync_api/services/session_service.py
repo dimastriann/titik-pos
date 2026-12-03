@@ -1,5 +1,14 @@
+import logging
+
+_logger = logging.getLogger(__name__)
+
+
 def _to_major(value, currency):
     return float(value or 0) / (10**currency.decimal_places)
+
+
+def _to_minor(value, currency):
+    return int(round(float(value or 0) * 10**currency.decimal_places))
 
 
 def _session_env(env, device):
@@ -22,7 +31,19 @@ def shift_status(device):
     session = config.current_session_id
     if not session:
         return {"status": "closed", "session": None}
-    return {"status": "open", "session": _session_payload(session)}
+
+    payload = _session_payload(session)
+    try:
+        closing = session.with_user(device.user_id.id).get_closing_control_data()
+        cash = closing.get("default_cash_details") or {}
+        currency = config.currency_id
+        payload["cash_sales"] = _to_minor(cash.get("payment_amount"), currency)
+        payload["suggested_cash"] = _to_minor(cash.get("amount"), currency)
+    except Exception:  # noqa: BLE001
+        _logger.exception("Failed to compute suggested cash for session %s", session.id)
+        payload["cash_sales"] = None
+        payload["suggested_cash"] = None
+    return {"status": "open", "session": payload}
 
 
 def open_shift(env, device, opening_balance, notes=None, session_uuid=None):

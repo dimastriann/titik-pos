@@ -146,10 +146,12 @@ class TestPosSyncApi(HttpCase):
         self._pair()
         self.device.invalidate_recordset()
         self.assertFalse(self.device.pairing_code)
-        self.device.action_generate_pairing_code()
+        action = self.device.action_generate_pairing_code()
+        self.assertEqual(action["params"]["next"]["tag"], "reload")
         self.device.invalidate_recordset()
         self.assertTrue(self.device.pairing_code)
-        self.device.action_unpair()
+        action = self.device.action_unpair()
+        self.assertEqual(action["params"]["next"]["tag"], "reload")
         self.device.invalidate_recordset()
         self.assertFalse(self.device.token_hash)
         self.assertFalse(self.device.paired_at)
@@ -410,3 +412,47 @@ class TestPosSyncApi(HttpCase):
         )
         self.assertEqual(reopened.status_code, 200, reopened.text)
         self.assertEqual(reopened.json()["status"], "opened")
+
+    def test_shift_status_suggests_cash_closing(self):
+        pair = self._pair()
+        token = pair["device_token"]
+        amount = int(round(10000.0 * 10**self.currency.decimal_places))
+        payload = {
+            "orders": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "lines": [
+                        {
+                            "product_id": self.product.id,
+                            "qty": 1,
+                            "unit_price": amount,
+                            "tax_ids": [],
+                        }
+                    ],
+                    "payments": [
+                        {
+                            "payment_method_id": self.payment_method.id,
+                            "amount": amount,
+                            "method": "cash",
+                        }
+                    ],
+                    "totals": {"total": amount, "tax": 0},
+                }
+            ]
+        }
+        response = self.url_open(
+            "/api/v1/sync/orders",
+            json=payload,
+            headers=self._headers(token),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["results"][0]["status"], "accepted")
+
+        status = self._get("/api/v1/sync/shifts/status", token)
+        self.assertEqual(status["status"], "open")
+        self.assertEqual(status["session"]["cash_sales"], amount)
+        self.assertEqual(status["session"]["suggested_cash"], amount)
+        self.assertEqual(
+            status["session"]["suggested_cash"],
+            status["session"]["opening_balance"] + status["session"]["cash_sales"],
+        )
