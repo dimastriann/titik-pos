@@ -414,6 +414,7 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(response.status_code, 200, response.text)
         result = response.json()["results"][0]
         self.assertEqual(result["status"], "rejected")
+        self.assertEqual(result["code"], "PRICE_MISMATCH")
         self.assertIn("total mismatch", result["message"])
         self.assertEqual(
             self.env["pos.order"].search_count([("uuid", "=", order_uuid)]),

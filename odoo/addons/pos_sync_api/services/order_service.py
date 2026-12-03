@@ -95,7 +95,7 @@ def _build_order(env, device, order):
     client_total = _to_major(totals.get("total"), currency)
     if currency.compare_amounts(odoo_total, client_total) != 0:
         raise ValueError(
-            f"VALIDATION: order total mismatch (client {client_total}, Odoo {odoo_total}). Sinkronkan katalog."
+            f"PRICE_MISMATCH: order total mismatch (client {client_total}, Odoo {odoo_total}). Sinkronkan katalog."
         )
 
     payment_commands = []
@@ -142,6 +142,17 @@ def _build_order(env, device, order):
     }
 
 
+def _rejection_code(message):
+    text = str(message).upper()
+    if "PRICE_MISMATCH" in text or "TOTAL MISMATCH" in text:
+        return "PRICE_MISMATCH"
+    if "STOCK" in text:
+        return "STOCK_BLOCKED"
+    if "SESSION_CLOSED" in text:
+        return "SESSION_CLOSED"
+    return "ORDER_REJECTED"
+
+
 def sync_orders(env, device, orders):
     results = []
     user_env = env["pos.order"].with_user(device.user_id.id).sudo().env
@@ -169,7 +180,7 @@ def sync_orders(env, device, orders):
                 {
                     "id": order_uuid,
                     "status": "rejected",
-                    "code": "ORDER_REJECTED",
+                    "code": _rejection_code(exc),
                     "message": str(exc),
                 }
             )
