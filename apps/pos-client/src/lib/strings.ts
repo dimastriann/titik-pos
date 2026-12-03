@@ -81,6 +81,8 @@ export const strings = {
     shiftCloseTitle: "Tutup shift",
     shiftOpeningBalance: "Saldo awal kas",
     shiftCountedCash: "Kas akhir dihitung",
+    shiftSuggestedCash: "Saran kas akhir",
+    shiftCashSales: "Penjualan tunai",
     shiftNotes: "Catatan",
     shiftOpenHint: "Buka shift agar transaksi bisa disinkronkan ke Odoo.",
     shiftCloseHint: "Hitung kas fisik sebelum menutup shift.",

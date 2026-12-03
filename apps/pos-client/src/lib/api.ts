@@ -141,6 +141,8 @@ export type ShiftSession = {
   config_id: number;
   currency: string;
   opening_balance: number;
+  cash_sales?: number | null;
+  suggested_cash?: number | null;
 };
 
 export type ShiftStatus = {

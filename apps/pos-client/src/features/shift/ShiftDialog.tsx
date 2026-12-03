@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { type Currency, closeShift, openShift, type ShiftSession } from "../../lib/api";
 import { type ApiError, toApiError } from "../../lib/errors";
@@ -29,14 +29,28 @@ export function ShiftDialog({
   onSuccess,
 }: ShiftDialogProps) {
   const isOpen = mode === "open";
-  const [amount, setAmount] = useState(
-    isOpen && session ? (session.opening_balance / 10 ** currency.decimal_places).toString() : "0",
-  );
+  const factor = 10 ** currency.decimal_places;
+  const suggestedCash = !isOpen ? (session?.suggested_cash ?? null) : null;
+  const cashSales = !isOpen ? (session?.cash_sales ?? null) : null;
+  const [amount, setAmount] = useState(() => {
+    if (isOpen) {
+      return session ? (session.opening_balance / factor).toString() : "0";
+    }
+    return suggestedCash && suggestedCash > 0 ? (suggestedCash / factor).toString() : "0";
+  });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const openingBalance = session?.opening_balance ?? 0;
-  const counted = Math.round((Number(amount) || 0) * 10 ** currency.decimal_places);
-  const difference = counted - openingBalance;
+  const counted = Math.round((Number(amount) || 0) * factor);
+  const baseline = !isOpen && suggestedCash != null ? suggestedCash : openingBalance;
+  const difference = counted - baseline;
+
+  useEffect(() => {
+    if (isOpen || suggestedCash == null) {
+      return;
+    }
+    setAmount((suggestedCash / factor).toString());
+  }, [isOpen, suggestedCash, factor]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -87,6 +101,18 @@ export function ShiftDialog({
             <span>Kas awal</span>
             <b>{formatMoney(openingBalance, currency)}</b>
           </div>
+          {!isOpen && cashSales != null ? (
+            <div className="kv">
+              <span>{strings.pos.shiftCashSales}</span>
+              <b>{formatMoney(cashSales, currency)}</b>
+            </div>
+          ) : null}
+          {!isOpen && suggestedCash != null ? (
+            <div className="kv">
+              <span>{strings.pos.shiftSuggestedCash}</span>
+              <b>{formatMoney(suggestedCash, currency)}</b>
+            </div>
+          ) : null}
 
           <label className="input-field" htmlFor="shift-amount">
             <span>{isOpen ? strings.pos.shiftOpeningBalance : strings.pos.shiftCountedCash}</span>
