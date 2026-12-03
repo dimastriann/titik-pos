@@ -627,6 +627,7 @@ components:
           enum: [accepted, duplicate, rejected]
         code:
           type: string
+          description: Machine-readable failure code, e.g. PRICE_MISMATCH, STOCK_BLOCKED, SESSION_CLOSED, ORDER_REJECTED, SERVER_ERROR.
         message:
           type: string
         server_order_id:

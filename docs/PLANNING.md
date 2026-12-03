@@ -612,7 +612,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 **Acceptance criteria:** pairing → pull → catalog displayed without network; no duplicates or misses.
 
 > Client status: pairing, config cache, SQLite catalog, search, cart qty, local checkout/payment with split payment, outbox, order push, hold/resume of local multi-order drafts, open/close shift UI, order list, order detail, and sync retry are present.
-> Order-level discounts, direct hardware printing, connectivity backoff, backup/recovery, and daily reports are not yet done. Advanced `needs_review` retry is available as a dedicated review screen. ESC/POS byte-stream generation and local spool files are available. Odoo has a TitikPOS Devices monitor menu (pairing, lease, last seen). Offline read/write uses the config cache + SQLite.
+> Order-level discounts, direct hardware printing, backup/recovery, and daily reports are not yet done. Connectivity detection with retry/backoff and classified sync errors (`PRICE_MISMATCH`, `STOCK_BLOCKED`, rejected) are available. Advanced `needs_review` retry is available as a dedicated review screen. ESC/POS byte-stream generation and local spool files are available. Odoo has a TitikPOS Devices monitor menu (pairing, lease, last seen). Offline read/write uses the config cache + SQLite.
 
 ### Phase 2 — Local Transaction Core (≈3–4 weeks)
 
@@ -638,8 +638,8 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 ### Phase 4 — Offline Hardening (≈2–3 weeks)
 
-- [ ] T4.1 Connectivity detection + backoff + jitter.
-- [ ] T4.2 Handling `PRICE_MISMATCH`, `STOCK_BLOCKED`, `rejected`.
+- [x] T4.1 Connectivity detection + backoff + jitter.
+- [x] T4.2 Handling `PRICE_MISMATCH`, `STOCK_BLOCKED`, `rejected`.
 - [x] T4.3 `needs_review` page + manual retry.
 - [ ] T4.4 Backup/recovery SQLite; WAL tuning.
 - [ ] T4.5 Concise daily reports + cash reconciliation.
