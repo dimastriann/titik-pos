@@ -277,6 +277,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn api_client_reads_cash_closing_suggestion() {
+        let server = MockServer::start();
+        let status = server.mock(|when, then| {
+            when.method(GET)
+                .path("/api/v1/sync/shifts/status")
+                .header("authorization", "Bearer device-token");
+            then.status(200).json_body(json!({
+                "status": "open",
+                "session": {
+                    "id": 130,
+                    "name": "TitikPOS Dev/00130",
+                    "state": "opened",
+                    "config_id": 1,
+                    "currency": "IDR",
+                    "opening_balance": 57992000,
+                    "cash_sales": 25530000,
+                    "suggested_cash": 83522000
+                }
+            }));
+        });
+        let client = ApiClient::new(server.base_url());
+
+        let response = client
+            .shift_status("device-token")
+            .await
+            .expect("shift status");
+        let session = response.session.expect("session");
+        assert_eq!(session.opening_balance, 57992000);
+        assert_eq!(session.cash_sales, Some(25530000));
+        assert_eq!(session.suggested_cash, Some(83522000));
+        status.assert();
+    }
+
+    #[tokio::test]
     async fn load_config_falls_back_to_cache_on_server_error() {
         let server = MockServer::start();
         server.mock(|when, then| {

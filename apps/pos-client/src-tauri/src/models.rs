@@ -204,6 +204,8 @@ pub struct ShiftSession {
     pub config_id: i64,
     pub currency: String,
     pub opening_balance: i64,
+    pub cash_sales: Option<i64>,
+    pub suggested_cash: Option<i64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
