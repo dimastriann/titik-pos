@@ -602,7 +602,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 ### Phase 1 — Vertical Slice Read-Only (≈2 weeks)
 
 - [x] T1.1 Addon: manifest, security, `pos_sync_device`, pairing endpoint.
-- [ ] T1.2 Bearer auth middleware + record rules.
+- [ ] T1.2 Bearer auth middleware + record rules (bearer auth + ACL done; `ir.rule` pending).
 - [x] T1.3 `/config`.
 - [x] T1.4 `/catalog/products` (prices, taxes, categories embedded in products; delta + cursor).
 - [x] T1.5 Client: Tauri scaffold, SQLite migration, repo layer.
@@ -612,7 +612,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 **Acceptance criteria:** pairing → pull → catalog displayed without network; no duplicates or misses.
 
 > Client status: pairing, config cache, SQLite catalog, search, cart qty, local checkout/payment with split payment, outbox, order push, hold/resume of local multi-order drafts, open/close shift UI, order list, order detail, and sync retry are present.
-> Line discounts, advanced `needs_review` retry UI, direct hardware printing, and offline shift queue are not yet done. ESC/POS byte-stream generation and local spool files are available. Odoo has a TitikPOS Devices monitor menu (pairing, lease, last seen). Offline read/write uses the config cache + SQLite.
+> Order-level discounts, direct hardware printing, connectivity backoff, backup/recovery, and daily reports are not yet done. Advanced `needs_review` retry is available as a dedicated review screen. ESC/POS byte-stream generation and local spool files are available. Odoo has a TitikPOS Devices monitor menu (pairing, lease, last seen). Offline read/write uses the config cache + SQLite.
 
 ### Phase 2 — Local Transaction Core (≈3–4 weeks)
 
@@ -628,10 +628,10 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 ### Phase 3 — Server Ingestion & Sync (≈3–4 weeks)
 
-- [ ] T3.1 `/sync/shifts/open|close` + session service.
-- [ ] T3.2 Idempotent `/sync/orders` (`sync_from_ui`) + inbox.
-- [ ] T3.3 Number mapping + fiscal copy reprint.
-- [ ] T3.4 Sync status UI (pending/accepted/needs_review).
+- [x] T3.1 `/sync/shifts/open|close` + session service.
+- [x] T3.2 Idempotent `/sync/orders` (`sync_from_ui`) + inbox.
+- [x] T3.3 Number mapping + fiscal copy reprint (mapping done; fiscal reprint UI pending).
+- [x] T3.4 Sync status UI (pending/accepted/`needs_review`).
 - [ ] T3.5 `/sync/returns`.
 
 **Acceptance criteria:** offline orders synced to Odoo without duplicates; legal numbers mapped; shifts reconciled.
@@ -640,7 +640,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 - [ ] T4.1 Connectivity detection + backoff + jitter.
 - [ ] T4.2 Handling `PRICE_MISMATCH`, `STOCK_BLOCKED`, `rejected`.
-- [ ] T4.3 Needs_review page + manual retry.
+- [x] T4.3 `needs_review` page + manual retry.
 - [ ] T4.4 Backup/recovery SQLite; WAL tuning.
 - [ ] T4.5 Concise daily reports + cash reconciliation.
 
@@ -648,7 +648,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 ### Phase 5 — Desktop Hardware & Packaging (≈2 weeks)
 
-- [ ] T5.1 Printer thermal (USB/serial/network) + cash drawer kick.
+- [ ] T5.1 Printer thermal (USB/serial/network) + cash drawer kick (ESC/POS byte stream + spool done; hardware adapter pending).
 - [ ] T5.2 Barcode scanner (HID/serial).
 - [ ] T5.3 Customer display (optional).
 - [ ] T5.4 Auto-update, code signing, installer MSI/DMG/AppImage.
