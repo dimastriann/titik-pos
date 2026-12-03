@@ -149,9 +149,15 @@ pub async fn sync_pending_orders(
                         .and_then(|item| item["message"].as_str())
                         .unwrap_or("Order rejected.")
                         .to_string();
+                    let code = result
+                        .and_then(|item| item["code"].as_str())
+                        .map(str::to_string);
                     let db_handle = db.clone();
                     let id = order.id.clone();
-                    blocking(move || db_handle.mark_order_needs_review(&id, &message)).await?;
+                    blocking(move || {
+                        db_handle.mark_order_needs_review(&id, &message, code.as_deref())
+                    })
+                    .await?;
                     needs_review += 1;
                 }
             }
@@ -159,7 +165,9 @@ pub async fn sync_pending_orders(
                 let db_handle = db.clone();
                 let id = order.id.clone();
                 let message = err.message.clone();
-                blocking(move || db_handle.mark_order_sync_error(&id, &message)).await?;
+                let code = err.code.clone();
+                blocking(move || db_handle.mark_order_sync_error(&id, &message, Some(&code)))
+                    .await?;
             }
         }
     }

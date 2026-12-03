@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS orders (
     server_name TEXT,
     server_reference TEXT,
     sync_error TEXT,
+    sync_error_code TEXT,
     cart_snapshot TEXT
 );
 CREATE TABLE IF NOT EXISTS order_lines (
@@ -111,6 +112,14 @@ impl Db {
         )?;
         if has_cart_snapshot == 0 {
             conn.execute("ALTER TABLE orders ADD COLUMN cart_snapshot TEXT", [])?;
+        }
+        let has_sync_error_code: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'sync_error_code'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_sync_error_code == 0 {
+            conn.execute("ALTER TABLE orders ADD COLUMN sync_error_code TEXT", [])?;
         }
         let has_order_discount: i64 = conn.query_row(
             "SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'discount'",
@@ -633,7 +642,7 @@ impl Db {
         tx.execute(
             "UPDATE orders
              SET status = 'synced', server_order_id = ?2, server_name = ?3,
-                 server_reference = ?4, sync_error = NULL
+                 server_reference = ?4, sync_error = NULL, sync_error_code = NULL
              WHERE id = ?1",
             params![id, server_order_id, server_name, server_reference],
         )?;
@@ -642,25 +651,43 @@ impl Db {
         Ok(())
     }
 
-    pub fn mark_order_needs_review(&self, id: &str, error: &str) -> Result<(), CommandError> {
+    pub fn mark_order_needs_review(
+        &self,
+        id: &str,
+        error: &str,
+        error_code: Option<&str>,
+    ) -> Result<(), CommandError> {
         let mut conn = self.lock()?;
         let tx = conn.transaction()?;
         tx.execute(
-            "UPDATE orders SET status = 'needs_review', sync_error = ?2 WHERE id = ?1",
-            params![id, error],
+            "UPDATE orders
+             SET status = 'needs_review', sync_error = ?2, sync_error_code = ?3
+             WHERE id = ?1",
+            params![id, error, error_code],
         )?;
         tx.commit()?;
         Ok(())
     }
 
-    pub fn mark_order_sync_error(&self, id: &str, error: &str) -> Result<(), CommandError> {
-        let conn = self.lock()?;
-        conn.execute(
+    pub fn mark_order_sync_error(
+        &self,
+        id: &str,
+        error: &str,
+        error_code: Option<&str>,
+    ) -> Result<(), CommandError> {
+        let mut conn = self.lock()?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "UPDATE orders SET sync_error = ?2, sync_error_code = ?3 WHERE id = ?1",
+            params![id, error, error_code],
+        )?;
+        tx.execute(
             "UPDATE outbox
              SET attempts = attempts + 1, last_error = ?2
              WHERE order_id = ?1",
             params![id, error],
         )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -697,7 +724,8 @@ impl Db {
                 (SELECT p.method FROM order_payments p WHERE p.order_id = o.id LIMIT 1),
                 o.server_name,
                 o.server_reference,
-                o.sync_error
+                o.sync_error,
+                o.sync_error_code
              FROM orders o
              ORDER BY o.created_at DESC",
         )?;
@@ -714,6 +742,7 @@ impl Db {
                 server_name: row.get(8)?,
                 server_reference: row.get(9)?,
                 sync_error: row.get(10)?,
+                sync_error_code: row.get(11)?,
             })
         })?;
         let mut orders = Vec::new();
@@ -730,7 +759,7 @@ impl Db {
                 "SELECT
                     id, provisional_number, status, subtotal, discount, tax, total,
                     tendered, change, created_at, server_name, sync_error,
-                    server_reference
+                    server_reference, sync_error_code
                  FROM orders WHERE id = ?1",
                 [id],
                 |row| {
@@ -750,6 +779,7 @@ impl Db {
                         row.get::<_, Option<String>>(10)?,
                         row.get::<_, Option<String>>(11)?,
                         row.get::<_, Option<String>>(12)?,
+                        row.get::<_, Option<String>>(13)?,
                     ))
                 },
             )
@@ -803,6 +833,7 @@ impl Db {
             server_name: order.1,
             server_reference: order.3,
             sync_error: order.2,
+            sync_error_code: order.4,
         })
     }
 
@@ -822,7 +853,7 @@ impl Db {
             ));
         }
         let updated = conn.execute(
-            "UPDATE orders SET status = 'pending', sync_error = NULL
+            "UPDATE orders SET status = 'pending', sync_error = NULL, sync_error_code = NULL
              WHERE id = ?1 AND status IN ('pending', 'needs_review')",
             [id],
         )?;
@@ -1002,7 +1033,7 @@ mod tests {
         assert_eq!(detail.payments.len(), 1);
         assert_eq!(detail.payments[0].method, "cash");
 
-        db.mark_order_needs_review("order-1", "rejected by Odoo")
+        db.mark_order_needs_review("order-1", "rejected by Odoo", Some("ORDER_REJECTED"))
             .expect("mark review");
         assert_eq!(
             db.order_status("order-1").expect("status"),

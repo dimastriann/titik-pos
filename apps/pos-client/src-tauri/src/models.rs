@@ -165,6 +165,7 @@ pub struct OrderSummary {
     pub server_name: Option<String>,
     pub server_reference: Option<String>,
     pub sync_error: Option<String>,
+    pub sync_error_code: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -196,6 +197,7 @@ pub struct OrderDetail {
     pub server_name: Option<String>,
     pub server_reference: Option<String>,
     pub sync_error: Option<String>,
+    pub sync_error_code: Option<String>,
 }
 
 #[derive(Debug, Clone)]

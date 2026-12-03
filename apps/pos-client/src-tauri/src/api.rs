@@ -1,6 +1,7 @@
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::header::{HeaderMap, HeaderValue};
+use reqwest::{Request, Response, StatusCode};
 use serde::Deserialize;
 
 use crate::error::CommandError;
@@ -37,6 +38,44 @@ impl ApiClient {
         Self { base_url, client }
     }
 
+    async fn send_with_retry(&self, request: Request) -> Result<Response, CommandError> {
+        let mut last_error: Option<CommandError> = None;
+        for attempt in 0..3u32 {
+            let retryable_request = request
+                .try_clone()
+                .ok_or_else(|| CommandError::new("HTTP", "Request body cannot be retried."))?;
+            match self.client.execute(retryable_request).await {
+                Ok(response) => {
+                    let status = response.status();
+                    if status.is_success() || !Self::retryable_status(status) {
+                        return self.ensure_success(response).await;
+                    }
+                    last_error = Some(CommandError::new(
+                        format!("HTTP_{}", status.as_u16()),
+                        status.to_string(),
+                    ));
+                }
+                Err(err) => last_error = Some(CommandError::from(err)),
+            }
+            if attempt < 2 {
+                let jitter = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .subsec_nanos()
+                    % 100;
+                let delay = 150 * (1 << attempt) + jitter as u64;
+                tokio::time::sleep(Duration::from_millis(delay)).await;
+            }
+        }
+        Err(last_error.unwrap_or_else(|| CommandError::new("HTTP", "Request failed.")))
+    }
+
+    fn retryable_status(status: StatusCode) -> bool {
+        status == StatusCode::REQUEST_TIMEOUT
+            || status == StatusCode::TOO_MANY_REQUESTS
+            || status.is_server_error()
+    }
+
     async fn ensure_success(
         &self,
         response: reqwest::Response,
@@ -65,11 +104,11 @@ impl ApiClient {
     }
 
     pub async fn health(&self) -> Result<serde_json::Value, CommandError> {
-        let response = self
+        let request = self
             .client
             .get(format!("{}/api/v1/health", self.base_url))
-            .send()
-            .await?;
+            .build()?;
+        let response = self.send_with_retry(request).await?;
         let response = self.ensure_success(response).await?;
         response
             .json::<serde_json::Value>()
@@ -87,12 +126,12 @@ impl ApiClient {
             }
         });
 
-        let response = self
+        let request = self
             .client
             .post(format!("{}/api/v1/auth/pair", self.base_url))
             .json(&body)
-            .send()
-            .await?;
+            .build()?;
+        let response = self.send_with_retry(request).await?;
         let response = self.ensure_success(response).await?;
         let pair = response.json::<PairResponse>().await?;
 
@@ -106,12 +145,12 @@ impl ApiClient {
         &self,
         device_token: &str,
     ) -> Result<serde_json::Value, CommandError> {
-        let response = self
+        let request = self
             .client
             .get(format!("{}/api/v1/config", self.base_url))
             .bearer_auth(device_token)
-            .send()
-            .await?;
+            .build()?;
+        let response = self.send_with_retry(request).await?;
         let response = self.ensure_success(response).await?;
         response
             .json::<serde_json::Value>()
@@ -135,7 +174,7 @@ impl ApiClient {
             request = request.query(&[("since", cursor)]);
         }
 
-        let response = request.send().await?;
+        let response = self.send_with_retry(request.build()?).await?;
         let response = self.ensure_success(response).await?;
         response
             .json::<CatalogPage>()
@@ -144,12 +183,12 @@ impl ApiClient {
     }
 
     pub async fn heartbeat(&self, device_token: &str) -> Result<(), CommandError> {
-        let response = self
+        let request = self
             .client
             .post(format!("{}/api/v1/sync/heartbeat", self.base_url))
             .bearer_auth(device_token)
-            .send()
-            .await?;
+            .build()?;
+        let response = self.send_with_retry(request).await?;
         let response = self.ensure_success(response).await?;
         response
             .json::<serde_json::Value>()
@@ -164,13 +203,13 @@ impl ApiClient {
         orders: &[serde_json::Value],
     ) -> Result<serde_json::Value, CommandError> {
         let body = serde_json::json!({ "orders": orders });
-        let response = self
+        let request = self
             .client
             .post(format!("{}/api/v1/sync/orders", self.base_url))
             .bearer_auth(device_token)
             .json(&body)
-            .send()
-            .await?;
+            .build()?;
+        let response = self.send_with_retry(request).await?;
         let response = self.ensure_success(response).await?;
         response
             .json::<serde_json::Value>()
@@ -182,12 +221,12 @@ impl ApiClient {
         &self,
         device_token: &str,
     ) -> Result<ShiftStatusResponse, CommandError> {
-        let response = self
+        let request = self
             .client
             .get(format!("{}/api/v1/sync/shifts/status", self.base_url))
             .bearer_auth(device_token)
-            .send()
-            .await?;
+            .build()?;
+        let response = self.send_with_retry(request).await?;
         let response = self.ensure_success(response).await?;
         response
             .json::<ShiftStatusResponse>()
@@ -207,13 +246,13 @@ impl ApiClient {
             "notes": notes,
             "session_uuid": session_uuid,
         });
-        let response = self
+        let request = self
             .client
             .post(format!("{}/api/v1/sync/shifts/open", self.base_url))
             .bearer_auth(device_token)
             .json(&body)
-            .send()
-            .await?;
+            .build()?;
+        let response = self.send_with_retry(request).await?;
         let response = self.ensure_success(response).await?;
         response
             .json::<serde_json::Value>()
@@ -233,13 +272,13 @@ impl ApiClient {
             "payment_methods": payment_methods,
             "session_uuid": session_uuid,
         });
-        let response = self
+        let request = self
             .client
             .post(format!("{}/api/v1/sync/shifts/close", self.base_url))
             .bearer_auth(device_token)
             .json(&body)
-            .send()
-            .await?;
+            .build()?;
+        let response = self.send_with_retry(request).await?;
         let response = self.ensure_success(response).await?;
         response
             .json::<serde_json::Value>()
@@ -257,4 +296,20 @@ struct ApiErrorBody {
 #[derive(Debug, Deserialize)]
 struct ApiErrorEnvelope {
     error: ApiErrorBody,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_retryable_statuses() {
+        assert!(ApiClient::retryable_status(StatusCode::REQUEST_TIMEOUT));
+        assert!(ApiClient::retryable_status(StatusCode::TOO_MANY_REQUESTS));
+        assert!(ApiClient::retryable_status(
+            StatusCode::INTERNAL_SERVER_ERROR
+        ));
+        assert!(!ApiClient::retryable_status(StatusCode::BAD_REQUEST));
+        assert!(!ApiClient::retryable_status(StatusCode::UNAUTHORIZED));
+    }
 }
