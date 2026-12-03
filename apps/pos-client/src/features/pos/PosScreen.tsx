@@ -20,6 +20,7 @@ import {
   syncPendingOrders,
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
+import { getLocale, otherLocale, setLocale } from "../../lib/i18n";
 import { strings } from "../../lib/strings";
 import { calculateCartTotals, calculateLineTotals } from "../../lib/tax";
 import { CartPanel } from "../cart/CartPanel";
@@ -372,6 +373,14 @@ export function PosScreen({ session }: PosScreenProps) {
             <i />
             {statusLabel}
           </span>
+          <button
+            type="button"
+            className="link-button"
+            aria-label={strings.common.language}
+            onClick={() => setLocale(otherLocale())}
+          >
+            {getLocale().toUpperCase()}
+          </button>
           <button
             type="button"
             className="link-button"
