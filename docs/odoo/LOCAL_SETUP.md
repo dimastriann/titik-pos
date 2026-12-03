@@ -1,15 +1,15 @@
 # Odoo 20 — Local Setup (TitikPOS)
 
-Panduan menjalankan Odoo 20 Community untuk development TitikPOS.
+Guide to running Odoo 20 Community for TitikPOS development.
 
-## Prasyarat
+## Prerequisites
 
 - Python **3.12**
-- PostgreSQL **17** (contoh di sini port **5433**)
-- Odoo 20 Community source, mis. `C:\odoo-base\odoo20\community`
+- PostgreSQL **17** (example here uses port **5433**)
+- Odoo 20 Community source, e.g. `C:\odoo-base\odoo20\community`
 - Git
 
-## Path yang dipakai
+## Paths used
 
 | Item | Path |
 |---|---|
@@ -29,17 +29,17 @@ $env:Path = "C:\Program Files\PostgreSQL\17\bin;" + $env:Path
 & C:\odoo-base\odoo20\venv\Scripts\python.exe -m pip install --no-cache-dir -r C:\odoo-base\odoo20\community\requirements.txt
 ```
 
-> Jika pip gagal karena permission cache, pakai `--no-cache-dir`.
+> If pip fails due to cache permissions, use `--no-cache-dir`.
 
 ## 2. Config
 
-Salin `docs/odoo/odoo.conf.example` ke `C:\odoo-base\odoo20\odoo.conf`, lalu sesuaikan path.
-Jangan commit `odoo.conf` (sudah di `.gitignore`).
+Copy `docs/odoo/odoo.conf.example` to `C:\odoo-base\odoo20\odoo.conf`, then adjust the paths.
+Do not commit `odoo.conf` (already in `.gitignore`).
 
-## 3. Role + database
+## 3. Roles + database
 
-> Script helper DB bersifat lokal dan **tidak di-commit**. Jalankan perintah berikut
-> (ganti password).
+> The DB helper script is local and **not committed**. Run the following commands
+> (replace the password).
 
 ```powershell
 $env:PGPASSWORD = "<password-postgres>"
@@ -48,16 +48,16 @@ psql -h 127.0.0.1 -p 5433 -U postgres -d postgres -c "CREATE DATABASE titikpos O
 Remove-Item Env:PGPASSWORD
 ```
 
-Jika role/database sudah ada, gunakan `ALTER ROLE ... PASSWORD '...'` dan
+If the role/database already exists, use `ALTER ROLE ... PASSWORD '...'` and
 `ALTER DATABASE titikpos OWNER TO odoo20;`.
 
-Lalu inisialisasi modul (demo data aktif):
+Then initialize the module (demo data enabled):
 
 ```powershell
 & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin -c C:\odoo-base\odoo20\odoo.conf -d titikpos -i point_of_sale --stop-after-init
 ```
 
-Tanpa demo: tambahkan `--without-demo=all`.
+Without demo: add `--without-demo=all`.
 
 ## 4. Start
 
@@ -65,7 +65,7 @@ Tanpa demo: tambahkan `--without-demo=all`.
 & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin -c C:\odoo-base\odoo20\odoo.conf
 ```
 
-Buka `http://127.0.0.1:8069` (bind localhost saja).
+Open `http://127.0.0.1:8069` (bind to localhost only).
 
 ## Verified Odoo 20 POS methods
 
@@ -79,23 +79,23 @@ Buka `http://127.0.0.1:8069` (bind localhost saja).
 | Closing data | `pos.session.get_closing_control_data()` |
 | Cash in/out | `pos.session.try_cash_in_out(type, amount, reason, partner_id)` |
 
-`create_from_ui` sudah dihapus di v20.
+`create_from_ui` has been removed in v20.
 
-## Catatan
+## Notes
 
-- Inisialisasi `point_of_sale` tidak otomatis membuat `pos.config`. Buat lewat UI
-  Odoo atau seed script sebelum menguji sync client.
-- `sync_from_ui` membutuhkan `session_id` (ID `pos.session` server), bukan UUID client.
-- Idempotency: order `uuid`; draft di-update, paid diabaikan.
+- Initializing `point_of_sale` does not automatically create a `pos.config`. Create one via the Odoo
+  UI or a seed script before testing client sync.
+- `sync_from_ui` requires `session_id` (the server `pos.session` ID), not the client UUID.
+- Idempotency: order `uuid`; drafts are updated, paid orders are ignored.
 
 ## Troubleshooting
 
-- **Connection refused**: cek `port` di `postgresql.conf` (contoh 5433) dan service.
-- **No password supplied**: butuh `PGPASSWORD`/script; pg_hba memakai `scram-sha-256`.
-- **pip permission cache**: ulangi dengan `--no-cache-dir`.
-- **Port 8069 dipakai**: hentikan proses Odoo lama atau ubah `http_port`.
+- **Connection refused**: check `port` in `postgresql.conf` (example 5433) and the service.
+- **No password supplied**: need `PGPASSWORD`/script; pg_hba uses `scram-sha-256`.
+- **pip cache permission**: retry with `--no-cache-dir`.
+- **Port 8069 in use**: stop the old Odoo process or change `http_port`.
 
-## Keamanan
+## Security
 
-- `odoo.conf`, password, token, dan dump DB tidak boleh masuk repo.
-- Repo publik: tidak ada PII atau URL internal.
+- `odoo.conf`, passwords, tokens, and DB dumps must not enter the repo.
+- Public repo: no PII or internal URLs.

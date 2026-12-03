@@ -1,36 +1,36 @@
 # POS Tauri — Planning & System Design
 
-> Dokumen perencanaan untuk aplikasi POS desktop + mobile berbasis **Tauri 2** dengan **Odoo 20 CE** sebagai backend (*system of record*), **offline-first**, dan jalur migrasi ke **backend Rust + Postgres**.
+> Planning document for a desktop + mobile POS application based on **Tauri 2** with **Odoo 20 CE** as the backend (*system of record*), **offline-first**, and a migration path to a **Rust + Postgres backend**.
 >
-> Target MVP adalah **parity perilaku dengan POS frontend Odoo** (tema/UX boleh lebih baik). Arsitektur disiapkan untuk **scale-up** (puluhan–ratusan ribu transaksi/hari) melalui queue & middleware pada fase lanjutan.
+> The MVP target is **behavioral parity with the Odoo POS frontend** (themes/UX may be better). The architecture is prepared for **scale-up** (tens–hundreds of thousands of transactions/day) through queues & middleware in later phases.
 >
-> **Nama kerja:** **TitikPOS** (brand sementara; lihat [Section 21](#21-branding--rebranding)).
+> **Working name:** **TitikPOS** (temporary brand; see [Section 21](#21-branding--rebranding)).
 
-- Status: Draft untuk review
-- Versi: 0.2
-- Terakhir diperbarui: 2026-11-30
+- Status: Draft for review
+- Version: 0.2
+- Last updated: 2026-11-30
 
 ---
 
-## Daftar Isi
+## Table of Contents
 
-1. [Background & Tujuan](#1-background--tujuan)
+1. [Background & Goals](#1-background--goals)
 2. [Scope](#2-scope)
-3. [Keputusan & Asumsi](#3-keputusan--asumsi)
-4. [Persona & Peran](#4-persona--peran)
+3. [Decisions & Assumptions](#3-decisions--assumptions)
+4. [Personas & Roles](#4-personas--roles)
 5. [Non-Functional Requirements](#5-non-functional-requirements)
-6. [Arsitektur](#6-arsitektur)
+6. [Architecture](#6-architecture)
 7. [Tech Stack](#7-tech-stack)
 8. [Domain Model](#8-domain-model)
 9. [Canonical API](#9-canonical-api)
-10. [Desain Offline & Sinkronisasi](#10-desain-offline--sinkronisasi)
-11. [Integrasi Odoo 20](#11-integrasi-odoo-20)
-12. [Keamanan](#12-keamanan)
-13. [Struktur Repo](#13-struktur-repo)
-14. [Roadmap per Phase](#14-roadmap-per-phase)
-15. [Strategi Testing](#15-strategi-testing)
+10. [Offline & Sync Design](#10-offline--sync-design)
+11. [Odoo 20 Integration](#11-odoo-20-integration)
+12. [Security](#12-security)
+13. [Repo Structure](#13-repo-structure)
+14. [Roadmap by Phase](#14-roadmap-by-phase)
+15. [Testing Strategy](#15-testing-strategy)
 16. [CI/CD & Deployment](#16-cicd--deployment)
-17. [Risiko & Mitigasi](#17-risiko--mitigasi)
+17. [Risks & Mitigations](#17-risks--mitigations)
 18. [Open Questions](#18-open-questions)
 19. [Glossary](#19-glossary)
 20. [Future: Scale-Up Architecture](#20-future-scale-up-architecture-queue--middleware)
@@ -39,136 +39,136 @@
 
 ---
 
-## 1. Background & Tujuan
+## 1. Background & Goals
 
-Membangun aplikasi POS modern untuk desktop dan mobile dengan pengalaman offline-first, menggunakan Tauri 2 (satu codebase Rust + web UI). Backend awal adalah **Odoo 20 CE** sebagai *system of record* (master data, transaksi, akuntansi, stok). Rencana jangka panjang menyediakan **backend Rust + Postgres** sebagai alternatif, sehingga client harus memakai **kontrak API kanonik** yang tidak bergantung pada Odoo.
+Build a modern POS application for desktop and mobile with an offline-first experience, using Tauri 2 (a single Rust + web UI codebase). The initial backend is **Odoo 20 CE** as the *system of record* (master data, transactions, accounting, stock). The long-term plan provides a **Rust + Postgres backend** as an alternative, so the client must use a **canonical API contract** that does not depend on Odoo.
 
-**Tujuan:**
+**Goals:**
 
-- Transaksi tetap berjalan penuh saat offline (jual, bayar, cetak struk, buka/tutup shift).
-- Sinkronisasi idempoten dan tahan gangguan jaringan.
-- Satu UI untuk desktop dan mobile.
-- **Parity perilaku dengan POS frontend Odoo** (alur & fitur core sama; tema/UX ditingkatkan).
-- Integrasi bersih ke Odoo tanpa mengekspos ORM/JSON-RPC langsung ke client.
-- Jalur migrasi ke backend Rust tanpa mengubah client.
-- **Siap scale-up**: desain API stateless + idempoten, siap disisipi queue & middleware untuk puluhan–ratusan ribu transaksi/hari.
+- Transactions continue to run fully offline (sell, pay, print receipt, open/close shift).
+- Idempotent synchronization that tolerates network disruptions.
+- One UI for desktop and mobile.
+- **Behavioral parity with the Odoo POS frontend** (same flows & core features; improved theme/UX).
+- Clean integration with Odoo without exposing ORM/JSON-RPC directly to the client.
+- Migration path to a Rust backend without changing the client.
+- **Scale-ready**: stateless + idempotent API design, ready to insert queues & middleware for tens–hundreds of thousands of transactions/day.
 
-**Non-tujuan MVP:** multi-tenant SaaS, e-commerce, multi-currency, PPOB.
+**MVP non-goals:** multi-tenant SaaS, e-commerce, multi-currency, PPOB.
 
-**Post-MVP:** loyalty program, scale-out queue/middleware, analitik lanjutan.
+**Post-MVP:** loyalty program, scale-out queue/middleware, advanced analytics.
 
 ---
 
 ## 2. Scope
 
-### 2.1 MVP — parity fitur core POS Odoo
+### 2.1 MVP — core feature parity with Odoo POS
 
-- Katalog: grid produk, kategori/tab, pencarian, barcode.
-- Keranjang: qty, varian, catatan, diskon (line/order), pajak (PPN).
-- Customer: pilih/buat cepat, pricelist.
-- Pembayaran: tunai, kartu/EDC, QRIS, split payment.
-- Struk (provisional + legal), reprint.
-- Shift & kas: buka/tutup, cash in/out, rekonsiliasi.
-- Refund/retur, void (sebelum/sesudah sync).
-- Daftar order & pencarian order.
-- Sinkronisasi katalog & order, pairing device, indikator offline.
-- RBAC dasar, laporan penjualan ringkas.
+- Catalog: product grid, categories/tabs, search, barcode.
+- Cart: qty, variants, notes, discounts (line/order), tax (PPN).
+- Customer: quick select/create, pricelist.
+- Payment: cash, card/EDC, QRIS, split payment.
+- Receipts (provisional + legal), reprint.
+- Shifts & cash: open/close, cash in/out, reconciliation.
+- Refund/return, void (before/after sync).
+- Order list & order search.
+- Catalog & order synchronization, device pairing, offline indicator.
+- Basic RBAC, concise sales reports.
 
 ### 2.2 Post-MVP
 
-- **Loyalty program** (poin, tier, redemption, voucher).
-- Gift card, promo engine lanjutan.
-- Analitik lanjutan & dashboard.
-- **Scale-out**: queue job, middleware/BFF, async ingestion, read replica, partisi.
-- **AI assist** (reporting copilot, anomaly, forecast, smart search, support) — lihat [Section 22](#22-future-ai-assist-useful-use-cases).
+- **Loyalty program** (points, tiers, redemption, vouchers).
+- Gift cards, advanced promo engine.
+- Advanced analytics & dashboards.
+- **Scale-out**: job queues, middleware/BFF, async ingestion, read replica, partitioning.
+- **AI assist** (reporting copilot, anomaly, forecast, smart search, support) — see [Section 22](#22-future-ai-assist-useful-use-cases).
 
-### 2.3 Parity perilaku dengan POS Frontend Odoo
+### 2.3 Behavioral parity with the Odoo POS Frontend
 
-Ekspektasi: aplikasi terasa seperti POS Odoo (alur & interaksi), bukan sekadar mirip tampilan.
+Expectation: the application should feel like Odoo POS (flows & interactions), not merely look similar.
 
-| Area | Perilaku Odoo yang ditiru | Catatan |
+| Area | Odoo behavior emulated | Notes |
 |---|---|---|
-| Layout | Dua panel: kiri grid produk, kanan ringkasan order | Tema/UX ditingkatkan |
-| Katalog | Tab kategori, kartu produk, badge harga | Responsif desktop/mobile |
-| Pencarian | Ketik nama/barcode, hasil instan | Barcode scanner HID |
-| Numpad | Numpad qty/diskon/harga | Touch-first |
-| Customer | Tombol customer, pilih/buat, tampil poin (post-MVP) | |
-| Pembayaran | Layar bayar, metode, split, kembalian | QRIS/EDC |
-| Struk | Preview + cetak + reprint | ESC/POS |
-| Shift | Buka/tutup, cash in/out, selisih kas | |
-| Offline | Indikator status, antrian sync, retry | |
-| Shortcut | Keyboard shortcut desktop | F-key, search |
+| Layout | Two panels: product grid on the left, order summary on the right | Improved theme/UX |
+| Catalog | Category tabs, product cards, price badges | Responsive desktop/mobile |
+| Search | Type name/barcode, instant results | HID barcode scanner |
+| Numpad | Qty/discount/price numpad | Touch-first |
+| Customer | Customer button, select/create, show points (post-MVP) | |
+| Payment | Payment screen, methods, split, change | QRIS/EDC |
+| Receipt | Preview + print + reprint | ESC/POS |
+| Shift | Open/close, cash in/out, cash difference | |
+| Offline | Status indicator, sync queue, retry | |
+| Shortcut | Desktop keyboard shortcuts | F-keys, search |
 
-**Mockup UI:** lihat [`docs/mockups/index.html`](mockups/index.html) — 17 view (katalog, pembayaran, struk, daftar order, tutup shift, mobile, login/pairing, lock, pilih member, buka shift, sync center, aksi cepat, customer display, input diskon, kode kupon, laporan harian, kirim struk email). Tema awal: **marun gelap** `#8a2334` (bisa diganti via `theme-maroon.css`). App brand: **TitikPOS**; merchant/outlet: Kopi Senja.
+**UI mockups:** see [`docs/mockups/index.html`](mockups/index.html) — 17 views (catalog, payment, receipt, order list, close shift, mobile, login/pairing, lock, select member, open shift, sync center, quick actions, customer display, discount input, coupon code, daily report, email receipt). Initial theme: **dark maroon** `#8a2334` (can be changed via `theme-maroon.css`). App brand: **TitikPOS**; merchant/outlet: Kopi Senja.
 
-**Out of scope MVP:**
+**Out of MVP scope:**
 
-- Purchasing, manufaktur, payroll, akuntansi penuh (ditangani Odoo).
-- Integrasi marketplace.
+- Purchasing, manufacturing, payroll, full accounting (handled by Odoo).
+- Marketplace integrations.
 
 ---
 
-## 3. Keputusan & Asumsi
+## 3. Decisions & Assumptions
 
-| # | Keputusan | Alasan |
+| # | Decision | Reason |
 |---|---|---|
-| D1 | Client ↔ Odoo lewat **addon `pos_sync_api`** (REST kanonik) | Cepat, fokus client, tidak mengekspos JSON-RPC |
-| D2 | Odoo **v20.0 CE self-host** sebagai SoT | Sesuai pilihan; diverifikasi di Phase 0 |
-| D3 | **1 device = 1 `pos.config` = 1 `pos.session`** | Isolasi sesi bersih untuk offline-first |
-| D4 | Penomoran **provisional lokal + legal Odoo** | Aman pajak; hindari gap nomor fiskal |
-| D5 | **Full offline-first**: SQLite + outbox + idempotency | Kebutuhan operasional POS |
-| D6 | Tauri 2, satu codebase desktop+mobile | Efisiensi |
-| D7 | Semua ID dari client = **UUID**; server memetakan | Mencegah spoofing ID Odoo |
-| D8 | Kontrak REST `/api/v1` + OpenAPI sebagai source of truth | Siap disisipi BFF / backend Rust |
-| D9 | **Parity perilaku dengan POS Odoo** untuk MVP; tema/UX ditingkatkan | Ekspektasi pengguna & migrasi mudah |
-| D10 | **Scale-ready by design**: API stateless, idempoten; queue/middleware sebagai future | Siap puluhan–ratusan ribu transaksi/hari |
-| D11 | Nama kerja **TitikPOS**; identifier teknis dibuat netral | Memudahkan rebranding tanpa migrasi |
-| D12 | **AI sebagai assistive layer** post-MVP; bukan core & tidak di jalur transaksi | Menjaga reliabilitas & kepatuhan |
+| D1 | Client ↔ Odoo via **addon `pos_sync_api`** (canonical REST) | Fast, client-focused, does not expose JSON-RPC |
+| D2 | Odoo **v20.0 CE self-hosted** as SoT | Matches the choice; verified in Phase 0 |
+| D3 | **1 device = 1 `pos.config` = 1 `pos.session`** | Clean session isolation for offline-first |
+| D4 | Numbering: **local provisional + Odoo legal** | Tax-safe; avoid fiscal number gaps |
+| D5 | **Full offline-first**: SQLite + outbox + idempotency | POS operational requirement |
+| D6 | Tauri 2, single desktop+mobile codebase | Efficiency |
+| D7 | All client IDs = **UUID**; server maps them | Prevent Odoo ID spoofing |
+| D8 | REST contract `/api/v1` + OpenAPI as source of truth | Ready to insert BFF / Rust backend |
+| D9 | **Behavioral parity with Odoo POS** for MVP; improved theme/UX | User expectations & easy migration |
+| D10 | **Scale-ready by design**: stateless, idempotent APIs; queue/middleware as future | Ready for tens–hundreds of thousands of transactions/day |
+| D11 | Working name **TitikPOS**; technical identifiers kept neutral | Easier rebranding without migration |
+| D12 | **AI as an assistive layer** post-MVP; not core and not in the transaction path | Maintain reliability & compliance |
 
-**Asumsi:**
+**Assumptions:**
 
 - 1 developer + 1 reviewer.
-- Bahasa `id_ID`, mata uang IDR (integer minor unit).
-- Pajak PPN.
+- Locale `id_ID`, currency IDR (integer minor units).
+- PPN (VAT) tax.
 - Single-company multi-outlet.
-- Odoo self-host via Docker; **Python 3.12+**, **PostgreSQL 17+**.
-- Hardware menyusul (didaftar di Open Questions).
+- Self-hosted Odoo via Docker; **Python 3.12+**, **PostgreSQL 17+**.
+- Hardware to follow (listed in Open Questions).
 
 ---
 
-## 4. Persona & Peran
+## 4. Personas & Roles
 
-| Peran | Kebutuhan |
+| Role | Needs |
 |---|---|
-| Kasir | Transaksi cepat, offline, cetak struk, buka/tutup shift |
-| Supervisor | Void/refund, koreksi kas, lihat laporan |
-| Admin/Device Manager | Pairing device, kelola outlet/`pos.config` |
-| Finance (Odoo) | Rekonsiliasi, invoice, e-Faktur |
+| Cashier | Fast transactions, offline, receipt printing, open/close shift |
+| Supervisor | Void/refund, cash corrections, view reports |
+| Admin/Device Manager | Device pairing, manage outlets/`pos.config` |
+| Finance (Odoo) | Reconciliation, invoices, e-Faktur |
 
-RBAC di client (menu) + Odoo (record rules per device).
+RBAC in the client (menus) + Odoo (record rules per device).
 
 ---
 
 ## 5. Non-Functional Requirements
 
-| Kategori | Target |
+| Category | Target |
 |---|---|
 | Startup | Desktop < 2s, mobile < 3s |
-| Latensi UI | Add-to-cart < 50ms; commit transaksi < 200ms |
-| Offline | Operasi tanpa batas (dibatasi disk); tidak boleh ada order hilang |
-| Sync | Push < 5s saat online; retry backoff otomatis |
-| Keandalan | Idempoten; audit append-only; backup lokal |
-| Throughput | Target desain **100.000+ transaksi/hari**; burst 10–50 TPS; p95 API < 300ms |
-| Skalabilitas | API stateless, horizontal scale, async ingestion via queue (future) |
-| Keamanan | TLS, device-bound token, PIN unlock, RBAC |
-| Lokalisasi | `id_ID`, IDR, PPN, format struk lokal |
-| Observability | Log terstruktur, metrik, error tracking |
+| UI latency | Add-to-cart < 50ms; transaction commit < 200ms |
+| Offline | Unlimited operation (disk-limited); no order may be lost |
+| Sync | Push < 5s when online; automatic backoff retry |
+| Reliability | Idempotent; append-only audit; local backup |
+| Throughput | Design target **100,000+ transactions/day**; burst 10–50 TPS; API p95 < 300ms |
+| Scalability | Stateless API, horizontal scale, async ingestion via queue (future) |
+| Security | TLS, device-bound token, PIN unlock, RBAC |
+| Localization | `id_ID`, IDR, PPN, local receipt format |
+| Observability | Structured logs, metrics, error tracking |
 
 ---
 
-## 6. Arsitektur
+## 6. Architecture
 
-### 6.1 Diagram komponen
+### 6.1 Component diagram
 
 ```
 ┌──────────────────────── Tauri Client (Desktop / Mobile) ────────────────────────┐
@@ -185,7 +185,7 @@ RBAC di client (menu) + Odoo (record rules per device).
 │   controllers/api.py  ─ auth=Bearer device token                               │
 │   services/catalog_service.py (delta write_date)                               │
 │   services/order_service.py   (idempotent → sync_from_ui v20)                   │
-│   services/session_service.py (open/close pos.session, kas)                    │
+│   services/session_service.py (open/close pos.session, cash)                   │
 │   models: sync_device, sync_inbox, sync_cursor                                 │
 │ Odoo ORM/Postgres: product, pricelist, account.tax, res.partner, pos.config,   │
 │                    pos.session, pos.order, pos.payment, stock.move, account.move│
@@ -200,41 +200,41 @@ RBAC di client (menu) + Odoo (record rules per device).
 ```
 
 - Odoo + Postgres + reverse proxy via Docker Compose.
-- Staging & production terpisah; backup harian Postgres.
-- Client distribusi: MSI/NSIS (Windows), DMG (macOS), AppImage (Linux), Play Store/App Store (mobile).
+- Separate staging & production; daily Postgres backups.
+- Client distribution: MSI/NSIS (Windows), DMG (macOS), AppImage (Linux), Play Store/App Store (mobile).
 
-### 6.3 Prinsip desain
+### 6.3 Design principles
 
-- **Contract-first**: OpenAPI kanonik; client tidak tahu Odoo.
-- **Client-owned IDs**: UUIDv7; server idempoten.
-- **Local-first**: tulis lokal dulu, sync kemudian.
-- **Server authority** untuk harga/pajak/nomor legal.
+- **Contract-first**: canonical OpenAPI; the client knows nothing about Odoo.
+- **Client-owned IDs**: UUIDv7; idempotent server.
+- **Local-first**: write locally first, sync later.
+- **Server authority** for prices/tax/legal numbers.
 
 ---
 
 ## 7. Tech Stack
 
-### 7.1 Ringkasan
+### 7.1 Summary
 
-| Layer | Teknologi | Versi target |
+| Layer | Technology | Target version |
 |---|---|---|
 | Desktop/mobile shell | **Tauri** | 2.x |
-| Bahasa shell/native | **Rust** | 1.8x (stable) |
+| Shell/native language | **Rust** | 1.8x (stable) |
 | UI framework | **React** | 19 |
-| Bahasa UI | **TypeScript** | 5.x |
-| Build tool UI | **Vite** | 6/7 |
+| UI language | **TypeScript** | 5.x |
+| UI build tool | **Vite** | 6/7 |
 | Server state | **TanStack Query** | 5.x |
-| Routing | **TanStack Router** (atau React Router) | 1.x / 7.x |
+| Routing | **TanStack Router** (or React Router) | 1.x / 7.x |
 | Local UI state | **Zustand** | 5.x |
 | Styling | **Tailwind CSS** | 4.x |
-| Komponen | **shadcn/ui + Radix UI** | latest |
-| Form & validasi | **react-hook-form + zod** | latest |
+| Components | **shadcn/ui + Radix UI** | latest |
+| Forms & validation | **react-hook-form + zod** | latest |
 | i18n | **i18next** | latest |
-| DB lokal | **SQLite** via `tauri-plugin-sql` (sqlx) / `rusqlite` | — |
+| Local DB | **SQLite** via `tauri-plugin-sql` (sqlx) / `rusqlite` | — |
 | Secret storage | **tauri-plugin-stronghold** / OS keyring | — |
-| Backend ERP | **Odoo Community** | 20.0 |
-| Bahasa backend | **Python** | 3.12+ |
-| DB server | **PostgreSQL** | 17+ |
+| ERP backend | **Odoo Community** | 20.0 |
+| Backend language | **Python** | 3.12+ |
+| Server DB | **PostgreSQL** | 17+ |
 | Cache/queue (future) | **Redis** (cache, queue, rate limit) | 7.x |
 | Job queue (future) | Redis Streams / RabbitMQ + worker | — |
 | Reverse proxy | **nginx / Caddy** | — |
@@ -242,54 +242,54 @@ RBAC di client (menu) + Odoo (record rules per device).
 
 ### 7.2 Client (Tauri)
 
-| Komponen | Pilihan | Alasan | Alternatif |
+| Component | Choice | Reason | Alternative |
 |---|---|---|---|
-| Shell | Tauri 2.x | Ringan, satu codebase desktop+mobile, Rust native untuk hardware | Electron (berat), Flutter |
-| UI | React 19 + TS + Vite | Ekosistem, shadcn, hiring | SolidJS, Svelte |
+| Shell | Tauri 2.x | Lightweight, single desktop+mobile codebase, native Rust for hardware | Electron (heavy), Flutter |
+| UI | React 19 + TS + Vite | Ecosystem, shadcn, hiring | SolidJS, Svelte |
 | Server cache | TanStack Query v5 | Cache/refetch/offline-friendly | SWR |
 | Routing | TanStack Router | Type-safe routes | React Router 7 |
-| State lokal | Zustand | Ringan untuk cart/shift | Redux Toolkit |
-| Styling | Tailwind v4 + shadcn/ui + Radix | Touch-first, cepat | MUI, Chakra |
-| Form | react-hook-form + zod | Validasi shared dengan domain | Formik |
+| Local state | Zustand | Lightweight for cart/shift | Redux Toolkit |
+| Styling | Tailwind v4 + shadcn/ui + Radix | Touch-first, fast | MUI, Chakra |
+| Forms | react-hook-form + zod | Validation shared with the domain | Formik |
 | i18n | i18next | id/en | — |
-| Uang | integer minor unit (`i64`) | Hindari error float | `rust_decimal` (bila perlu) |
-| Waktu | `time` / `chrono` | — | — |
+| Money | integer minor unit (`i64`) | Avoid float errors | `rust_decimal` (if needed) |
+| Time | `time` / `chrono` | — | — |
 
 **Tauri plugins:** `sql`, `store`, `stronghold`, `updater` (desktop), `single-instance`, `log`, `notification`, `barcode-scanner` (mobile), `deep-link`, `biometric` (mobile).
 
 **Hardware (Rust):** `escpos` (printer), `serialport` (scanner/scale/printer serial), `rusb` (USB), `btleplug` (Bluetooth). Mobile EDC via native bridge (Kotlin/Swift).
 
-### 7.3 Versioning client & release
+### 7.3 Client versioning & releases
 
-- App memakai **SemVer** `MAJOR.MINOR.PATCH`; versi ada di `package.json`, `Cargo.toml`, dan `tauri.conf.json` dan harus sama.
-- Client mengirim header `X-TitikPOS-Version` dan `X-Contract-Version`; `device_info.app_version` disimpan saat pairing.
-- Kontrak API tetap `/api/v1`; perubahan additive di v1, breaking → `/api/v2`.
-- Kebijakan kompatibilitas: client mendukung API N-1 minor; server boleh menolak client di bawah minimum untuk alasan keamanan/fiskal.
-- Health/config dapat mengembalikan `min_client_version`, `recommended_client_version`, `latest_client_version`, dan `update_url` (future).
-- SQLite lokal punya `schema_version` + migration; payload order sudah membawa `schema_version`.
-- Release: tag `vX.Y.Z` → GitHub Actions build Windows/macOS/Linux → draft GitHub Release.
-- Auto-update Tauri (`updater`) menyusul setelah code signing/notarization siap; manifest updater harus ditandatangani.
-- Mobile distribution terpisah (Play Store/App Store) dan **belum** masuk workflow desktop saat ini.
-- Prasyarat mobile release: API base URL configurable + HTTPS, secure storage Keychain/Keystore, project Android/iOS + signing, network-security config, dan validasi hardware/UX.
-- Urutan: **Android dulu** (AAB → Play internal testing), lalu iOS (IPA → TestFlight/App Store) karena butuh macOS runner + Apple signing.
-- Tag rilis tetap `vX.Y.Z`; pipeline mobile memakai workflow terpisah dan menaikkan `versionCode` Android / `CFBundleVersion` iOS.
+- The app uses **SemVer** `MAJOR.MINOR.PATCH`; the version appears in `package.json`, `Cargo.toml`, and `tauri.conf.json` and must be identical.
+- The client sends the `X-TitikPOS-Version` and `X-Contract-Version` headers; `device_info.app_version` is stored at pairing time.
+- The API contract stays at `/api/v1`; additive changes in v1, breaking changes → `/api/v2`.
+- Compatibility policy: the client supports N-1 minor API versions; the server may reject clients below the minimum for security/fiscal reasons.
+- Health/config may return `min_client_version`, `recommended_client_version`, `latest_client_version`, and `update_url` (future).
+- The local SQLite has `schema_version` + migrations; the order payload already carries `schema_version`.
+- Release: `vX.Y.Z` tag → GitHub Actions builds Windows/macOS/Linux → draft GitHub Release.
+- Tauri auto-update (`updater`) to follow once code signing/notarization is ready; the updater manifest must be signed.
+- Mobile distribution is separate (Play Store/App Store) and is **not yet** part of the current desktop workflow.
+- Mobile release prerequisites: configurable API base URL + HTTPS, Keychain/Keystore secure storage, Android/iOS projects + signing, network-security config, and hardware/UX validation.
+- Order: **Android first** (AAB → Play internal testing), then iOS (IPA → TestFlight/App Store) because it requires a macOS runner + Apple signing.
+- The release tag remains `vX.Y.Z`; the mobile pipeline uses a separate workflow and bumps the Android `versionCode` / iOS `CFBundleVersion`.
 
 ### 7.4 Backend Odoo (Project A)
 
-| Komponen | Pilihan |
+| Component | Choice |
 |---|---|
-| Platform | Odoo 20.0 CE self-host |
-| Bahasa | Python 3.12+ |
+| Platform | Self-hosted Odoo 20.0 CE |
+| Language | Python 3.12+ |
 | DB | PostgreSQL 17+ |
 | API | Custom addon `pos_sync_api`, `@http.route(type='json', auth='none')` + Bearer token |
 | ORM | `pos.order`, `pos.session`, `pos.payment`, `product.*`, `account.tax`, `res.partner` |
-| Integrasi | `pos.order.sync_from_ui()` (verified di v20) + mapping payload kanonik |
-| Async job (future) | OCA `queue_job` / worker eksternal |
+| Integration | `pos.order.sync_from_ui()` (verified in v20) + canonical payload mapping |
+| Async job (future) | OCA `queue_job` / external worker |
 | Deploy | Docker Compose + nginx/Caddy |
 
-### 7.5 Backend Rust (Project B — fase lanjutan)
+### 7.5 Backend Rust (Project B — later phase)
 
-| Komponen | Pilihan | Alternatif |
+| Component | Choice | Alternative |
 |---|---|---|
 | Web framework | Axum 0.8 | Actix Web |
 | Runtime | Tokio | — |
@@ -298,52 +298,52 @@ RBAC di client (menu) + Odoo (record rules per device).
 | Cache/queue | Redis | — |
 | Auth | `jsonwebtoken` + `argon2` | — |
 | OpenAPI | `utoipa` + Swagger UI | — |
-| Validasi | `validator` + serde | — |
+| Validation | `validator` + serde | — |
 | Error | `thiserror` / `anyhow` | — |
 | Observability | `tracing` + OpenTelemetry | — |
 | Job/queue | Tokio tasks / `apalis` | — |
 | Testing | `rstest`, `testcontainers`, `insta` | — |
 
-### 7.6 Tooling & kualitas
+### 7.6 Tooling & quality
 
-| Area | Alat |
+| Area | Tool |
 |---|---|
 | Package manager | pnpm (workspace) |
-| Lint/format UI | **Biome** (lint + format) |
-| Lint/format Python | **Ruff** (check + format) |
-| Lint/format Rust | `clippy` + `rustfmt` |
-| Unit test UI | Vitest + Testing Library |
+| UI lint/format | **Biome** (lint + format) |
+| Python lint/format | **Ruff** (check + format) |
+| Rust lint/format | `clippy` + `rustfmt` |
+| UI unit tests | Vitest + Testing Library |
 | E2E desktop | Playwright + `tauri-driver` |
 | E2E mobile | Maestro |
-| Test addon | Odoo `--test-tags` |
+| Addon tests | Odoo `--test-tags` |
 | Contract test | Schemathesis / Prism (OpenAPI) |
-| Load test | k6 |
+| Load tests | k6 |
 | CI/CD | GitHub Actions |
 
-> Biome menggantikan ESLint+Prettier; Ruff menggantikan Black/Flake8/isort.
+> Biome replaces ESLint+Prettier; Ruff replaces Black/Flake8/isort.
 
-### 7.7 Antrian, middleware & scaling (future)
+### 7.7 Queues, middleware & scaling (future)
 
-Komponen berikut **tidak** dibangun di MVP, tetapi kontrak API sudah disiapkan agar mudah disisipkan tanpa mengubah client.
+The following components are **not** built in the MVP, but the API contract is prepared so they can be inserted easily without changing the client.
 
-| Komponen | Pilihan | Fungsi |
+| Component | Choice | Function |
 |---|---|---|
-| API Gateway / BFF | Rust Axum (atau nginx + auth layer) | Terminasi auth, rate limit, routing, cache |
-| Queue | Redis Streams / RabbitMQ / Kafka | Buffer push order & job async |
-| Worker | Rust worker / Odoo `queue_job` | Ingest order, invoice, e-Faktur, notifikasi |
-| Cache | Redis | Katalog, config, idempotency lookup |
-| Rate limit | nginx / Redis token bucket | Proteksi burst |
-| Observability | OpenTelemetry + Prometheus + Grafana | Metrik antrian & latensi |
-| Autoscaling | Container orchestration | Skala horizontal API & worker |
+| API Gateway / BFF | Rust Axum (or nginx + auth layer) | Auth termination, rate limit, routing, cache |
+| Queue | Redis Streams / RabbitMQ / Kafka | Buffer order pushes & async jobs |
+| Worker | Rust worker / Odoo `queue_job` | Ingest orders, invoices, e-Faktur, notifications |
+| Cache | Redis | Catalog, config, idempotency lookups |
+| Rate limit | nginx / Redis token bucket | Burst protection |
+| Observability | OpenTelemetry + Prometheus + Grafana | Queue & latency metrics |
+| Autoscaling | Container orchestration | Horizontal scaling of APIs & workers |
 | AI Service (future) | LLM (cloud/self-host) + `pgvector` + RAG | Reporting copilot, anomaly, forecast, smart search, support |
 
-Prinsip: **API stateless**, **write path async**, **idempoten end-to-end**, **backpressure** saat queue penuh. Detail di [Section 20](#20-future-scale-up-architecture-queue--middleware).
+Principles: **stateless API**, **async write path**, **end-to-end idempotency**, **backpressure** when the queue is full. See [Section 20](#20-future-scale-up-architecture-queue--middleware) for details.
 
 ---
 
 ## 8. Domain Model
 
-**Entitas inti:**
+**Core entities:**
 
 `Tenant/Company → Outlet → Register (device/pos.config)`; `User → Role`; `Product/Template → Variant → Barcode`; `Category`; `Pricelist`; `Tax`; `Customer`; `Session/Shift`; `Order → OrderLine → Payment`; `Discount/Promo`; `StockMove`; `Return/Refund`; `CashMovement`; `AuditLog`; `SyncOutbox`.
 
@@ -359,19 +359,19 @@ Client: local_pending → sent → accepted | duplicate
                           └─ fatal → needs_review
 ```
 
-**Aturan uang:** integer minor unit; pembulatan pajak mengikuti Odoo (`tax_calculation_rounding_method`); simpan total client + server, flag bila selisih.
+**Money rules:** integer minor units; tax rounding follows Odoo (`tax_calculation_rounding_method`); store both client and server totals, flag discrepancies.
 
 ---
 
 ## 9. Canonical API
 
-Base: `/api/v1`. Format error:
+Base: `/api/v1`. Error format:
 
 ```json
 { "error": { "code": "SESSION_CLOSED", "message": "...", "details": {} } }
 ```
 
-Kode error: `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION`, `IDEMPOTENCY_CONFLICT`, `SESSION_CLOSED`, `PRICE_MISMATCH`, `STOCK_BLOCKED`, `RATE_LIMITED`, `SERVER_ERROR`.
+Error codes: `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION`, `IDEMPOTENCY_CONFLICT`, `SESSION_CLOSED`, `PRICE_MISMATCH`, `STOCK_BLOCKED`, `RATE_LIMITED`, `SERVER_ERROR`.
 
 ### 9.1 Auth & Config
 
@@ -382,21 +382,21 @@ Kode error: `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION`, `IDEMPOTENCY_CONFLICT`, `
 | POST | `/auth/refresh` | `{refresh_token}` | `{access_token, refresh_token}` |
 | GET | `/config` | — | `{outlet, pos_config, payment_methods, tax_config, currency}` |
 
-### 9.2 Katalog (delta)
+### 9.2 Catalog (delta)
 
 | Method | Path | Query | Response |
 |---|---|---|---|
 | GET | `/catalog/products` | `since, limit` | `{items, next_cursor, has_more}` |
-| GET | `/catalog/prices` | `since, limit` | sama |
-| GET | `/catalog/taxes` | `since, limit` | sama |
-| GET | `/catalog/categories` | `since, limit` | sama |
-| GET | `/customers` | `q, since, limit` | sama |
+| GET | `/catalog/prices` | `since, limit` | same |
+| GET | `/catalog/taxes` | `since, limit` | same |
+| GET | `/catalog/categories` | `since, limit` | same |
+| GET | `/customers` | `q, since, limit` | same |
 
 Cursor = base64 `(write_date, id)`; tombstone = `active=false`.
 
-### 9.3 Sinkronisasi transaksi
+### 9.3 Transaction sync
 
-| Method | Path | Catatan |
+| Method | Path | Notes |
 |---|---|---|
 | POST | `/sync/shifts/open` | `{session_uuid, opening_balance}` |
 | POST | `/sync/shifts/close` | `{session_uuid, counted_cash}` |
@@ -404,7 +404,7 @@ Cursor = base64 `(write_date, id)`; tombstone = `active=false`.
 | POST | `/sync/returns` | refer `original_order_uuid` |
 | GET | `/health` | heartbeat |
 
-Contoh push order:
+Example order push:
 
 ```json
 {
@@ -429,22 +429,22 @@ Contoh push order:
 
 Response per order: `accepted {pos_order_id, name, invoice}` / `duplicate` / `rejected {code, message}`.
 
-**Semantik idempotency:** key sama + body sama → replay hasil; key sama + body beda → `409 IDEMPOTENCY_CONFLICT`.
+**Idempotency semantics:** same key + same body → replay the result; same key + different body → `409 IDEMPOTENCY_CONFLICT`.
 
-**Odoo 20:** addon memanggil `pos.order.sync_from_ui()`; `uuid` order menjadi idempotency key (draft di-update, paid diabaikan).
+**Odoo 20:** the addon calls `pos.order.sync_from_ui()`; the order `uuid` becomes the idempotency key (drafts are updated, paid orders are ignored).
 
 ---
 
-## 10. Desain Offline & Sinkronisasi
+## 10. Offline & Sync Design
 
-**Prinsip:** tulis SQLite dulu dalam satu transaksi (order + lines + payments + outbox), cetak struk, baru sync.
+**Principle:** write to SQLite first in a single transaction (order + lines + payments + outbox), print the receipt, then sync.
 
-**Siklus startup**
+**Startup cycle**
 
 ```
-start → load config → buka SQLite → cek device token
-  ├─ online → refresh token → pull katalog delta → pastikan/lokal shift → READY
-  └─ offline → validasi token offline (TTL + device key) → load cache → READY (banner offline)
+start → load config → open SQLite → check device token
+  ├─ online → refresh token → pull catalog delta → ensure/local shift → READY
+  └─ offline → validate offline token (TTL + device key) → load cache → READY (offline banner)
 ```
 
 **Outbox & retry**
@@ -455,17 +455,17 @@ pending → sending → accepted | duplicate
                  └→ fatal → needs_review
 ```
 
-**Aturan konflik**
+**Conflict rules**
 
-- Katalog: server-wins; client soft-delete via tombstone.
-- Order: append-only (tidak ada edit), jadi tidak ada konflik edit.
-- Harga/pajak beda: server recompute; selisih > toleransi → `PRICE_MISMATCH`, pakai angka server, tampilkan notifikasi.
+- Catalog: server-wins; client soft-deletes via tombstone.
+- Orders: append-only (no edits), so there are no edit conflicts.
+- Price/tax differences: server recomputes; difference > tolerance → `PRICE_MISMATCH`, use server figures, show a notification.
 
-**Auth offline:** device token ber-TTL + PIN lokal (hash) + device key; lindungi dari manipulasi jam.
+**Offline auth:** TTL-bound device token + local PIN (hashed) + device key; protect against clock manipulation.
 
-**Backup/recovery:** SQLite WAL + ekspor berkala; prosedur reprint/manual recovery bila device rusak.
+**Backup/recovery:** SQLite WAL + periodic exports; reprint/manual recovery procedure when a device fails.
 
-### 10.1 Skema SQLite client (ringkas)
+### 10.1 Client SQLite schema (summary)
 
 ```
 products, taxes, pricelists, categories, customers (mirror server + updated_at, active)
@@ -479,70 +479,70 @@ receipt_seq(device_code, date, last_seq)
 
 ---
 
-## 11. Integrasi Odoo 20
+## 11. Odoo 20 Integration
 
-### 11.1 Temuan verifikasi Odoo 20 (verified)
+### 11.1 Odoo 20 verification findings (verified)
 
-1. **`create_from_ui` sudah dihapus.** Jalur ingest order adalah `pos.order.sync_from_ui(orders)`.
-2. `sync_from_ui` idempoten berdasarkan `uuid`: draft dengan uuid sama → update; order paid → diabaikan.
-3. `_process_order` membutuhkan `session_id` (ID `pos.session` server). Jika sesi closed → cari sesi open untuk `pos.config` yang sama; kalau tidak ada → error.
-4. Buka sesi: `pos.config.open_session_if_not_opened()` / `open_ui()`, lalu `pos.session.set_opening_control(cashbox_value, notes)`.
-5. Tutup sesi: `pos.session.close_session_from_ui(payment_method_closing={})`; data kas via `get_closing_control_data()`.
-6. Kas masuk/keluar: `pos.session.try_cash_in_out(type, amount, reason, partner_id)`.
-7. Payload order memakai field Odoo: `uuid`, `session_id`, `lines` (commands + `price_subtotal`/`price_subtotal_incl`), `payment_ids`, `amount_*`, `to_invoice`.
-8. Security CSV v20 memakai model `ir.access` + file `security/ir.access.csv` (header `id,name,model_id,group_id/id,operation,domain`); `ir.model.access` tidak dipakai.
-9. Route `auth='none'` tidak punya `env.user`; jalankan `sync_from_ui` dengan env user device (`with_user(device.user_id.id).sudo()`).
+1. **`create_from_ui` has been removed.** The order ingestion path is `pos.order.sync_from_ui(orders)`.
+2. `sync_from_ui` is idempotent by `uuid`: a draft with the same uuid → update; a paid order → ignored.
+3. `_process_order` requires `session_id` (the server `pos.session` ID). If the session is closed → find an open session for the same `pos.config`; if none → error.
+4. Open session: `pos.config.open_session_if_not_opened()` / `open_ui()`, then `pos.session.set_opening_control(cashbox_value, notes)`.
+5. Close session: `pos.session.close_session_from_ui(payment_method_closing={})`; cash data via `get_closing_control_data()`.
+6. Cash in/out: `pos.session.try_cash_in_out(type, amount, reason, partner_id)`.
+7. Order payload uses Odoo fields: `uuid`, `session_id`, `lines` (commands + `price_subtotal`/`price_subtotal_incl`), `payment_ids`, `amount_*`, `to_invoice`.
+8. The v20 security CSV uses the `ir.access` model + file `security/ir.access.csv` (header `id,name,model_id,group_id/id,operation,domain`); `ir.model.access` is not used.
+9. Routes with `auth='none'` have no `env.user`; run `sync_from_ui` with the device user's env (`with_user(device.user_id.id).sudo()`).
 
-Fallback ke **Odoo 19 CE** hanya jika benar-benar diperlukan; untuk v20 gunakan method di atas.
+Fall back to **Odoo 19 CE** only if truly necessary; for v20 use the methods above.
 
-### 11.2 Mapping konsep → model
+### 11.2 Concept → model mapping
 
 | POS | Odoo |
 |---|---|
-| Produk/varian | `product.template`, `product.product` |
+| Product/variant | `product.template`, `product.product` |
 | Pricelist | `product.pricelist`, `product.pricelist.item` |
-| Pajak | `account.tax` |
+| Tax | `account.tax` |
 | Customer | `res.partner` |
-| Kasir | `hr.employee` / `res.users` |
+| Cashier | `hr.employee` / `res.users` |
 | Outlet/register | `pos.config` |
 | Shift | `pos.session` |
 | Order/line | `pos.order`, `pos.order.line` |
-| Pembayaran | `pos.payment`, `pos.payment.method` |
-| Stok | `stock.move`, `stock.quant` |
-| Invoice/jurnal | `account.move`, `account.journal` |
+| Payment | `pos.payment`, `pos.payment.method` |
+| Stock | `stock.move`, `stock.quant` |
+| Invoice/journal | `account.move`, `account.journal` |
 
-### 11.3 Sesi (1 device = 1 pos.config)
+### 11.3 Sessions (1 device = 1 pos.config)
 
-- Pairing membuat/menautkan `pos.config` unik per device.
-- Satu `pos.config` hanya boleh punya satu device aktif (`pos.sync.device`).
-- `open_shift` memperbarui **lease** perangkat pada `pos.config`; lease diperpanjang lewat heartbeat dan setiap request API terautentikasi.
-- Selama lease aktif, `/pos/ui` Odoo diblokir untuk config tersebut (hard guard di `pos.config.open_session_if_not_opened/open_ui`), mencegah dua client memakai session yang sama.
-- `shifts/close` melepas lease; jika client mati, lease kedaluwarsa dan Odoo POS bisa dibuka kembali.
-- `shifts/open`: jika sesi open → pakai; else create + open; map `session_uuid → session_id`.
-- `shifts/close`: set kas akhir → `close_session_from_ui(payment_method_closing)` → kembalikan selisih.
-- Order offline membawa `session_uuid` (bukan ID Odoo); addon memastikan sesi ada sebelum ingest.
+- Pairing creates/links a unique `pos.config` per device.
+- A `pos.config` may have only one active device (`pos.sync.device`).
+- `open_shift` updates the device **lease** on `pos.config`; the lease is extended via heartbeat and every authenticated API request.
+- While the lease is active, Odoo's `/pos/ui` is blocked for that config (hard guard in `pos.config.open_session_if_not_opened/open_ui`), preventing two clients from using the same session.
+- `shifts/close` releases the lease; if the client dies, the lease expires and Odoo POS can be opened again.
+- `shifts/open`: if a session is open → use it; else create + open; map `session_uuid → session_id`.
+- `shifts/close`: set ending cash → `close_session_from_ui(payment_method_closing)` → return the difference.
+- Offline orders carry `session_uuid` (not an Odoo ID); the addon ensures the session exists before ingestion.
 
-### 11.4 Penomoran
+### 11.4 Numbering
 
-- Lokal: `PRV-<outlet>-<device>-<yyyymmdd>-<seq>` (sequence unik per device).
+- Local: `PRV-<outlet>-<device>-<yyyymmdd>-<seq>` (unique sequence per device).
 - Server: `pos.order.name` = **Order Ref** `<config> - <seq>`; `pos.order.pos_reference` = **Receipt Number** `YY<device>-<config>-<seq>`; invoice `account.move.name`.
-- Simpan mapping `client_uuid → (server_name, server_reference)`; reprint "fiscal copy" setelah sync bila diminta.
-- e-Faktur: hanya online, batch setelah sync.
+- Store the `client_uuid → (server_name, server_reference)` mapping; reprint a "fiscal copy" after sync when requested.
+- e-Faktur: online only, batched after sync.
 
-### 11.5 Pajak, stok, refund
+### 11.5 Tax, stock, refunds
 
-- **Pajak:** samakan konfigurasi (inklusif/eksklusif, rounding) dengan Odoo; server recompute; simpan dua total.
-- **Stok:** jika lokasi POS blokir negatif, izinkan negatif untuk lokasi POS atau warn-only saat sync.
-- **Refund:** `pos.order` line negatif + metode refund, refer `original_order_uuid`; cache order terakhir di client.
-- **Void:** sebelum sync → hapus outbox lokal; sesudah sync → panggil void/refund di server.
+- **Tax:** align configuration (inclusive/exclusive, rounding) with Odoo; server recomputes; store both totals.
+- **Stock:** if the POS location blocks negatives, allow negative for the POS location or warn-only during sync.
+- **Refund:** negative `pos.order` lines + refund method, reference `original_order_uuid`; cache recent orders on the client.
+- **Void:** before sync → delete the local outbox; after sync → call void/refund on the server.
 
 ### 11.6 Anti-pattern
 
-- Jangan tulis `pos_order` via SQL langsung.
-- Jangan bypass `pos.session` / cash control.
-- Jangan ekspos admin RPC/JSON-RPC ke client.
+- Do not write `pos_order` via raw SQL.
+- Do not bypass `pos.session` / cash control.
+- Do not expose admin RPC/JSON-RPC to the client.
 
-### 11.7 Skema tabel addon
+### 11.7 Addon table schema
 
 ```
 pos_sync_device : name, pairing_code, token_hash, user_id, pos_config_id, device_uuid, last_seen, active
@@ -552,19 +552,19 @@ pos_sync_cursor : device_id, entity, last_write_date, last_id
 
 ---
 
-## 12. Keamanan
+## 12. Security
 
-- Device pairing: kode berumur pendek, sekali pakai; token di-hash di server.
-- Bearer token, HTTPS only; rate-limit di reverse proxy.
-- `res.users` per device + record rule ke `pos.config`-nya (cegah lintas-outlet).
-- PIN lokal untuk unlock offline; token ber-TTL.
-- Audit append-only (`pos_sync_inbox`, opsional `mail.message`).
-- Secret client di `stronghold` / OS keyring; tidak pernah simpan password Odoo.
-- Prinsip least privilege; validasi input server-side (schema + whitelist field).
+- Device pairing: short-lived, single-use code; tokens are hashed on the server.
+- Bearer tokens, HTTPS only; rate limiting at the reverse proxy.
+- A `res.users` per device + record rule to its `pos.config` (prevent cross-outlet access).
+- Local PIN for offline unlock; TTL-bound tokens.
+- Append-only audit (`pos_sync_inbox`, optionally `mail.message`).
+- Client secrets in `stronghold` / OS keyring; never store the Odoo password.
+- Least privilege; server-side input validation (schema + field whitelist).
 
 ---
 
-## 13. Struktur Repo
+## 13. Repo Structure
 
 ```
 pos/
@@ -582,209 +582,209 @@ pos/
   package.json (pnpm workspace)
 ```
 
-Jika ingin dua repo terpisah: bagikan `contract/openapi.yaml` + paket `api-client` (npm) / crate (Rust) ber-versi.
+If using two separate repos: share `contract/openapi.yaml` + a versioned `api-client` package (npm) / crate (Rust).
 
 ---
 
-## 14. Roadmap per Phase
+## 14. Roadmap by Phase
 
-> Estimasi person-week, asumsi 1 developer. MVP (Phase 0–7) ± 18–24 minggu; post-MVP (Phase 8+) terpisah.
+> Person-week estimates, assuming 1 developer. MVP (Phase 0–7) ± 18–24 weeks; post-MVP (Phase 8+) separate.
 
-### Phase 0 — Fondasi & Verifikasi (≈1 minggu)
+### Phase 0 — Foundations & Verification (≈1 week)
 
 - [x] T0.1 Scaffold monorepo (`apps/pos-client`, `odoo/addons/pos_sync_api`, `contract/`, `docs/adr/`).
-- [x] T0.2 Verifikasi Odoo 20 (`sync_from_ui`, session, route, field).
-- [x] T0.3 Tulis `openapi.yaml` (auth, config, catalog, sync).
-- [ ] T0.4 ADR: kontrak, idempotency, sesi 1:1, penomoran.
+- [x] T0.2 Verify Odoo 20 (`sync_from_ui`, sessions, routes, fields).
+- [x] T0.3 Write `openapi.yaml` (auth, config, catalog, sync).
+- [ ] T0.4 ADRs: contract, idempotency, 1:1 sessions, numbering.
 
-**Acceptance criteria:** openapi valid; ADR disetujui; hasil verifikasi terdokumentasi.
+**Acceptance criteria:** valid OpenAPI; ADRs approved; verification results documented.
 
-### Phase 1 — Vertical Slice Read-Only (≈2 minggu)
+### Phase 1 — Vertical Slice Read-Only (≈2 weeks)
 
 - [x] T1.1 Addon: manifest, security, `pos_sync_device`, pairing endpoint.
 - [ ] T1.2 Bearer auth middleware + record rules.
 - [x] T1.3 `/config`.
-- [x] T1.4 `/catalog/products` (harga, pajak, kategori embedded di produk; delta + cursor).
+- [x] T1.4 `/catalog/products` (prices, taxes, categories embedded in products; delta + cursor).
 - [x] T1.5 Client: Tauri scaffold, SQLite migration, repo layer.
-- [x] T1.6 Layar pairing/login.
-- [x] T1.7 Sync pull + daftar produk dari SQLite + pencarian.
+- [x] T1.6 Pairing/login screens.
+- [x] T1.7 Pull sync + product list from SQLite + search.
 
-**Acceptance criteria:** pairing → pull → katalog tampil tanpa jaringan; tidak ada duplikat/terlewat.
+**Acceptance criteria:** pairing → pull → catalog displayed without network; no duplicates or misses.
 
-> Status client: pairing, cache config, katalog SQLite, pencarian, keranjang qty, checkout/payment lokal dengan split payment, outbox, push order, hold/resume draft lokal multi-order, UI shift buka/tutup, daftar order, detail order, dan retry sinkronisasi sudah ada.
-> Diskon, retry UI `needs_review` tingkat lanjut, cetak ESC/POS, dan antrean shift offline belum. Odoo punya menu monitor TitikPOS Devices (pairing, lease, last seen). Offline read/write memakai config cache + SQLite.
+> Client status: pairing, config cache, SQLite catalog, search, cart qty, local checkout/payment with split payment, outbox, order push, hold/resume of local multi-order drafts, open/close shift UI, order list, order detail, and sync retry are present.
+> Discounts, advanced `needs_review` retry UI, ESC/POS printing, and offline shift queue are not yet done. Odoo has a TitikPOS Devices monitor menu (pairing, lease, last seen). Offline read/write uses the config cache + SQLite.
 
-### Phase 2 — Transaction Core Lokal (≈3–4 minggu)
+### Phase 2 — Local Transaction Core (≈3–4 weeks)
 
-- [x] T2.1 Katalog & pencarian (barcode/keyword).
-- [x] T2.2 Keranjang, qty, pajak (diskon menyusul).
-- [x] T2.3 Checkout + pembayaran single method (tunai/kartu/QRIS; split menyusul).
-- [x] T2.4 Tabel order/lines/payments + outbox (transaksi atomik).
-- [ ] T2.5 Struk provisional + template ESC/POS.
-- [x] T2.6 Shift buka/tutup UI (online; antrean offline menyusul).
-- [ ] T2.7 Parity check alur vs POS Odoo (layout 2 panel, numpad, alur bayar, customer).
+- [x] T2.1 Catalog & search (barcode/keyword).
+- [x] T2.2 Cart, qty, tax (discounts to follow).
+- [x] T2.3 Checkout + single-method payment (cash/card/QRIS; split to follow).
+- [x] T2.4 Order/lines/payments tables + outbox (atomic transaction).
+- [ ] T2.5 Provisional receipt + ESC/POS template.
+- [x] T2.6 Open/close shift UI (online; offline queue to follow).
+- [ ] T2.7 Flow parity check vs Odoo POS (two-panel layout, numpad, payment flow, customer).
 
-**Acceptance criteria:** transaksi penuh offline; struk tercetak; data konsisten setelah restart; alur inti setara POS Odoo.
+**Acceptance criteria:** fully offline transactions; receipts print; data consistent after restart; core flows equivalent to Odoo POS.
 
-### Phase 3 — Server Ingestion & Sync (≈3–4 minggu)
+### Phase 3 — Server Ingestion & Sync (≈3–4 weeks)
 
 - [ ] T3.1 `/sync/shifts/open|close` + session service.
-- [ ] T3.2 `/sync/orders` idempoten (`sync_from_ui`) + inbox.
-- [ ] T3.3 Mapping nomor + reprint fiscal copy.
-- [ ] T3.4 UI status sync (pending/accepted/needs_review).
+- [ ] T3.2 Idempotent `/sync/orders` (`sync_from_ui`) + inbox.
+- [ ] T3.3 Number mapping + fiscal copy reprint.
+- [ ] T3.4 Sync status UI (pending/accepted/needs_review).
 - [ ] T3.5 `/sync/returns`.
 
-**Acceptance criteria:** order offline tersinkron ke Odoo tanpa duplikat; nomor legal terpetakan; shift rekonsiliasi.
+**Acceptance criteria:** offline orders synced to Odoo without duplicates; legal numbers mapped; shifts reconciled.
 
-### Phase 4 — Offline Hardening (≈2–3 minggu)
+### Phase 4 — Offline Hardening (≈2–3 weeks)
 
-- [ ] T4.1 Deteksi konektivitas + backoff + jitter.
-- [ ] T4.2 Penanganan `PRICE_MISMATCH`, `STOCK_BLOCKED`, `rejected`.
-- [ ] T4.3 Halaman needs_review + retry manual.
+- [ ] T4.1 Connectivity detection + backoff + jitter.
+- [ ] T4.2 Handling `PRICE_MISMATCH`, `STOCK_BLOCKED`, `rejected`.
+- [ ] T4.3 Needs_review page + manual retry.
 - [ ] T4.4 Backup/recovery SQLite; WAL tuning.
-- [ ] T4.5 Laporan ringkas harian + rekonsiliasi kas.
+- [ ] T4.5 Concise daily reports + cash reconciliation.
 
-**Acceptance criteria:** skenario jaringan buruk tidak kehilangan order; semua penolakan terlihat & bisa ditindak.
+**Acceptance criteria:** poor-network scenarios lose no orders; all rejections are visible and actionable.
 
-### Phase 5 — Desktop Hardware & Packaging (≈2 minggu)
+### Phase 5 — Desktop Hardware & Packaging (≈2 weeks)
 
 - [ ] T5.1 Printer thermal (USB/serial/network) + cash drawer kick.
 - [ ] T5.2 Barcode scanner (HID/serial).
-- [ ] T5.3 Customer display (opsional).
+- [ ] T5.3 Customer display (optional).
 - [ ] T5.4 Auto-update, code signing, installer MSI/DMG/AppImage.
 
-**Acceptance criteria:** cetak struk & buka drawer di hardware nyata; updater berfungsi.
+**Acceptance criteria:** receipt printing & drawer kick on real hardware; updater works.
 
-### Phase 6 — Mobile (≈4+ minggu)
+### Phase 6 — Mobile (≈4+ weeks)
 
-- [ ] T6.0 Prasyarat: API base URL configurable + HTTPS, secure storage Keychain/Keystore, network-security config.
-- [ ] T6.1 Build Android/iOS (Tauri mobile), layout responsif.
-- [ ] T6.2 Printer Bluetooth + kamera scanner.
-- [ ] T6.3 QRIS dinamis (gateway) + bridge EDC native.
-- [ ] T6.4 Pipeline release mobile: Android AAB + Play internal testing; iOS IPA + TestFlight.
-- [ ] T6.5 Store listing, review, dan staged rollout.
+- [ ] T6.0 Prerequisites: configurable API base URL + HTTPS, Keychain/Keystore secure storage, network-security config.
+- [ ] T6.1 Android/iOS builds (Tauri mobile), responsive layout.
+- [ ] T6.2 Bluetooth printer + camera scanner.
+- [ ] T6.3 Dynamic QRIS (gateway) + native EDC bridge.
+- [ ] T6.4 Mobile release pipeline: Android AAB + Play internal testing; iOS IPA + TestFlight.
+- [ ] T6.5 Store listing, review, and staged rollout.
 
-**Acceptance criteria:** transaksi + cetak di mobile; QRIS sukses; pipeline signing/upload berjalan; lolos review store.
+**Acceptance criteria:** transactions + printing on mobile; QRIS succeeds; signing/upload pipeline works; passes store review.
 
-### Phase 7 — Reporting, Audit, e-Faktur, Performance (≈3 minggu)
+### Phase 7 — Reporting, Audit, e-Faktur, Performance (≈3 weeks)
 
-- [ ] T7.1 Laporan penjualan/shift/audit.
+- [ ] T7.1 Sales/shift/audit reports.
 - [ ] T7.2 e-Faktur batch.
-- [ ] T7.3 Load test (k6) + tuning katalog/order.
-- [ ] T7.4 Hardening akhir + dokumentasi operasional.
+- [ ] T7.3 Load test (k6) + catalog/order tuning.
+- [ ] T7.4 Final hardening + operational documentation.
 
-**Acceptance criteria:** laporan akurat; load target terpenuhi; dokumentasi lengkap.
+**Acceptance criteria:** accurate reports; load targets met; complete documentation.
 
 ### Phase 8 — Future: Loyalty & Scale (post-MVP)
 
-- [ ] T8.1 Loyalty: poin, tier, redemption, voucher (client + addon).
-- [ ] T8.2 Queue & middleware: Redis/RabbitMQ, worker async ingestion.
-- [ ] T8.3 BFF / API gateway (opsional) di depan Odoo.
-- [ ] T8.4 Read replica, partisi tabel order, arsip.
-- [ ] T8.5 Autoscaling & observability antrian (SLO).
+- [ ] T8.1 Loyalty: points, tiers, redemption, vouchers (client + addon).
+- [ ] T8.2 Queue & middleware: Redis/RabbitMQ, async ingestion worker.
+- [ ] T8.3 BFF / API gateway (optional) in front of Odoo.
+- [ ] T8.4 Read replica, order table partitioning, archives.
+- [ ] T8.5 Autoscaling & queue observability (SLOs).
 
-**Acceptance criteria:** loyalty berjalan end-to-end; beban 100k+ transaksi/hari teruji; queue tidak kehilangan job.
+**Acceptance criteria:** loyalty works end-to-end; 100k+ transactions/day load tested; queue loses no jobs.
 
 ### Phase 9 — Future: AI Assist (post-MVP)
 
-- [ ] T9.1 Reporting copilot (NL → SQL ke read replica, allowlist).
-- [ ] T9.2 Anomaly & fraud alerts (diskon/void/refund/selisih kas).
-- [ ] T9.3 Forecast & auto-reorder (saran PO/transfer ke Odoo).
-- [ ] T9.4 Smart product search (sinonim, typo, voice).
-- [ ] T9.5 Support assistant RAG (SOP kasir/printer/sinkronisasi).
+- [ ] T9.1 Reporting copilot (NL → SQL on read replica, allowlist).
+- [ ] T9.2 Anomaly & fraud alerts (discounts/voids/refunds/cash differences).
+- [ ] T9.3 Forecast & auto-reorder (PO/transfer suggestions to Odoo).
+- [ ] T9.4 Smart product search (synonyms, typos, voice).
+- [ ] T9.5 RAG support assistant (cashier/printer/sync SOPs).
 - [ ] T9.6 Guardrails: tenant isolation, PII redaction, audit, cost budget.
 
-**Acceptance criteria:** fitur AI async & feature-flagged; tidak memblokir transaksi; tidak ada PII keluar tanpa kontrol; aksi konfigurasi tetap butuh approval.
+**Acceptance criteria:** AI features are async & feature-flagged; do not block transactions; no PII leaves without controls; configuration actions still require approval.
 
 ---
 
-## 15. Strategi Testing
+## 15. Testing Strategy
 
-| Layer | Alat | Fokus |
+| Layer | Tool | Focus |
 |---|---|---|
-| Rust core | `cargo test`, `rstest` | sync engine, DB, hardware (mock) |
-| Odoo addon | `--test-tags`, `testcontainers` | mapping, idempotency, sesi |
-| Kontrak | Schemathesis/Prism (OpenAPI) | validasi request/response |
-| Frontend | Vitest + Testing Library | komponen, state |
-| E2E desktop | Playwright + `tauri-driver` | alur transaksi |
-| E2E mobile | Maestro | alur mobile |
-| Load | k6 | katalog delta & push order |
-| Chaos | simulasi putus jaringan | offline/retry |
+| Rust core | `cargo test`, `rstest` | sync engine, DB, hardware (mocked) |
+| Odoo addon | `--test-tags`, `testcontainers` | mapping, idempotency, sessions |
+| Contract | Schemathesis/Prism (OpenAPI) | request/response validation |
+| Frontend | Vitest + Testing Library | components, state |
+| E2E desktop | Playwright + `tauri-driver` | transaction flows |
+| E2E mobile | Maestro | mobile flows |
+| Load | k6 | catalog delta & order push |
+| Chaos | network outage simulation | offline/retry |
 
 ---
 
 ## 16. CI/CD & Deployment
 
-- **CI:** lint + unit + contract test per PR; integrasi Odoo via Docker.
+- **CI:** lint + unit + contract tests per PR; Odoo integration via Docker.
 - **Build:** matrix Tauri (Windows/macOS/Linux/Android/iOS); artifact + updater manifest.
 - **Signing:** code signing desktop; provisioning mobile.
-- **Deploy Odoo:** Docker Compose (odoo, postgres, nginx), staging→prod, backup harian, monitoring.
-- **Observability:** log terstruktur, Sentry/GlitchTip, metrik.
+- **Deploy Odoo:** Docker Compose (odoo, postgres, nginx), staging→prod, daily backups, monitoring.
+- **Observability:** structured logs, Sentry/GlitchTip, metrics.
 
 ---
 
-## 17. Risiko & Mitigasi
+## 17. Risks & Mitigations
 
-| Risiko | Dampak | Mitigasi |
+| Risk | Impact | Mitigation |
 |---|---|---|
-| Odoo 20 breaking change pada POS | Tinggi | Verifikasi Phase 0; fallback v19 |
-| `pos.order` butuh sesi open | Tinggi | 1 device = 1 pos.config; addon kelola sesi |
-| Nomor legal saat offline | Tinggi | Provisional + reprint; hindari lease fiskal |
-| Beda pembulatan pajak | Sedang | Samakan konfigurasi; recompute server; flag |
-| Stok negatif diblok | Sedang | Allow negative lokasi POS / warn |
-| Order hilang saat device rusak | Tinggi | WAL + backup + prosedur recovery |
-| JSON-RPC/ORM lambat | Sedang | REST batch, whitelist field, cache, index `write_date` |
-| Token offline disalahgunakan | Sedang | TTL + PIN + device key |
-| Mobile EDC/QRIS kompleks | Sedang | Fase terpisah; gateway QRIS dulu |
-| Multi-outlet record rule salah | Tinggi | Test isolasi per device |
+| Odoo 20 breaking change in POS | High | Phase 0 verification; v19 fallback |
+| `pos.order` requires an open session | High | 1 device = 1 pos.config; addon manages sessions |
+| Legal numbers while offline | High | Provisional + reprint; avoid fiscal lease |
+| Tax rounding differences | Medium | Align configuration; server recompute; flag |
+| Negative stock blocked | Medium | Allow negative at POS location / warn |
+| Orders lost when a device fails | High | WAL + backup + recovery procedure |
+| Slow JSON-RPC/ORM | Medium | Batched REST, field whitelist, cache, `write_date` index |
+| Offline token misuse | Medium | TTL + PIN + device key |
+| Complex mobile EDC/QRIS | Medium | Separate phase; QRIS gateway first |
+| Incorrect multi-outlet record rules | High | Per-device isolation tests |
 
 ---
 
 ## 18. Open Questions
 
-1. Daftar hardware riil (printer/scanner/drawer/EDC) & model.
-2. Skema pajak: PPN inklusif/eksklusif; tarif; pembulatan.
-3. Apakah v1 wajib e-Faktur atau struk non-fiskal dulu.
-4. Sumber user/auth: user Odoo atau user POS terpisah.
-5. Jumlah outlet & device awal.
-6. TTL token offline & kebijakan PIN.
-7. Desain struk (logo, footer, QR).
-8. Perlu customer display?
-9. Distribusi transaksi per outlet & peak TPS untuk sizing queue (target total 100k+/hari).
-10. Kebutuhan loyalty (aturan poin/tier) untuk fase post-MVP.
+1. Actual hardware list (printer/scanner/drawer/EDC) & models.
+2. Tax scheme: PPN inclusive/exclusive; rates; rounding.
+3. Whether v1 requires e-Faktur or non-fiscal receipts first.
+4. User/auth source: Odoo users or separate POS users.
+5. Initial number of outlets & devices.
+6. Offline token TTL & PIN policy.
+7. Receipt design (logo, footer, QR).
+8. Customer display needed?
+9. Transaction distribution per outlet & peak TPS for queue sizing (total target 100k+/day).
+10. Loyalty requirements (point/tier rules) for the post-MVP phase.
 
 ---
 
 ## 19. Glossary
 
 - **SoT** — System of Record.
-- **pos.config** — titik POS (register) di Odoo; di sini 1 per device.
-- **pos.session** — shift yang dibuka pada `pos.config`.
-- **sync_from_ui** — method Odoo 20 untuk ingest order dari frontend POS (pengganti `create_from_ui`).
-- **Outbox** — antrian lokal event/order yang menunggu dikirim.
-- **Idempotency key** — penanda agar pengiriman ulang tidak menduplikasi.
-- **Cursor** — penanda posisi terakhir sinkronisasi katalog.
-- **Provisional receipt** — nomor struk lokal sebelum nomor legal Odoo.
-- **Parity** — kesetaraan perilaku/fitur dengan POS frontend Odoo.
-- **BFF** — *Backend for Frontend*; lapisan adaptor di depan Odoo.
-- **Queue** — antrian pesan untuk pemrosesan asynchronous.
-- **Middleware** — lapisan perantara (auth, rate limit, cache, routing).
-- **Backpressure** — mekanisme menahan beban saat antrian penuh.
-- **TPS** — transaksi per detik.
-- **DLQ** — *Dead Letter Queue*; antrian untuk job yang gagal permanen.
+- **pos.config** — a POS point (register) in Odoo; here 1 per device.
+- **pos.session** — a shift opened on a `pos.config`.
+- **sync_from_ui** — the Odoo 20 method for ingesting orders from the POS frontend (replacement for `create_from_ui`).
+- **Outbox** — local queue of events/orders awaiting delivery.
+- **Idempotency key** — a marker so retries do not duplicate.
+- **Cursor** — a marker of the last catalog sync position.
+- **Provisional receipt** — a local receipt number before the Odoo legal number.
+- **Parity** — behavioral/feature equivalence with the Odoo POS frontend.
+- **BFF** — *Backend for Frontend*; an adapter layer in front of Odoo.
+- **Queue** — a message queue for asynchronous processing.
+- **Middleware** — an intermediary layer (auth, rate limit, cache, routing).
+- **Backpressure** — a mechanism to hold back load when the queue is full.
+- **TPS** — transactions per second.
+- **DLQ** — *Dead Letter Queue*; a queue for permanently failed jobs.
 
 ---
 
 ## 20. Future: Scale-Up Architecture (Queue & Middleware)
 
-> **Future feature.** Tidak dibangun di MVP, tetapi kontrak API dan desain sudah disiapkan agar bisa disisipkan tanpa mengubah client.
+> **Future feature.** Not built in the MVP, but the API contract and design are prepared so it can be inserted without changing the client.
 
 ### 20.1 Target
 
-- **100.000+ transaksi/hari**; burst **10–50 TPS**; p95 API < 300ms.
-- Tidak ada order hilang; idempoten end-to-end.
+- **100,000+ transactions/day**; burst **10–50 TPS**; API p95 < 300ms.
+- No lost orders; end-to-end idempotency.
 
-### 20.2 Diagram target
+### 20.2 Target diagram
 
 ```
 Clients (Tauri)
@@ -803,148 +803,148 @@ Clients (Tauri)
                                             [Read replica]
 ```
 
-### 20.3 Prinsip
+### 20.3 Principles
 
-- **API stateless** → horizontal scale.
-- **Write path async**: client push → queue → worker → Odoo; respons cepat (`202`/`207`).
-- **Idempoten end-to-end**: `client_uuid` + `Idempotency-Key` + dedup di queue.
-- **Backpressure**: queue penuh → `429/503` + `Retry-After`; client backoff.
-- **Cache** katalog di Redis/BFF; invalidasi via `write_date`.
-- **Read replica** untuk laporan; primary untuk write.
-- **Partisi** tabel order per bulan/outlet; arsip data lama.
+- **Stateless API** → horizontal scale.
+- **Async write path**: client push → queue → worker → Odoo; fast response (`202`/`207`).
+- **End-to-end idempotency**: `client_uuid` + `Idempotency-Key` + queue deduplication.
+- **Backpressure**: full queue → `429/503` + `Retry-After`; client backs off.
+- **Cache** the catalog in Redis/BFF; invalidation via `write_date`.
+- **Read replica** for reports; primary for writes.
+- **Partition** the order table by month/outlet; archive old data.
 - **Observability**: queue depth, lag, retry, DLQ.
 
-### 20.4 Jalur migrasi
+### 20.4 Migration path
 
-1. **MVP**: client → Odoo addon langsung.
-2. Sisipkan **BFF (Rust)** di depan addon — kontrak tidak berubah.
-3. Tambah **queue + worker**; addon menjadi consumer.
-4. Ganti target worker ke **`pos-core` Rust + Postgres** bila siap; client tetap sama.
+1. **MVP**: client → Odoo addon directly.
+2. Insert a **Rust BFF** in front of the addon — contract unchanged.
+3. Add a **queue + workers**; the addon becomes a consumer.
+4. Switch the worker target to **Rust `pos-core` + Postgres** when ready; the client stays the same.
 
-### 20.5 SLO awal
+### 20.5 Initial SLOs
 
-- Availability API 99.5%.
-- Sync success > 99.9% dalam 5 menit.
+- API availability 99.5%.
+- Sync success > 99.9% within 5 minutes.
 - DLQ < 0.1%.
 
-### 20.6 Catatan implementasi
+### 20.6 Implementation notes
 
-- Odoo memproses transaksi per order; hindari lock panjang.
-- Gunakan OCA `queue_job` untuk job di sisi Odoo.
-- Monitor contention pada `pos.session` dan sequence.
-- Batch insert order/lines; index `(outlet_id, created_at)` dan `client_uuid`.
+- Odoo processes transactions per order; avoid long locks.
+- Use OCA `queue_job` for jobs on the Odoo side.
+- Monitor contention on `pos.session` and sequences.
+- Batch insert orders/lines; index `(outlet_id, created_at)` and `client_uuid`.
 
 ---
 
 ## 21. Branding & Rebranding
 
-**Nama kerja:** **TitikPOS** (domain `titikpos.com` / `.id` belum terpakai saat pengecekan awal). Brand bersifat sementara dan bisa diganti setelah rilis, dengan catatan teknis di bawah.
+**Working name:** **TitikPOS** (domains `titikpos.com` / `.id` were unused at initial check). The brand is temporary and can be changed after release, with technical notes below.
 
-### 21.1 Prinsip
+### 21.1 Principles
 
-- Pisahkan **display brand** (nama, logo, warna) dari **technical identifier** (bundle ID, package name, schema, API path).
-- Brand terpusat di satu sumber: `brand.ts` + CSS variables (`--brand`, `--brand-2`).
-- Jangan hardcode nama brand di database, schema, API path, event, atau webhook.
-- **App brand ≠ merchant brand**: "TitikPOS" adalah aplikasi; "Kopi Senja — Sudirman" adalah tenant/outlet (dari data).
+- Separate the **display brand** (name, logo, colors) from **technical identifiers** (bundle ID, package name, schema, API path).
+- Keep the brand in a single source: `brand.ts` + CSS variables (`--brand`, `--brand-2`).
+- Do not hardcode the brand name in the database, schema, API paths, events, or webhooks.
+- **App brand ≠ merchant brand**: "TitikPOS" is the app; "Kopi Senja — Sudirman" is a tenant/outlet (from data).
 
-### 21.2 Yang aman diganti setelah rilis
+### 21.2 Safe to change after release
 
-- Nama tampilan, logo, warna, copy, website, materi promosi.
-- `productName` Tauri, title bar, halaman about, teks struk non-legal.
-- Domain marketing + redirect.
+- Display name, logo, colors, copy, website, promotional materials.
+- Tauri `productName`, title bar, about page, non-legal receipt text.
+- Marketing domain + redirects.
 
-### 21.3 Yang mahal / sensitif
+### 21.3 Costly / sensitive
 
-| Item | Kenapa | Rekomendasi |
+| Item | Why | Recommendation |
 |---|---|---|
-| Bundle ID / `applicationId` / bundle identifier | Tidak bisa diganti pada app yang sudah publish; ganti = app baru (rating/review/user hilang) | Netral: `id.co.<company>.pos` / `com.<company>.pos` |
-| Deep link scheme, OAuth client, push keys, associated domains | Terikat ke app & store | Tentukan sekarang, hindari nama brand |
-| Nama database/schema/API path/event/webhook | Migrasi & integrasi | Netral: `pos_*`, `/api/v1` |
-| Email/support, kontrak, materi cetak | Operasional/legal | Siapkan alias & redirect |
-| Merek dagang (DJKI), domain, sosial | Legal & marketing | Daftar hanya jika yakin dipakai 1–2 tahun |
+| Bundle ID / `applicationId` / bundle identifier | Cannot be changed on a published app; changing it = a new app (ratings/reviews/users lost) | Neutral: `id.co.<company>.pos` / `com.<company>.pos` |
+| Deep link scheme, OAuth client, push keys, associated domains | Tied to the app & store | Decide now, avoid brand names |
+| Database/schema/API path/event/webhook names | Migration & integrations | Neutral: `pos_*`, `/api/v1` |
+| Support email, contracts, printed materials | Operational/legal | Prepare aliases & redirects |
+| Trademarks (DJKI), domains, social handles | Legal & marketing | Register only if confident they will be used for 1–2 years |
 
-### 21.4 Checklist rebranding
+### 21.4 Rebranding checklist
 
-- [ ] Ganti token warna & logo (satu tempat).
-- [ ] Ganti `productName`, title bar, halaman about.
-- [ ] Ganti domain/email + redirect.
+- [ ] Change color tokens & logo (one place).
+- [ ] Change `productName`, title bar, about page.
+- [ ] Change domain/email + redirects.
 - [ ] Update store listing, screenshot, metadata.
-- [ ] Update dokumen & materi marketing.
-- [ ] **Jangan** ubah bundle ID kecuali rela merilis app baru.
-- [ ] Cek merek/domain/sosial nama baru (DJKI, IG, TikTok).
+- [ ] Update docs & marketing materials.
+- [ ] **Do not** change the bundle ID unless willing to release a new app.
+- [ ] Check trademarks/domain/social handles for the new name (DJKI, IG, TikTok).
 
-### 21.5 Catatan multi-tenant
+### 21.5 Multi-tenant notes
 
-- Nama merchant/outlet selalu berasal dari data tenant, bukan hardcode di UI.
-- Struk menampilkan brand merchant; aplikasi boleh menampilkan "via TitikPOS" secara halus.
+- Merchant/outlet names always come from tenant data, not hardcoded in the UI.
+- Receipts show the merchant brand; the app may subtly display "via TitikPOS".
 
 ---
 
 ## 22. Future: AI Assist (Useful Use Cases)
 
-> **Post-MVP.** AI berperan sebagai **assistive layer** untuk manajer/support, bukan core transaksi. Tidak berada di jalur checkout maupun offline-first.
+> **Post-MVP.** AI serves as an **assistive layer** for managers/support, not the transaction core. It is neither in the checkout path nor in the offline-first path.
 
-### 22.1 Prinsip
+### 22.1 Principles
 
-- Async/batch; tidak memblokir transaksi.
-- Read-only untuk analitik; aksi tulis hanya lewat approval manusia.
-- Tenant isolation, minimisasi PII, audit, dan budget biaya.
-- Feature flag per tenant; bisa dimatikan tanpa memengaruhi POS.
+- Async/batch; does not block transactions.
+- Read-only for analytics; write actions only via human approval.
+- Tenant isolation, PII minimization, audit, and cost budgets.
+- Per-tenant feature flags; can be disabled without affecting POS.
 
-### 22.2 Use case prioritas
+### 22.2 Priority use cases
 
-| Prioritas | Use case | Nilai | Sumber data | Output |
+| Priority | Use case | Value | Data source | Output |
 |---|---|---|---|---|
-| 1 | **Reporting copilot** | Manajer bertanya dengan bahasa natural, langsung dapat laporan/chart | Read replica + view allowlist | Ringkasan & grafik |
-| 2 | **Anomaly & fraud alerts** | Deteksi diskon/void/refund tidak wajar & selisih kas | Transaksi, shift, audit log | Alert ke supervisor |
-| 3 | **Forecast & auto-reorder** | Prediksi permintaan per SKU/outlet/jam | Histori penjualan + stok Odoo | Saran PO/transfer |
-| 4 | **Smart product search** | Sinonim, typo, dan voice input di katalog | Katalog | Hasil pencarian lebih relevan |
-| 5 | **Support assistant (RAG)** | Jawab pertanyaan SOP/troubleshooting kasir | Dokumen internal | Jawaban + link SOP |
+| 1 | **Reporting copilot** | Managers ask in natural language and get reports/charts immediately | Read replica + allowlisted views | Summaries & charts |
+| 2 | **Anomaly & fraud alerts** | Detect unusual discounts/voids/refunds & cash differences | Transactions, shifts, audit log | Alerts to supervisors |
+| 3 | **Forecast & auto-reorder** | Predict demand per SKU/outlet/hour | Sales history + Odoo stock | PO/transfer suggestions |
+| 4 | **Smart product search** | Synonyms, typos, and voice input in the catalog | Catalog | More relevant search results |
+| 5 | **Support assistant (RAG)** | Answer cashier SOP/troubleshooting questions | Internal documents | Answers + SOP links |
 
-### 22.3 Arsitektur
+### 22.3 Architecture
 
 ```
 Manager UI ──► AI Service (async) ──► Read replica / feature store
                     │
-                    ├─ LLM / embeddings (cloud atau self-host)
+                    ├─ LLM / embeddings (cloud or self-hosted)
                     ├─ pgvector (embedding index)
                     ├─ guardrails (PII redaction, allowlist, cost)
                     └─ audit log
-POS Core / Odoo (transaksi) ──► tidak punya dependency langsung ke AI
+POS Core / Odoo (transactions) ──► has no direct dependency on AI
 ```
 
-Catatan: AI service terpisah, queue async, cache, dan rate limit. Text-to-SQL hanya ke view allowlist; RAG memakai dokumen internal; model lokal untuk data sensitif.
+Notes: separate AI service, async queue, cache, and rate limiting. Text-to-SQL only to allowlisted views; RAG uses internal documents; local models for sensitive data.
 
 ### 22.4 Guardrails
 
-- Tidak ada AI di jalur transaksi/offline.
-- Tidak ada keputusan otonom untuk harga/diskon/void — harus approval.
-- Tidak menghasilkan nomor fiskal/posting jurnal.
-- Minimalisasi PII; redaksi sebelum dikirim ke model eksternal.
-- Audit + budget token + fallback saat model gagal.
+- No AI in the transaction/offline path.
+- No autonomous decisions on prices/discounts/voids — approval required.
+- Does not generate fiscal numbers or post journal entries.
+- PII minimization; redaction before sending to external models.
+- Audit + token budgets + fallback when the model fails.
 
-### 22.5 Roadmap AI
+### 22.5 AI roadmap
 
-| Fase | Deliverable | Estimasi |
+| Phase | Deliverable | Estimate |
 |---|---|---|
-| AI-1 | Reporting copilot | 3–4 minggu |
-| AI-2 | Anomaly & fraud alerts | 2–3 minggu |
-| AI-3 | Forecast & auto-reorder | 3–4 minggu |
-| AI-4 | Smart product search | 2 minggu |
-| AI-5 | Support assistant (RAG) | 2 minggu |
+| AI-1 | Reporting copilot | 3–4 weeks |
+| AI-2 | Anomaly & fraud alerts | 2–3 weeks |
+| AI-3 | Forecast & auto-reorder | 3–4 weeks |
+| AI-4 | Smart product search | 2 weeks |
+| AI-5 | Support assistant (RAG) | 2 weeks |
 
-### 22.6 Metrik
+### 22.6 Metrics
 
-- Time-to-insight untuk laporan.
-- Detection rate anomali/fraud & false positive.
+- Time-to-insight for reports.
+- Anomaly/fraud detection rate & false positives.
 - Forecast accuracy (MAPE).
 - Search success rate.
-- Penurunan tiket support.
+- Reduction in support tickets.
 
 ### 22.7 Tech stack (future)
 
-- LLM: cloud API atau self-host (vLLM/Ollama) untuk data sensitif.
+- LLMs: cloud API or self-hosted (vLLM/Ollama) for sensitive data.
 - Embedding + `pgvector` (Postgres) / Redis.
-- Text-to-SQL dengan allowlist & query budget.
-- RAG: chunking dokumen internal + reranking.
-- Observability: latency, token cost, akurasi, audit.
+- Text-to-SQL with allowlists & query budgets.
+- RAG: internal document chunking + reranking.
+- Observability: latency, token cost, accuracy, audit.

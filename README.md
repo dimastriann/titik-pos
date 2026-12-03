@@ -1,30 +1,30 @@
 # TitikPOS
 
-Offline-first Point of Sale untuk **desktop & mobile** (Tauri 2) dengan **Odoo 20** sebagai system of record, serta jalur migrasi ke **backend Rust + PostgreSQL**.
+Offline-first Point of Sale for **desktop & mobile** (Tauri 2) with **Odoo 20** as the system of record, plus a migration path to a **Rust + PostgreSQL backend**.
 
-> Status: **Phase 2** — client Tauri sudah pairing, cache config/katalog SQLite, keranjang, checkout + pembayaran lokal, outbox order, dan push idempoten ke Odoo.
+> Status: **Phase 2** — the Tauri client supports pairing, SQLite config/catalog caching, cart, local checkout + payment, order outbox, and idempotent push to Odoo.
 
 ## Highlights
 
-- **Offline-first**: SQLite lokal + outbox + idempotency.
-- **Satu codebase** Tauri 2 untuk desktop dan mobile.
-- **Kontrak API kanonik** `/api/v1` — siap untuk Odoo addon maupun Rust core.
+- **Offline-first**: local SQLite + outbox + idempotency.
+- **Single codebase** Tauri 2 for desktop and mobile.
+- **Canonical API contract** `/api/v1` — ready for both the Odoo addon and the Rust core.
 - **Odoo 20 verified**: `pos.order.sync_from_ui()`, `set_opening_control()`, `close_session_from_ui()`.
-- **Client Phase 2**: pairing token di OS keyring, cache config, katalog SQLite, pencarian, keranjang, checkout/payment lokal + outbox.
-- **17 mockup UI** dengan tema marun (TitikPOS).
+- **Phase 2 client**: pairing token in the OS keyring, config cache, SQLite catalog, search, cart, local checkout/payment + outbox.
+- **17 UI mockups** with the maroon TitikPOS theme.
 
 ## Tech stack
 
-| Layer | Teknologi |
+| Layer | Technology |
 |---|---|
 | Client | Tauri 2, React 19, TypeScript, Vite, TanStack Query, Zustand, Tailwind v4 + shadcn/ui |
 | Local DB | SQLite (rusqlite, bundled) |
-| Backend (sekarang) | Odoo 20 CE, Python 3.12, PostgreSQL 17 |
+| Backend (current) | Odoo 20 CE, Python 3.12, PostgreSQL 17 |
 | Backend (future) | Rust (Axum, SQLx, Redis) |
 | Contract | OpenAPI 3.1 (`contract/`) |
 | Tooling | pnpm, Biome (TS/JS), Ruff (Python), Vitest + Testing Library, cargo fmt/clippy |
 
-## Struktur repo
+## Repo structure
 
 ```
 apps/pos-client/          # Tauri 2 + React client
@@ -32,12 +32,12 @@ contract/                 # OpenAPI + shared schema
 odoo/addons/pos_sync_api/ # Odoo addon
 docs/
   PLANNING.md             # system design + roadmap
-  mockups/                # HTML/CSS + PNG mockup (17 view)
-  odoo/                   # panduan setup lokal
-scripts/                  # helper script
+  mockups/                # HTML/CSS + PNG mockups (17 views)
+  odoo/                   # local setup guide
+scripts/                  # helper scripts
 ```
 
-## Dokumentasi
+## Documentation
 
 - [Planning & System Design](docs/PLANNING.md)
 - [Canonical API (OpenAPI)](contract/openapi.yaml)
@@ -46,117 +46,117 @@ scripts/                  # helper script
 
 ## Quick start
 
-### Lihat mockup
+### View the mockups
 
-Buka `docs/mockups/index.html` di browser.
+Open `docs/mockups/index.html` in a browser.
 
-### Jalankan Odoo lokal
+### Run Odoo locally
 
-Ikuti [docs/odoo/LOCAL_SETUP.md](docs/odoo/LOCAL_SETUP.md). Ringkasnya:
+Follow [docs/odoo/LOCAL_SETUP.md](docs/odoo/LOCAL_SETUP.md). In short:
 
 ```powershell
 # venv + dependencies
 & C:\Python312\python.exe -m venv C:\odoo-base\odoo20\venv
 & C:\odoo-base\odoo20\venv\Scripts\python.exe -m pip install -r C:\odoo-base\odoo20\community\requirements.txt
 
-# role + database + init (lihat docs/odoo/LOCAL_SETUP.md)
+# role + database + init (see docs/odoo/LOCAL_SETUP.md)
 
 # start
 & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin -c C:\odoo-base\odoo20\odoo.conf
 ```
 
-Buka `http://127.0.0.1:8069`.
+Open `http://127.0.0.1:8069`.
 
-### Jalankan client
+### Run the client
 
 ```powershell
 pnpm install
-pnpm dev          # frontend saja (Vite)
-pnpm tauri dev    # aplikasi desktop Tauri
+pnpm dev          # frontend only (Vite)
+pnpm tauri dev    # Tauri desktop application
 ```
 
-Status backend di halaman awal memanggil `GET /api/v1/health` lewat Rust command
+The backend status on the start page calls `GET /api/v1/health` via the Rust command
 `backend_health`.
 
-Alur client saat ini:
+Current client flow:
 
-1. Masukkan kode pairing sekali pakai dari Odoo.
-2. Token perangkat disimpan di OS keyring (Windows: Credential Manager, service
-   `id.titikpos.pos`, account `device_session`), bukan di localStorage.
-3. Config outlet di-cache; katalog produk disimpan di SQLite
-   (`%APPDATA%\id.titikpos.pos\titikpos.db` di Windows).
-4. Produk bisa dicari (nama/SKU/barcode) dan dimasukkan ke keranjang lokal.
-5. Checkout menghitung subtotal/pajak/total, menyimpan order + lines + payments + outbox dalam satu transaksi SQLite, lalu push `/sync/orders` idempoten.
-6. Saat backend mati, config cache + katalog SQLite + order pending tetap aman; sinkronisasi dicoba lagi saat online.
-7. Selama shift aktif, perangkat memegang lease pada config; `/pos/ui` Odoo diblokir untuk config itu sampai shift ditutup atau lease kedaluwarsa.
-8. Topbar menyediakan buka/tutup shift; banner menampilkan order pending dan tombol sinkronisasi.
-9. Halaman **Order** menampilkan daftar order lokal, filter tanggal/status, search order, detail order, dan retry sinkronisasi. Order bisa **ditahan sebagai draft lokal** (multi-order), lalu dilanjutkan dari panel keranjang atau halaman Order; draft belum mengirim apa pun ke Odoo sampai dibayar.
-10. Odoo menyediakan menu **Point of Sale → Configuration → TitikPOS Devices** untuk monitor pairing, last seen, session, dan lease perangkat.
+1. Enter the one-time pairing code from Odoo.
+2. The device token is stored in the OS keyring (Windows: Credential Manager, service
+   `id.titikpos.pos`, account `device_session`), not in localStorage.
+3. Outlet config is cached; the product catalog is stored in SQLite
+   (`%APPDATA%\id.titikpos.pos\titikpos.db` on Windows).
+4. Products can be searched (name/SKU/barcode) and added to the local cart.
+5. Checkout computes subtotal/tax/total, saves the order + lines + payments + outbox in a single SQLite transaction, then idempotently pushes to `/sync/orders`.
+6. When the backend is down, the cached config + SQLite catalog + pending orders remain safe; sync is retried when back online.
+7. During an active shift, the device holds a lease on the config; Odoo's `/pos/ui` is blocked for that config until the shift is closed or the lease expires.
+8. The topbar provides open/close shift controls; a banner shows pending orders and a sync button.
+9. The **Order** page shows a list of local orders, date/status filters, order search, order details, and sync retry. Orders can be **held as a local draft** (multiple orders), then resumed from the cart panel or the Order page; drafts do not send anything to Odoo until paid.
+10. Odoo provides the **Point of Sale → Configuration → TitikPOS Devices** menu to monitor pairing, last seen, session, and device lease.
 
-Belum diimplementasikan: diskon, halaman retry untuk `needs_review`, cetak ESC/POS, dan antrean shift saat offline. Pembayaran sudah bisa dibagi ke beberapa metode (tunai + kartu/QRIS) dalam satu order. Draft/hold lokal tidak memakai nomor legal Odoo; nomor `HLD-…` hanya identifier lokal. Kode pairing yang sudah terpakai bisa dibuat ulang lewat record device di Odoo atau Odoo shell.
+Not yet implemented: discounts, a retry page for `needs_review`, ESC/POS printing, and an offline shift queue. Payments can already be split across multiple methods (cash + card/QRIS) in a single order. Local drafts/holds do not use Odoo legal numbers; the `HLD-…` number is only a local identifier. A used pairing code can be regenerated via the device record in Odoo or the Odoo shell.
 
-Nomor di Odoo 20:
-- `pos.order.name` = **Order Ref** (mis. `TitikPOS Dev - 000008`).
-- `pos.order.pos_reference` = **Receipt Number** (mis. `260-1-000008`, format `YY<device>-<config>-<seq>`).
-- Client memakai `PRV-…` sebagai nomor provisional sebelum sync, lalu menyimpan kedua nomor Odoo setelah order diterima. Struk yang masih terbuka otomatis berganti ke receipt number/order ref Odoo setelah sinkronisasi.
-- Jika cache produk belum punya detail pajak (`taxes: []`), client otomatis melakukan full sync katalog dan memblokir checkout sampai data pajak lengkap. Odoo juga menolak order sebelum membuat record jika total client tidak sama dengan total hitungan pajak Odoo.
+Numbers in Odoo 20:
+- `pos.order.name` = **Order Ref** (e.g. `TitikPOS Dev - 000008`).
+- `pos.order.pos_reference` = **Receipt Number** (e.g. `260-1-000008`, format `YY<device>-<config>-<seq>`).
+- The client uses `PRV-…` as a provisional number before sync, then stores both Odoo numbers once the order is accepted. Open receipts automatically switch to the Odoo receipt number/order ref after sync.
+- If the product cache does not yet have tax details (`taxes: []`), the client automatically performs a full catalog sync and blocks checkout until tax data is complete. Odoo also rejects an order before creating a record if the client total does not match Odoo's tax-calculated total.
 
-### Build & ukuran
+### Build & size
 
-- `apps/pos-client/src-tauri/target/` adalah cache build lokal (bisa 5–20GB), bukan ukuran aplikasi.
-- Bersihkan dengan `cargo clean`; ukuran rilis dijaga lewat profile release (`opt-level = "z"`, LTO, `strip`, `panic = "abort"`).
-- Windows memakai WebView2 `downloadBootstrapper`, bukan offline installer, agar installer tetap kecil.
+- `apps/pos-client/src-tauri/target/` is a local build cache (can be 5–20 GB), not the application size.
+- Clean it with `cargo clean`; release size is kept in check via the release profile (`opt-level = "z"`, LTO, `strip`, `panic = "abort"`).
+- Windows uses the WebView2 `downloadBootstrapper`, not an offline installer, to keep the installer small.
 
 ## Test
 
 ```powershell
-# React: unit + component + App integration (23 test)
+# React: unit + component + App integration (23 tests)
 pnpm --filter pos-client test
 
-# Tauri/Rust: SQLite + mock HTTP integration (10 test, 1 keyring test ignored)
+# Tauri/Rust: SQLite + mock HTTP integration (10 tests, 1 keyring test ignored)
 cd apps/pos-client/src-tauri
 cargo test
 
-# Odoo: HttpCase API suite (12 test: pair, auth, config, catalog, order, shift, lease)
+# Odoo: HttpCase API suite (12 tests: pair, auth, config, catalog, order, shift, lease)
 & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin `
   -c C:\odoo-base\odoo20\odoo.conf -d titikpos `
   --test-tags /pos_sync_api --stop-after-init --http-port=8071
 ```
 
-Odoo tests memakai DB dev; hentikan server di port 8069 dulu (atau pakai DB terpisah).
-Playwright E2E sengaja ditunda. CI (`.github/workflows/ci.yml`) menjalankan client,
-Rust, dan lint Odoo; suite Odoo dijalankan lokal karena butuh runtime Odoo 20.
+Odoo tests use the dev DB; stop the server on port 8069 first (or use a separate DB).
+Playwright E2E is deliberately postponed. CI (`.github/workflows/ci.yml`) runs client,
+Rust, and Odoo lint; the Odoo suite is run locally because it needs the Odoo 20 runtime.
 
 ## Release
 
 ```powershell
-# 1. samakan versi di package.json, Cargo.toml, dan tauri.conf.json
-# 2. commit, lalu:
+# 1. match versions in package.json, Cargo.toml, and tauri.conf.json
+# 2. commit, then:
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-Tag `v*.*.*` memicu `.github/workflows/release.yml`: build Windows x64, macOS
-arm64/x64, dan Linux x64, lalu upload ke **draft** GitHub Release. Code signing /
-notarization dan Tauri updater belum aktif; itu langkah berikutnya sebelum rilis
-publik.
+A `v*.*.*` tag triggers `.github/workflows/release.yml`: builds Windows x64, macOS
+arm64/x64, and Linux x64, then uploads to a **draft** GitHub Release. Code signing /
+notarization and the Tauri updater are not active yet; those are the next steps before a
+public release.
 
-Mobile (Android/iOS) belum termasuk workflow ini; rencana dan blocker-nya ada di
+Mobile (Android/iOS) is not included in this workflow yet; the plan and blockers are in
 `docs/PLANNING.md` Phase 6.
 
 ## Workflow
 
-Baca [AGENTS.md](AGENTS.md) dan [CONTRIBUTING.md](CONTRIBUTING.md):
+Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md):
 
-- **Atomic commits** — satu perubahan logis per commit, commit sering.
-- **Wajib lolos** lint, format, test, build sebelum commit.
-- **Clean, efficient, safe** code dan best practices.
-- Fitur dipecah menjadi commit kecil yang mudah di-trace/revert.
-- **Tidak ada secret/PII** di repo publik.
+- **Atomic commits** — one logical change per commit, commit often.
+- **Lint, format, test, and build must pass** before committing.
+- **Clean, efficient, safe** code and best practices.
+- Features are split into small commits that are easy to trace/revert.
+- **No secrets/PII** in the public repo.
 
 ## License
 
-MIT — lihat [LICENSE](LICENSE). Copyright (c) 2026 TitikPOS contributors.
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 TitikPOS contributors.
 
-Catatan: `odoo/addons/pos_sync_api/__manifest__.py` memakai `LGPL-3` karena field
-license Odoo 20 tidak mendukung MIT; kode repo tetap mengikuti lisensi MIT di atas.
+Note: `odoo/addons/pos_sync_api/__manifest__.py` uses `LGPL-3` because Odoo 20's license
+field does not support MIT; the repo code still follows the MIT license above.

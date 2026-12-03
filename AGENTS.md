@@ -1,36 +1,36 @@
 # AGENTS.md — TitikPOS
 
-Aturan kerja untuk semua agent/developer di repo ini.
+Working rules for all agents/developers in this repo.
 
-## Misi
+## Mission
 
-Membangun **TitikPOS**: POS offline-first untuk desktop & mobile (Tauri 2 + React/TypeScript), backend **Odoo 20**, dengan jalur migrasi ke **Rust + PostgreSQL**.
+Build **TitikPOS**: an offline-first POS for desktop & mobile (Tauri 2 + React/TypeScript), with an **Odoo 20** backend and a migration path to **Rust + PostgreSQL**.
 
 ## Non-negotiable
 
-1. **Atomic commits** — satu perubahan logis per commit. Commit bahkan perubahan kecil; jangan menumpuk banyak fitur dalam satu commit.
-2. **Lint, format, test, build wajib lolos sebelum commit.** Jika belum ada tool, dokumentasikan alasannya.
-3. **Clean, efficient, safe code** dan mengikuti best practice bahasa/framework.
-4. **Slice feature** menjadi commit kecil yang mudah ditelusuri, di-revert, dan di-fix.
-5. **Tidak ada secret/PII** di repo (terutama karena publik).
-6. **Offline-first tidak boleh bergantung pada cloud/AI** di jalur transaksi.
+1. **Atomic commits** — one logical change per commit. Commit even small changes; don't pile many features into one commit.
+2. **Lint, format, test, and build must pass before committing.** If a tool is not yet available, document why.
+3. **Clean, efficient, safe code** that follows language/framework best practices.
+4. **Slice features** into small commits that are easy to trace, revert, and fix.
+5. **No secrets/PII** in the repo (especially since it is public).
+6. **Offline-first must not depend on cloud/AI** in the transaction path.
 
-## Alur commit
+## Commit workflow
 
-1. Pilih satu slice kecil.
-2. Implementasi + test.
-3. Jalankan semua check yang relevan.
-4. Stage hanya file yang dimaksud.
-5. Commit dengan **Conventional Commits**:
+1. Pick one small slice.
+2. Implement + test.
+3. Run all relevant checks.
+4. Stage only the intended files.
+5. Commit using **Conventional Commits**:
    - `feat(scope): ...`
    - `fix(scope): ...`
    - `refactor(scope): ...`
    - `test(scope): ...`
    - `docs: ...`
    - `chore: ...`
-6. Push sering; hindari commit besar yang menumpuk.
+6. Push often; avoid piling up large commits.
 
-Contoh:
+Example:
 
 ```text
 feat(odoo): add device pairing model
@@ -39,47 +39,47 @@ docs(planning): record v20 sync_from_ui findings
 docs(mockups): add customer display screen
 ```
 
-## Check sebelum commit
+## Checks before committing
 
-> Perbarui bagian ini saat stack mulai di-scaffold.
+> Update this section as the stack gets scaffolded.
 
-| Area | Perintah |
+| Area | Command |
 |---|---|
 | Odoo addon | `ruff check odoo/addons/pos_sync_api && ruff format --check odoo/addons/pos_sync_api`; `python -m compileall`; Odoo tests `--test-tags` |
 | Client | `pnpm exec biome check . && pnpm --filter pos-client test && pnpm --filter pos-client build` |
 | Rust | `cd apps/pos-client/src-tauri && cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo build` |
 | Contract | `openapi-spec-validator contract/openapi.yaml`; Schemathesis/Prism |
 
-Tooling: **Biome** untuk TypeScript/JavaScript, **Ruff** untuk Python (menggantikan ESLint/Prettier/Black/Flake8/isort).
+Tooling: **Biome** for TypeScript/JavaScript, **Ruff** for Python (replacing ESLint/Prettier/Black/Flake8/isort).
 
-Jika sebuah check belum tersedia, tulis di commit/PR kenapa belum bisa dijalankan.
+If a check is not yet available, state in the commit/PR why it could not be run.
 
 ## Definition of Done
 
-- [ ] Perilaku diimplementasi dan diuji.
-- [ ] Lint, format, test, build lolos.
-- [ ] Tidak ada secret/PII.
-- [ ] Dokumentasi diperbarui (`PLANNING.md`, ADR, README).
-- [ ] Commit atomik dengan pesan jelas.
+- [ ] Behavior is implemented and tested.
+- [ ] Lint, format, test, and build pass.
+- [ ] No secrets/PII.
+- [ ] Documentation updated (`PLANNING.md`, ADR, README).
+- [ ] Atomic commits with clear messages.
 
 ## Branch & PR
 
-- `main` dijaga stabil.
-- Kerja di `feat/...`, `fix/...`, `chore/...`, `docs/...`.
-- PR kecil & fokus; link issue bila ada.
-- Pertahankan commit atomik; jangan squash kecuali diminta.
+- `main` is kept stable.
+- Work in `feat/...`, `fix/...`, `chore/...`, `docs/...`.
+- Small, focused PRs; link issues when available.
+- Preserve atomic commits; do not squash unless asked.
 
-## Keamanan
+## Security
 
-- Jangan commit `.env`, `odoo.conf`, token, password, dump DB, atau data pelanggan.
-- Gunakan `.env.example` / `docs/odoo/odoo.conf.example`.
-- Repo publik: tidak boleh ada PII, URL internal, atau kredensial.
-- Jika secret bocor: rotate segera dan bersihkan history.
+- Do not commit `.env`, `odoo.conf`, tokens, passwords, DB dumps, or customer data.
+- Use `.env.example` / `docs/odoo/odoo.conf.example`.
+- Public repo: no PII, internal URLs, or credentials.
+- If a secret leaks: rotate immediately and clean the history.
 
-## Arsitektur (ringkas)
+## Architecture (brief)
 
-- Canonical API `/api/v1`; client tidak berbicara langsung ke ORM Odoo.
-- Order idempoten dengan `uuid`; Odoo 20 memakai `pos.order.sync_from_ui()`.
+- Canonical API `/api/v1`; the client does not talk directly to the Odoo ORM.
+- Orders are idempotent with `uuid`; Odoo 20 uses `pos.order.sync_from_ui()`.
 - 1 device = 1 `pos.config` = 1 `pos.session`.
-- Penomoran: provisional lokal + nomor legal Odoo.
-- Detail: [`docs/PLANNING.md`](docs/PLANNING.md).
+- Numbering: local provisional + Odoo legal numbers.
+- Details: [`docs/PLANNING.md`](docs/PLANNING.md).

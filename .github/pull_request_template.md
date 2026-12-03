@@ -1,6 +1,6 @@
 ## Summary
 
-<!-- Satu perubahan logis, jelaskan apa dan kenapa. -->
+<!-- One logical change, explain what and why. -->
 
 ## Type of change
 
@@ -27,4 +27,4 @@
 
 ## Notes
 
-<!-- Risiko, migrasi, rollback plan, screenshot bila ada. -->
+<!-- Risks, migrations, rollback plan, screenshots if any. -->
