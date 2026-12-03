@@ -21,6 +21,7 @@ describe("tax totals", () => {
   it("adds exclusive tax per line", () => {
     const line = { product: { price: 2400000, taxes: [ppn] }, qty: 2 };
     expect(calculateLineTotals(line, 2)).toEqual({
+      discount: 0,
       subtotal: 4800000,
       tax: 528000,
       total: 5328000,
@@ -30,6 +31,7 @@ describe("tax totals", () => {
   it("extracts inclusive tax from the gross price", () => {
     const line = { product: { price: 2400000, taxes: [includedPpn] }, qty: 1 };
     expect(calculateLineTotals(line, 2)).toEqual({
+      discount: 0,
       subtotal: 2162162,
       tax: 237838,
       total: 2400000,
@@ -45,9 +47,20 @@ describe("tax totals", () => {
       2,
     );
     expect(totals).toEqual({
+      discount: 0,
       subtotal: 4200000,
       tax: 264000,
       total: 4464000,
+    });
+  });
+
+  it("applies a line discount before tax", () => {
+    const line = { product: { price: 2400000, taxes: [ppn] }, qty: 1, discount: 10 };
+    expect(calculateLineTotals(line, 2)).toEqual({
+      discount: 240000,
+      subtotal: 2160000,
+      tax: 237600,
+      total: 2397600,
     });
   });
 });

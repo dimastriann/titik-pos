@@ -53,21 +53,30 @@ describe("cart store", () => {
 
   it("computes item count and subtotal in minor units", () => {
     const lines = [
-      { product: coffee, qty: 2 },
-      { product: tea, qty: 1 },
+      { product: coffee, qty: 2, discount: 0 },
+      { product: tea, qty: 1, discount: 0 },
     ];
 
     expect(cartTotals(lines)).toEqual({
       itemCount: 3,
       subtotal: 6600000,
+      discount: 0,
     });
+  });
+
+  it("sets a line discount", () => {
+    const { add, setDiscount } = useCartStore.getState();
+    add(coffee);
+    setDiscount(coffee.id, 15);
+
+    expect(useCartStore.getState().lines[0].discount).toBe(15);
   });
 
   it("replaces lines when resuming a held order", () => {
     const { add, setLines } = useCartStore.getState();
     add(coffee);
-    setLines([{ product: tea, qty: 3 }]);
+    setLines([{ product: tea, qty: 3, discount: 0 }]);
 
-    expect(useCartStore.getState().lines).toEqual([{ product: tea, qty: 3 }]);
+    expect(useCartStore.getState().lines).toEqual([{ product: tea, qty: 3, discount: 0 }]);
   });
 });

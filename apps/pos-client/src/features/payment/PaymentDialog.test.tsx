@@ -47,6 +47,7 @@ const order: LocalOrder = {
   provisional_number: "PRV-1-device-a-20261201-0001",
   status: "pending",
   subtotal: 2400000,
+  discount: 0,
   tax: 264000,
   total: 2664000,
   tendered: 3000000,
@@ -65,7 +66,7 @@ describe("PaymentDialog", () => {
     render(
       <PaymentDialog
         currency={currency}
-        lines={[{ product, qty: 1 }]}
+        lines={[{ product, qty: 1, discount: 0 }]}
         paymentMethods={[{ id: 1, name: "Tunai", type: "cash" }]}
         onClose={vi.fn()}
         onPaid={onPaid}
@@ -105,7 +106,7 @@ describe("PaymentDialog", () => {
     render(
       <PaymentDialog
         currency={currency}
-        lines={[{ product, qty: 1 }]}
+        lines={[{ product, qty: 1, discount: 0 }]}
         paymentMethods={[{ id: 1, name: "Tunai", type: "cash" }]}
         onClose={vi.fn()}
         onPaid={vi.fn()}
@@ -126,7 +127,7 @@ describe("PaymentDialog", () => {
     render(
       <PaymentDialog
         currency={currency}
-        lines={[{ product, qty: 1 }]}
+        lines={[{ product, qty: 1, discount: 0 }]}
         paymentMethods={[
           { id: 1, name: "Tunai", type: "cash" },
           { id: 2, name: "Kartu", type: "bank" },

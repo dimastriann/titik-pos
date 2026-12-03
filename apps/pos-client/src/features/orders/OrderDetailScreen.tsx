@@ -109,7 +109,10 @@ export function OrderDetailScreen({
 
           {detail.lines.map((line) => (
             <div key={`${line.product_id}-${line.name}`} className="r-line">
-              <span className="nm">{line.name}</span>
+              <span className="nm">
+                {line.name}
+                {line.discount > 0 ? ` (-${line.discount}%)` : ""}
+              </span>
               <span>
                 {line.qty} × {formatMoney(line.unit_price, currency)}
               </span>
@@ -123,6 +126,13 @@ export function OrderDetailScreen({
             <span />
             <span>{formatMoney(order.subtotal, currency)}</span>
           </div>
+          {order.discount > 0 ? (
+            <div className="r-line">
+              <span className="nm">{strings.pos.itemDiscount}</span>
+              <span />
+              <span>-{formatMoney(order.discount, currency)}</span>
+            </div>
+          ) : null}
           <div className="r-line">
             <span className="nm">{strings.pos.itemTax}</span>
             <span />

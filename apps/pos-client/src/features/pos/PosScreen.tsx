@@ -120,9 +120,10 @@ export function PosScreen({ session }: PosScreenProps) {
     mutationFn: resumeHeldOrder,
     onSuccess: (held) => {
       useCartStore.getState().setLines(
-        held.lines.map(({ product, qty }) => ({
+        held.lines.map(({ product, qty, discount }) => ({
           product,
           qty,
+          discount,
         })),
       );
       setActiveHoldId(held.order.id);
@@ -239,17 +240,19 @@ export function PosScreen({ session }: PosScreenProps) {
     setHoldWarning(null);
     const totals = calculateCartTotals(cartLines, currency.decimal_places);
     const request: HoldOrderRequest = {
-      lines: cartLines.map(({ product, qty }) => {
-        const line = calculateLineTotals({ product, qty }, currency.decimal_places);
+      lines: cartLines.map(({ product, qty, discount }) => {
+        const line = calculateLineTotals({ product, qty, discount }, currency.decimal_places);
         return {
           product,
           qty,
+          discount,
           subtotal: line.subtotal,
           tax: line.tax,
           total: line.total,
         };
       }),
       subtotal: totals.subtotal,
+      discount: totals.discount,
       tax: totals.tax,
       total: totals.total,
     };

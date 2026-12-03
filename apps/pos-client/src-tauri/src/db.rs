@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS orders (
     provisional_number TEXT NOT NULL UNIQUE,
     status TEXT NOT NULL,
     subtotal INTEGER NOT NULL,
+    discount INTEGER NOT NULL DEFAULT 0,
     tax INTEGER NOT NULL,
     total INTEGER NOT NULL,
     tendered INTEGER NOT NULL,
@@ -54,6 +55,7 @@ CREATE TABLE IF NOT EXISTS order_lines (
     qty REAL NOT NULL,
     unit_price INTEGER NOT NULL,
     tax_ids TEXT NOT NULL DEFAULT '[]',
+    discount REAL NOT NULL DEFAULT 0,
     subtotal INTEGER NOT NULL,
     tax INTEGER NOT NULL,
     total INTEGER NOT NULL
@@ -109,6 +111,28 @@ impl Db {
         )?;
         if has_cart_snapshot == 0 {
             conn.execute("ALTER TABLE orders ADD COLUMN cart_snapshot TEXT", [])?;
+        }
+        let has_order_discount: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'discount'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_order_discount == 0 {
+            conn.execute(
+                "ALTER TABLE orders ADD COLUMN discount INTEGER NOT NULL DEFAULT 0",
+                [],
+            )?;
+        }
+        let has_line_discount: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('order_lines') WHERE name = 'discount'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_line_discount == 0 {
+            conn.execute(
+                "ALTER TABLE order_lines ADD COLUMN discount REAL NOT NULL DEFAULT 0",
+                [],
+            )?;
         }
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
@@ -302,13 +326,14 @@ impl Db {
 
         tx.execute(
             "INSERT INTO orders (
-                id, provisional_number, status, subtotal, tax, total,
+                id, provisional_number, status, subtotal, discount, tax, total,
                 tendered, change, created_at
-            ) VALUES (?1, ?2, 'pending', ?3, ?4, ?5, ?6, ?7, ?8)",
+            ) VALUES (?1, ?2, 'pending', ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 id,
                 provisional_number,
                 request.subtotal,
+                request.discount,
                 request.tax,
                 request.total,
                 request.tendered,
@@ -320,8 +345,8 @@ impl Db {
             let mut line_stmt = tx.prepare(
                 "INSERT INTO order_lines (
                     order_id, product_id, name, qty, unit_price,
-                    tax_ids, subtotal, tax, total
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    tax_ids, discount, subtotal, tax, total
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             )?;
             for line in &request.lines {
                 line_stmt.execute(params![
@@ -331,6 +356,7 @@ impl Db {
                     line.qty,
                     line.unit_price,
                     serde_json::to_string(&line.tax_ids)?,
+                    line.discount,
                     line.subtotal,
                     line.tax,
                     line.total,
@@ -361,6 +387,7 @@ impl Db {
                 "qty": line.qty,
                 "unit_price": line.unit_price,
                 "tax_ids": line.tax_ids,
+                "discount": line.discount,
             })).collect::<Vec<_>>(),
             "payments": request.payments.iter().map(|payment| json!({
                 "payment_method_id": payment.payment_method_id,
@@ -370,6 +397,7 @@ impl Db {
             })).collect::<Vec<_>>(),
             "totals": {
                 "subtotal": request.subtotal,
+                "discount": request.discount,
                 "tax": request.tax,
                 "total": request.total,
             },
@@ -391,6 +419,7 @@ impl Db {
             provisional_number,
             status: "pending".to_string(),
             subtotal: request.subtotal,
+            discount: request.discount,
             tax: request.tax,
             total: request.total,
             tendered: request.tendered,
@@ -432,12 +461,13 @@ impl Db {
                 existing.ok_or_else(|| CommandError::new("NOT_FOUND", "Held order not found."))?;
             tx.execute(
                 "UPDATE orders
-                     SET subtotal = ?2, tax = ?3, total = ?4, cart_snapshot = ?5,
-                         tendered = 0, change = 0, sync_error = NULL
+                     SET subtotal = ?2, discount = ?3, tax = ?4, total = ?5,
+                         cart_snapshot = ?6, tendered = 0, change = 0, sync_error = NULL
                      WHERE id = ?1 AND status = 'held'",
                 params![
                     hold_id,
                     request.subtotal,
+                    request.discount,
                     request.tax,
                     request.total,
                     cart_snapshot,
@@ -464,13 +494,14 @@ impl Db {
             let provisional_number = format!("HLD-{outlet}-{device}-{date}-{sequence:04}");
             tx.execute(
                 "INSERT INTO orders (
-                        id, provisional_number, status, subtotal, tax, total,
+                        id, provisional_number, status, subtotal, discount, tax, total,
                         tendered, change, created_at, cart_snapshot
-                    ) VALUES (?1, ?2, 'held', ?3, ?4, ?5, 0, 0, ?6, ?7)",
+                    ) VALUES (?1, ?2, 'held', ?3, ?4, ?5, ?6, 0, 0, ?7, ?8)",
                 params![
                     id,
                     provisional_number,
                     request.subtotal,
+                    request.discount,
                     request.tax,
                     request.total,
                     created_at,
@@ -488,8 +519,8 @@ impl Db {
             let mut line_stmt = tx.prepare(
                 "INSERT INTO order_lines (
                     order_id, product_id, name, qty, unit_price,
-                    tax_ids, subtotal, tax, total
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    tax_ids, discount, subtotal, tax, total
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             )?;
             for line in &request.lines {
                 line_stmt.execute(params![
@@ -499,6 +530,7 @@ impl Db {
                     line.qty,
                     line.product.price,
                     serde_json::to_string(&line.product.tax_ids)?,
+                    line.discount,
                     line.subtotal,
                     line.tax,
                     line.total,
@@ -512,6 +544,7 @@ impl Db {
             provisional_number,
             status: "held".to_string(),
             subtotal: request.subtotal,
+            discount: request.discount,
             tax: request.tax,
             total: request.total,
             tendered: 0,
@@ -525,7 +558,7 @@ impl Db {
         let (order, snapshot) = conn
             .query_row(
                 "SELECT
-                    id, provisional_number, status, subtotal, tax, total,
+                    id, provisional_number, status, subtotal, discount, tax, total,
                     tendered, change, created_at, cart_snapshot
                  FROM orders WHERE id = ?1 AND status = 'held'",
                 [id],
@@ -536,13 +569,14 @@ impl Db {
                             provisional_number: row.get(1)?,
                             status: row.get(2)?,
                             subtotal: row.get(3)?,
-                            tax: row.get(4)?,
-                            total: row.get(5)?,
-                            tendered: row.get(6)?,
-                            change: row.get(7)?,
-                            created_at: row.get(8)?,
+                            discount: row.get(4)?,
+                            tax: row.get(5)?,
+                            total: row.get(6)?,
+                            tendered: row.get(7)?,
+                            change: row.get(8)?,
+                            created_at: row.get(9)?,
                         },
-                        row.get::<_, Option<String>>(9)?,
+                        row.get::<_, Option<String>>(10)?,
                     ))
                 },
             )
@@ -694,7 +728,7 @@ impl Db {
         let order = conn
             .query_row(
                 "SELECT
-                    id, provisional_number, status, subtotal, tax, total,
+                    id, provisional_number, status, subtotal, discount, tax, total,
                     tendered, change, created_at, server_name, sync_error,
                     server_reference
                  FROM orders WHERE id = ?1",
@@ -706,15 +740,16 @@ impl Db {
                             provisional_number: row.get(1)?,
                             status: row.get(2)?,
                             subtotal: row.get(3)?,
-                            tax: row.get(4)?,
-                            total: row.get(5)?,
-                            tendered: row.get(6)?,
-                            change: row.get(7)?,
-                            created_at: row.get(8)?,
+                            discount: row.get(4)?,
+                            tax: row.get(5)?,
+                            total: row.get(6)?,
+                            tendered: row.get(7)?,
+                            change: row.get(8)?,
+                            created_at: row.get(9)?,
                         },
-                        row.get::<_, Option<String>>(9)?,
                         row.get::<_, Option<String>>(10)?,
                         row.get::<_, Option<String>>(11)?,
+                        row.get::<_, Option<String>>(12)?,
                     ))
                 },
             )
@@ -722,7 +757,7 @@ impl Db {
             .ok_or_else(|| CommandError::new("NOT_FOUND", "Order not found."))?;
 
         let mut line_stmt = conn.prepare(
-            "SELECT product_id, name, qty, unit_price, tax_ids, subtotal, tax, total
+            "SELECT product_id, name, qty, unit_price, tax_ids, discount, subtotal, tax, total
              FROM order_lines WHERE order_id = ?1 ORDER BY rowid",
         )?;
         let line_rows = line_stmt.query_map([id], |row| {
@@ -733,9 +768,10 @@ impl Db {
                 qty: row.get(2)?,
                 unit_price: row.get(3)?,
                 tax_ids: serde_json::from_str(&tax_ids).unwrap_or_default(),
-                subtotal: row.get(5)?,
-                tax: row.get(6)?,
-                total: row.get(7)?,
+                discount: row.get(5)?,
+                subtotal: row.get(6)?,
+                tax: row.get(7)?,
+                total: row.get(8)?,
             })
         })?;
         let mut lines = Vec::new();
@@ -836,6 +872,7 @@ mod tests {
                 qty: 1.0,
                 unit_price: 2400000,
                 tax_ids: vec![5],
+                discount: 0.0,
                 subtotal: 2400000,
                 tax: 264000,
                 total: 2664000,
@@ -847,6 +884,7 @@ mod tests {
                 reference: None,
             }],
             subtotal: 2400000,
+            discount: 0,
             tax: 264000,
             total: 2664000,
             tendered: 3000000,
@@ -858,11 +896,13 @@ mod tests {
             lines: vec![HeldLine {
                 product: product(1, "Kopi Susu", 2400000),
                 qty: 1.0,
+                discount: 0.0,
                 subtotal: 2400000,
                 tax: 264000,
                 total: 2664000,
             }],
             subtotal: 2400000,
+            discount: 0,
             tax: 264000,
             total: 2664000,
         }

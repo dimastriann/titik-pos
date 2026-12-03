@@ -37,6 +37,7 @@ export function CartPanel({
   const increment = useCartStore((state) => state.increment);
   const decrement = useCartStore((state) => state.decrement);
   const remove = useCartStore((state) => state.remove);
+  const setDiscount = useCartStore((state) => state.setDiscount);
   const clear = useCartStore((state) => state.clear);
   const itemCount = cartTotals(lines).itemCount;
   const totals = calculateCartTotals(lines, currency.decimal_places);
@@ -73,7 +74,7 @@ export function CartPanel({
         <p className="empty">{strings.pos.emptyCart}</p>
       ) : (
         <ul className="cart-lines">
-          {lines.map(({ product, qty }) => (
+          {lines.map(({ product, qty, discount }) => (
             <li key={product.id} className="cart-line">
               <div className="cart-line-head">
                 <strong>{product.name}</strong>
@@ -107,10 +108,22 @@ export function CartPanel({
                 </div>
                 <strong>
                   {formatMoney(
-                    calculateLineTotals({ product, qty }, currency.decimal_places).total,
+                    calculateLineTotals({ product, qty, discount }, currency.decimal_places).total,
                     currency,
                   )}
                 </strong>
+              </div>
+              <div className="discount-control">
+                <span>{strings.pos.itemDiscount}</span>
+                <input
+                  aria-label={`${strings.pos.itemDiscount} ${product.name}`}
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value={discount}
+                  onChange={(event) => setDiscount(product.id, Number(event.target.value))}
+                />
               </div>
             </li>
           ))}
@@ -171,6 +184,12 @@ export function CartPanel({
           <span>{strings.pos.itemSubtotal}</span>
           <strong>{formatMoney(totals.subtotal, currency)}</strong>
         </div>
+        {totals.discount > 0 ? (
+          <div>
+            <span>{strings.pos.itemDiscount}</span>
+            <strong>-{formatMoney(totals.discount, currency)}</strong>
+          </div>
+        ) : null}
         <div>
           <span>{strings.pos.itemTax}</span>
           <strong>{formatMoney(totals.tax, currency)}</strong>

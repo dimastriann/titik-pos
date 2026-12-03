@@ -79,6 +79,8 @@ pub struct CheckoutLine {
     pub qty: f64,
     pub unit_price: i64,
     pub tax_ids: Vec<i64>,
+    #[serde(default)]
+    pub discount: f64,
     pub subtotal: i64,
     pub tax: i64,
     pub total: i64,
@@ -97,6 +99,8 @@ pub struct CheckoutRequest {
     pub lines: Vec<CheckoutLine>,
     pub payments: Vec<CheckoutPayment>,
     pub subtotal: i64,
+    #[serde(default)]
+    pub discount: i64,
     pub tax: i64,
     pub total: i64,
     pub tendered: i64,
@@ -106,6 +110,7 @@ pub struct CheckoutRequest {
 pub struct HeldLine {
     pub product: Product,
     pub qty: f64,
+    pub discount: f64,
     pub subtotal: i64,
     pub tax: i64,
     pub total: i64,
@@ -115,6 +120,7 @@ pub struct HeldLine {
 pub struct HoldOrderRequest {
     pub lines: Vec<HeldLine>,
     pub subtotal: i64,
+    pub discount: i64,
     pub tax: i64,
     pub total: i64,
 }
@@ -131,6 +137,7 @@ pub struct LocalOrder {
     pub provisional_number: String,
     pub status: String,
     pub subtotal: i64,
+    pub discount: i64,
     pub tax: i64,
     pub total: i64,
     pub tendered: i64,
@@ -167,6 +174,7 @@ pub struct OrderLineDetail {
     pub qty: f64,
     pub unit_price: i64,
     pub tax_ids: Vec<i64>,
+    pub discount: f64,
     pub subtotal: i64,
     pub tax: i64,
     pub total: i64,

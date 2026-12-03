@@ -56,11 +56,14 @@ export function ReceiptDialog({
           </div>
           <div className="r-dashed" />
 
-          {lines.map(({ product, qty }) => {
-            const total = calculateLineTotals({ product, qty }, currency.decimal_places);
+          {lines.map(({ product, qty, discount }) => {
+            const total = calculateLineTotals({ product, qty, discount }, currency.decimal_places);
             return (
               <div key={product.id} className="r-line">
-                <span className="nm">{product.name}</span>
+                <span className="nm">
+                  {product.name}
+                  {discount > 0 ? ` (-${discount}%)` : ""}
+                </span>
                 <span>
                   {qty} × {formatMoney(product.price, currency)}
                 </span>
@@ -75,6 +78,13 @@ export function ReceiptDialog({
             <span />
             <span>{formatMoney(order.subtotal, currency)}</span>
           </div>
+          {order.discount > 0 ? (
+            <div className="r-line">
+              <span className="nm">{strings.pos.itemDiscount}</span>
+              <span />
+              <span>-{formatMoney(order.discount, currency)}</span>
+            </div>
+          ) : null}
           <div className="r-line">
             <span className="nm">{strings.pos.itemTax}</span>
             <span />

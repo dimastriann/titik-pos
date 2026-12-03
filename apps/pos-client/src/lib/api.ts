@@ -75,6 +75,7 @@ export type CheckoutLine = {
   qty: number;
   unit_price: number;
   tax_ids: number[];
+  discount: number;
   subtotal: number;
   tax: number;
   total: number;
@@ -91,6 +92,7 @@ export type CheckoutRequest = {
   lines: CheckoutLine[];
   payments: CheckoutPayment[];
   subtotal: number;
+  discount: number;
   tax: number;
   total: number;
   tendered: number;
@@ -99,6 +101,7 @@ export type CheckoutRequest = {
 export type HeldLine = {
   product: Product;
   qty: number;
+  discount: number;
   subtotal: number;
   tax: number;
   total: number;
@@ -107,6 +110,7 @@ export type HeldLine = {
 export type HoldOrderRequest = {
   lines: HeldLine[];
   subtotal: number;
+  discount: number;
   tax: number;
   total: number;
 };
@@ -121,6 +125,7 @@ export type LocalOrder = {
   provisional_number: string;
   status: "held" | "pending" | "synced" | "needs_review";
   subtotal: number;
+  discount: number;
   tax: number;
   total: number;
   tendered: number;
@@ -201,6 +206,7 @@ export type OrderLineDetail = {
   qty: number;
   unit_price: number;
   tax_ids: number[];
+  discount: number;
   subtotal: number;
   tax: number;
   total: number;

@@ -188,14 +188,15 @@ export function PaymentDialog({
         .filter((payment) => payment.amount > 0);
 
       const request: CheckoutRequest = {
-        lines: lines.map(({ product, qty }) => {
-          const line = calculateLineTotals({ product, qty }, currency.decimal_places);
+        lines: lines.map(({ product, qty, discount }) => {
+          const line = calculateLineTotals({ product, qty, discount }, currency.decimal_places);
           return {
             product_id: product.id,
             name: product.name,
             qty,
             unit_price: product.price,
             tax_ids: product.tax_ids,
+            discount,
             subtotal: line.subtotal,
             tax: line.tax,
             total: line.total,
@@ -203,6 +204,7 @@ export function PaymentDialog({
         }),
         payments,
         subtotal: totals.subtotal,
+        discount: totals.discount,
         tax: totals.tax,
         total: totals.total,
         tendered: paidTotal,
@@ -297,14 +299,16 @@ export function PaymentDialog({
             <div className="section-title" style={{ marginTop: 18 }}>
               Rincian Pesanan
             </div>
-            {lines.map(({ product, qty }) => (
+            {lines.map(({ product, qty, discount }) => (
               <div key={product.id} className="mini-line">
                 <span>
                   {product.name} × {qty}
+                  {discount > 0 ? ` (-${discount}%)` : ""}
                 </span>
                 <b>
                   {formatMoney(
-                    calculateLineTotals({ product, qty }, currency.decimal_places).subtotal,
+                    calculateLineTotals({ product, qty, discount }, currency.decimal_places)
+                      .subtotal,
                     currency,
                   )}
                 </b>
@@ -449,15 +453,18 @@ export function PaymentDialog({
           </button>
         </div>
         <div className="pay-lines">
-          {lines.map(({ product, qty }) => (
+          {lines.map(({ product, qty, discount }) => (
             <div key={product.id} className="pay-line">
               <span>
                 <b>{product.name}</b>
-                <small>× {qty}</small>
+                <small>
+                  × {qty}
+                  {discount > 0 ? ` · -${discount}%` : ""}
+                </small>
               </span>
               <strong>
                 {formatMoney(
-                  calculateLineTotals({ product, qty }, currency.decimal_places).total,
+                  calculateLineTotals({ product, qty, discount }, currency.decimal_places).total,
                   currency,
                 )}
               </strong>
@@ -469,6 +476,12 @@ export function PaymentDialog({
             <span>{strings.pos.itemSubtotal}</span>
             <b>{formatMoney(totals.subtotal, currency)}</b>
           </div>
+          {totals.discount > 0 ? (
+            <div className="row">
+              <span>{strings.pos.itemDiscount}</span>
+              <b>-{formatMoney(totals.discount, currency)}</b>
+            </div>
+          ) : null}
           <div className="row">
             <span>{strings.pos.itemTax}</span>
             <b>{formatMoney(totals.tax, currency)}</b>

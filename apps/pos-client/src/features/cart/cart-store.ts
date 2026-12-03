@@ -5,6 +5,7 @@ import type { Product } from "../../lib/api";
 export type CartLine = {
   product: Product;
   qty: number;
+  discount: number;
 };
 
 type CartState = {
@@ -13,6 +14,7 @@ type CartState = {
   increment: (productId: number) => void;
   decrement: (productId: number) => void;
   remove: (productId: number) => void;
+  setDiscount: (productId: number, discount: number) => void;
   setLines: (lines: CartLine[]) => void;
   clear: () => void;
 };
@@ -23,7 +25,7 @@ export const useCartStore = create<CartState>((set) => ({
     set((state) => {
       const existing = state.lines.some((line) => line.product.id === product.id);
       if (!existing) {
-        return { lines: [...state.lines, { product, qty: 1 }] };
+        return { lines: [...state.lines, { product, qty: 1, discount: 0 }] };
       }
       return {
         lines: state.lines.map((line) =>
@@ -50,6 +52,14 @@ export const useCartStore = create<CartState>((set) => ({
     set((state) => ({
       lines: state.lines.filter((line) => line.product.id !== productId),
     })),
+  setDiscount: (productId, discount) =>
+    set((state) => ({
+      lines: state.lines.map((line) =>
+        line.product.id === productId
+          ? { ...line, discount: Math.min(Math.max(discount, 0), 100) }
+          : line,
+      ),
+    })),
   setLines: (lines) => set({ lines }),
   clear: () => set({ lines: [] }),
 }));
@@ -57,14 +67,19 @@ export const useCartStore = create<CartState>((set) => ({
 export type CartTotals = {
   itemCount: number;
   subtotal: number;
+  discount: number;
 };
 
 export function cartTotals(lines: CartLine[]): CartTotals {
   return lines.reduce<CartTotals>(
     (totals, line) => ({
       itemCount: totals.itemCount + line.qty,
-      subtotal: totals.subtotal + line.product.price * line.qty,
+      subtotal:
+        totals.subtotal +
+        Math.round(line.product.price * line.qty * (1 - (line.discount ?? 0) / 100)),
+      discount:
+        totals.discount + Math.round(line.product.price * line.qty * ((line.discount ?? 0) / 100)),
     }),
-    { itemCount: 0, subtotal: 0 },
+    { itemCount: 0, subtotal: 0, discount: 0 },
   );
 }
