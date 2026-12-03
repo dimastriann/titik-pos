@@ -198,6 +198,7 @@ export type OrderSummary = {
   server_name: string | null;
   server_reference: string | null;
   sync_error: string | null;
+  sync_error_code: string | null;
 };
 
 export type OrderLineDetail = {
@@ -226,6 +227,7 @@ export type OrderDetail = {
   server_name: string | null;
   server_reference: string | null;
   sync_error: string | null;
+  sync_error_code: string | null;
 };
 
 export type Health = {

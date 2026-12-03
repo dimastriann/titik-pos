@@ -141,6 +141,10 @@ const id = {
     reviewRetryAll: "Coba semua",
     reviewRetry: "Coba lagi",
     reviewNoError: "Odoo menolak order ini.",
+    reviewFixPrice: "Sinkronkan katalog lalu coba lagi.",
+    reviewFixStock: "Periksa stok produk lalu coba lagi.",
+    reviewFixSession: "Buka shift sebelum mencoba lagi.",
+    reviewFixGeneric: "Perbaiki masalah lalu coba lagi.",
   },
   common: {
     retry: "Coba lagi",
@@ -291,6 +295,10 @@ const en = {
     reviewRetryAll: "Retry all",
     reviewRetry: "Retry",
     reviewNoError: "Odoo rejected this order.",
+    reviewFixPrice: "Sync the catalog, then retry.",
+    reviewFixStock: "Check product stock, then retry.",
+    reviewFixSession: "Open a shift before retrying.",
+    reviewFixGeneric: "Fix the issue, then retry.",
   },
   common: {
     retry: "Retry",

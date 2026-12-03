@@ -34,6 +34,7 @@ const orders: OrderSummary[] = [
     server_name: "POS/0001",
     server_reference: "260-1-000001",
     sync_error: null,
+    sync_error_code: null,
   },
   {
     id: "order-2",
@@ -47,6 +48,7 @@ const orders: OrderSummary[] = [
     server_name: null,
     server_reference: null,
     sync_error: null,
+    sync_error_code: null,
   },
 ];
 
@@ -99,6 +101,7 @@ describe("OrdersScreen", () => {
         server_name: null,
         server_reference: null,
         sync_error: null,
+        sync_error_code: null,
       },
     ]);
     const onResumeOrder = vi.fn();

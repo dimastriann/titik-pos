@@ -22,7 +22,8 @@ const order: OrderSummary = {
   payment_method: "cash",
   server_name: null,
   server_reference: null,
-  sync_error: "VALIDATION: total mismatch",
+  sync_error: "PRICE_MISMATCH: order total mismatch",
+  sync_error_code: "PRICE_MISMATCH",
 };
 
 describe("NeedsReviewScreen", () => {
@@ -42,7 +43,8 @@ describe("NeedsReviewScreen", () => {
     );
 
     expect(screen.getByText("PRV-1-dev-20261203-0001")).toBeTruthy();
-    expect(screen.getByText("VALIDATION: total mismatch")).toBeTruthy();
+    expect(screen.getByText("PRICE_MISMATCH: order total mismatch")).toBeTruthy();
+    expect(screen.getByText("Sinkronkan katalog lalu coba lagi.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
     fireEvent.click(screen.getByRole("button", { name: "Coba semua" }));
     expect(onRetry).toHaveBeenCalledWith("order-1");

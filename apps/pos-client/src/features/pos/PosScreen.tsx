@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  backendHealth,
   clearDeviceSession,
   type DeviceSession,
   discardHeldOrder,
@@ -70,6 +71,12 @@ export function PosScreen({ session }: PosScreenProps) {
     queryKey: ["config"],
     queryFn: loadConfig,
     staleTime: 60_000,
+  });
+  const healthQuery = useQuery({
+    queryKey: ["health"],
+    queryFn: backendHealth,
+    refetchInterval: 15_000,
+    retry: false,
   });
   const productsQuery = useQuery({
     queryKey: ["products"],
@@ -215,7 +222,7 @@ export function PosScreen({ session }: PosScreenProps) {
 
   const products = productsQuery.data ?? [];
   const config = configQuery.data?.data;
-  const isOffline = configQuery.data?.source === "cache";
+  const isOffline = configQuery.data?.source === "cache" || healthQuery.isError;
   const taxIncomplete = products.some(
     (product) => product.tax_ids.length > 0 && product.taxes.length === 0,
   );

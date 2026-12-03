@@ -12,6 +12,23 @@ type NeedsReviewScreenProps = {
   onRetryAll: () => void;
 };
 
+function codeLabel(code: string | null): string {
+  return code ?? "ORDER_REJECTED";
+}
+
+function guidance(code: string | null): string {
+  if (code === "PRICE_MISMATCH") {
+    return strings.pos.reviewFixPrice;
+  }
+  if (code === "STOCK_BLOCKED") {
+    return strings.pos.reviewFixStock;
+  }
+  if (code === "SESSION_CLOSED") {
+    return strings.pos.reviewFixSession;
+  }
+  return strings.pos.reviewFixGeneric;
+}
+
 export function NeedsReviewScreen({
   orders,
   currency,
@@ -46,10 +63,12 @@ export function NeedsReviewScreen({
                 <div>
                   <strong>{order.provisional_number}</strong>
                   <span>{order.created_at}</span>
+                  <span className="order-status danger">{codeLabel(order.sync_error_code)}</span>
                 </div>
                 <b>{formatMoney(order.total, currency)}</b>
               </div>
               <p className="muted">{order.line_names || "-"}</p>
+              <p className="muted">{guidance(order.sync_error_code)}</p>
               <p className="error-box" role="alert">
                 {order.sync_error || strings.pos.reviewNoError}
               </p>
