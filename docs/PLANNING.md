@@ -648,8 +648,8 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 ### Phase 5 — Desktop Hardware & Packaging (≈2 weeks)
 
-- [ ] T5.1 Printer thermal (USB/serial/network) + cash drawer kick (ESC/POS byte stream + spool done; hardware adapter pending).
-- [ ] T5.2 Barcode scanner (HID/serial).
+- [ ] T5.1 Printer thermal (USB/serial/network) + cash drawer kick (spool + TCP 9100 network adapter and drawer command implemented; manual hardware test pending; USB/serial pending).
+- [ ] T5.2 Barcode scanner (HID/serial) (HID keyboard-wedge scan-to-cart implemented; serial pending; manual test pending).
 - [ ] T5.3 Customer display (optional).
 - [ ] T5.4 Auto-update, code signing, installer MSI/DMG/AppImage.
 
