@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   backendHealth,
+  type CustomerDisplayPayload,
   clearDeviceSession,
   type DeviceSession,
   discardHeldOrder,
@@ -236,9 +238,9 @@ export function PosScreen({ session }: PosScreenProps) {
     decimal_places: 2,
   };
 
-  useEffect(() => {
+  const displayPayload = useMemo<CustomerDisplayPayload>(() => {
     const totals = calculateCartTotals(cartLines, currency.decimal_places);
-    void updateCustomerDisplay({
+    return {
       lines: cartLines.map(({ product, qty }) => {
         const line = calculateLineTotals({ product, qty }, currency.decimal_places);
         return { name: product.name, qty, total: line.total };
@@ -250,8 +252,32 @@ export function PosScreen({ session }: PosScreenProps) {
       total: totals.total,
       outlet: config?.outlet.name ?? "TitikPOS",
       cashier: config?.user.name ?? "-",
-    }).catch(() => undefined);
+    };
   }, [cartLines, currency.decimal_places, config?.outlet.name, config?.user.name]);
+
+  useEffect(() => {
+    void updateCustomerDisplay(displayPayload).catch(() => undefined);
+  }, [displayPayload]);
+
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void listen("customer-display:ready", () => {
+      if (active) {
+        void updateCustomerDisplay(displayPayload).catch(() => undefined);
+      }
+    }).then((fn) => {
+      if (active) {
+        unlisten = fn;
+      } else {
+        fn();
+      }
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [displayPayload]);
 
   const filteredProducts = useMemo(() => {
     const needle = search.trim().toLowerCase();

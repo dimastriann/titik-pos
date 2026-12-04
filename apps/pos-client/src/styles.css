@@ -1700,6 +1700,19 @@ h2 {
   gap: 14px;
 }
 
+.setting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.setting-actions .checkout {
+  width: auto;
+  margin-top: 0;
+  padding: 11px 16px;
+}
+
 .language-row {
   display: flex;
   gap: 8px;

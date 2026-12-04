@@ -102,14 +102,14 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
                 <div className="setting-actions">
                   <button
                     type="button"
-                    className="primary"
+                    className="checkout"
                     onClick={() => void openCustomerDisplay()}
                   >
                     {strings.pos.displayOpen}
                   </button>
                   <button
                     type="button"
-                    className="soft"
+                    className="link-button"
                     onClick={() => void closeCustomerDisplay()}
                   >
                     {strings.pos.displayClose}
