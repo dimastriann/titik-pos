@@ -38,6 +38,8 @@ export function CartPanel({
   const decrement = useCartStore((state) => state.decrement);
   const remove = useCartStore((state) => state.remove);
   const setDiscount = useCartStore((state) => state.setDiscount);
+  const note = useCartStore((state) => state.note);
+  const setNote = useCartStore((state) => state.setNote);
   const clear = useCartStore((state) => state.clear);
   const itemCount = cartTotals(lines).itemCount;
   const totals = calculateCartTotals(lines, currency.decimal_places);
@@ -178,6 +180,17 @@ export function CartPanel({
           </ul>
         </div>
       ) : null}
+
+      <label className="cart-note">
+        <span>{strings.pos.orderNote}</span>
+        <textarea
+          aria-label={strings.pos.orderNote}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          rows={2}
+          placeholder={strings.pos.orderNotePlaceholder}
+        />
+      </label>
 
       <div className="cart-summary">
         <div>

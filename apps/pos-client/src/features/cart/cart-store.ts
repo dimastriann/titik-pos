@@ -10,17 +10,20 @@ export type CartLine = {
 
 type CartState = {
   lines: CartLine[];
+  note: string;
   add: (product: Product) => void;
   increment: (productId: number) => void;
   decrement: (productId: number) => void;
   remove: (productId: number) => void;
   setDiscount: (productId: number, discount: number) => void;
+  setNote: (note: string) => void;
   setLines: (lines: CartLine[]) => void;
   clear: () => void;
 };
 
 export const useCartStore = create<CartState>((set) => ({
   lines: [],
+  note: "",
   add: (product) =>
     set((state) => {
       const existing = state.lines.some((line) => line.product.id === product.id);
@@ -60,8 +63,9 @@ export const useCartStore = create<CartState>((set) => ({
           : line,
       ),
     })),
+  setNote: (note) => set({ note }),
   setLines: (lines) => set({ lines }),
-  clear: () => set({ lines: [] }),
+  clear: () => set({ lines: [], note: "" }),
 }));
 
 export type CartTotals = {

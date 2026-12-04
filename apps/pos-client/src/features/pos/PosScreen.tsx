@@ -58,6 +58,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const queryClient = useQueryClient();
   const addToCart = useCartStore((state) => state.add);
   const cartLines = useCartStore((state) => state.lines);
+  const note = useCartStore((state) => state.note);
   const clearCart = useCartStore((state) => state.clear);
   const [search, setSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
@@ -252,10 +253,11 @@ export function PosScreen({ session }: PosScreenProps) {
       payments: [],
       change: 0,
       state: "draft",
+      note,
       outlet: config?.outlet.name ?? "TitikPOS",
       cashier: config?.user.name ?? "-",
     };
-  }, [cartLines, currency.decimal_places, config?.outlet.name, config?.user.name]);
+  }, [cartLines, note, currency.decimal_places, config?.outlet.name, config?.user.name]);
 
   useEffect(() => {
     void setCustomerDisplayState(displayPayload).catch(() => undefined);
@@ -318,6 +320,7 @@ export function PosScreen({ session }: PosScreenProps) {
       discount: totals.discount,
       tax: totals.tax,
       total: totals.total,
+      note,
     };
     holdMutation.mutate({ request, orderId: activeHoldId });
   };
@@ -575,6 +578,7 @@ export function PosScreen({ session }: PosScreenProps) {
         <PaymentDialog
           currency={config.currency}
           lines={cartLines}
+          note={note}
           paymentMethods={config.payment_methods}
           holdOrderId={activeHoldId}
           onClose={() => setPaymentOpen(false)}

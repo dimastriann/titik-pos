@@ -16,6 +16,7 @@ import type { CartLine } from "../cart/cart-store";
 type PaymentDialogProps = {
   currency: Currency;
   lines: CartLine[];
+  note: string;
   paymentMethods: PaymentMethod[];
   holdOrderId?: string | null;
   onClose: () => void;
@@ -45,6 +46,7 @@ const methodCaption: Record<PaymentMethod["type"], string> = {
 export function PaymentDialog({
   currency,
   lines,
+  note,
   paymentMethods,
   holdOrderId = null,
   onClose,
@@ -208,6 +210,7 @@ export function PaymentDialog({
         tax: totals.tax,
         total: totals.total,
         tendered: paidTotal,
+        note,
       };
       const methodName = rows
         .map((row) => methodFor(row)?.name)

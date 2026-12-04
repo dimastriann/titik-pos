@@ -664,6 +664,26 @@ h2 {
   text-align: right;
 }
 
+.cart-note {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.cart-note textarea {
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fffafb;
+  color: var(--ink);
+  font-size: 11.5px;
+  resize: vertical;
+}
+
 .cart-summary {
   margin-top: 16px;
   padding-top: 14px;
@@ -2189,6 +2209,13 @@ h2 {
   color: var(--brand) !important;
   font-size: 20px;
   font-weight: 900;
+}
+
+.cd-note {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  color: var(--warn);
 }
 
 .cd-foot {

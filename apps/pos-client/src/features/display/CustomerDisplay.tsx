@@ -21,6 +21,7 @@ const emptyDisplay: CustomerDisplayPayload = {
   payments: [],
   change: 0,
   state: "draft",
+  note: "",
   outlet: "TitikPOS",
   cashier: "-",
 };
@@ -116,6 +117,12 @@ export function CustomerDisplay() {
                 <span>{strings.pos.displayTotal}</span>
                 <b>{formatMoney(display.total, currency)}</b>
               </div>
+              {display.note ? (
+                <div className="cd-note">
+                  <span>{strings.pos.orderNote}</span>
+                  <b>{display.note}</b>
+                </div>
+              ) : null}
             </div>
           </>
         )}

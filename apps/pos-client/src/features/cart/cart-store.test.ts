@@ -64,6 +64,11 @@ describe("cart store", () => {
     });
   });
 
+  it("sets an order note", () => {
+    useCartStore.getState().setNote("Less sugar");
+    expect(useCartStore.getState().note).toBe("Less sugar");
+  });
+
   it("sets a line discount", () => {
     const { add, setDiscount } = useCartStore.getState();
     add(coffee);

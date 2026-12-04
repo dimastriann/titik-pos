@@ -24,6 +24,7 @@ const order: OrderSummary = {
   server_reference: null,
   sync_error: "PRICE_MISMATCH: order total mismatch",
   sync_error_code: "PRICE_MISMATCH",
+  note: "",
 };
 
 describe("NeedsReviewScreen", () => {

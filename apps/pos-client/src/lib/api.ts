@@ -96,6 +96,7 @@ export type CheckoutRequest = {
   tax: number;
   total: number;
   tendered: number;
+  note: string;
 };
 
 export type HeldLine = {
@@ -113,6 +114,7 @@ export type HoldOrderRequest = {
   discount: number;
   tax: number;
   total: number;
+  note: string;
 };
 
 export type HeldOrder = {
@@ -131,6 +133,7 @@ export type LocalOrder = {
   tendered: number;
   change: number;
   created_at: string;
+  note: string;
 };
 
 export type SyncSummary = {
@@ -199,6 +202,7 @@ export type OrderSummary = {
   server_reference: string | null;
   sync_error: string | null;
   sync_error_code: string | null;
+  note: string;
 };
 
 export type OrderLineDetail = {
@@ -228,6 +232,7 @@ export type OrderDetail = {
   server_reference: string | null;
   sync_error: string | null;
   sync_error_code: string | null;
+  note: string;
 };
 
 export type Health = {
@@ -343,6 +348,7 @@ export type CustomerDisplayPayload = {
   payments: CustomerDisplayPayment[];
   change: number;
   state: "draft" | "paid";
+  note: string;
   outlet: string;
   cashier: string;
 };

@@ -146,6 +146,13 @@ export function OrderDetailScreen({
             <span />
             <span>{formatMoney(order.tax, currency)}</span>
           </div>
+          {order.note ? (
+            <div className="r-line">
+              <span className="nm">{strings.pos.orderNote}</span>
+              <span />
+              <span>{order.note}</span>
+            </div>
+          ) : null}
           <div className="r-dashed" />
           <div className="r-total">
             <span>{strings.pos.itemTotal.toUpperCase()}</span>

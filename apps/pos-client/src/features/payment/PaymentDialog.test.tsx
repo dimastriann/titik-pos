@@ -53,6 +53,7 @@ const order: LocalOrder = {
   tendered: 3000000,
   change: 336000,
   created_at: "2026-12-01 08:00:00",
+  note: "",
 };
 
 beforeEach(() => {
@@ -67,6 +68,7 @@ describe("PaymentDialog", () => {
       <PaymentDialog
         currency={currency}
         lines={[{ product, qty: 1, discount: 0 }]}
+        note=""
         paymentMethods={[{ id: 1, name: "Tunai", type: "cash" }]}
         onClose={vi.fn()}
         onPaid={onPaid}
@@ -107,6 +109,7 @@ describe("PaymentDialog", () => {
       <PaymentDialog
         currency={currency}
         lines={[{ product, qty: 1, discount: 0 }]}
+        note=""
         paymentMethods={[{ id: 1, name: "Tunai", type: "cash" }]}
         onClose={vi.fn()}
         onPaid={vi.fn()}
@@ -128,6 +131,7 @@ describe("PaymentDialog", () => {
       <PaymentDialog
         currency={currency}
         lines={[{ product, qty: 1, discount: 0 }]}
+        note=""
         paymentMethods={[
           { id: 1, name: "Tunai", type: "cash" },
           { id: 2, name: "Kartu", type: "bank" },

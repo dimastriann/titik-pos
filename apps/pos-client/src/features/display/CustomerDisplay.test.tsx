@@ -25,6 +25,7 @@ beforeEach(() => {
         payments: [],
         change: 0,
         state: "draft",
+        note: "",
         outlet: "Kopi Senja",
         cashier: "Dimas",
       });
@@ -60,6 +61,7 @@ describe("CustomerDisplay", () => {
           payments: [{ name: "Tunai", amount: 5328000 }],
           change: 0,
           state: "paid",
+          note: "",
           outlet: "Kopi Senja",
           cashier: "Dimas",
         });
