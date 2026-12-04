@@ -41,6 +41,8 @@ Tooling: Biome (TS/JS) and Ruff (Python).
 
 If a check is unavailable, document why in the commit/PR.
 
+Run checks **without** auto-fix flags before committing; auto-fix can hide errors that CI catches.
+
 ## When to split a commit
 
 - Different layer (Odoo vs client vs contract).

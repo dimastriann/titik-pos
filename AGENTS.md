@@ -54,6 +54,8 @@ Tooling: **Biome** for TypeScript/JavaScript, **Ruff** for Python (replacing ESL
 
 If a check is not yet available, state in the commit/PR why it could not be run.
 
+Run checks **without** auto-fix flags before committing (for example `pnpm exec biome check .`). Auto-fix runs can hide errors that CI will catch.
+
 ## Definition of Done
 
 - [ ] Behavior is implemented and tested.
