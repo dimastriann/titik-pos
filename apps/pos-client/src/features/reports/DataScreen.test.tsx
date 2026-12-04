@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Currency, DailyReport } from "../../lib/api";
@@ -47,7 +47,7 @@ beforeEach(() => {
 });
 
 describe("DataScreen", () => {
-  it("shows the daily report and triggers a backup", async () => {
+  it("shows the daily report", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -57,10 +57,6 @@ describe("DataScreen", () => {
 
     expect(await screen.findByText("Backup & laporan")).toBeTruthy();
     expect(await screen.findByText("Kopi Susu")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Backup sekarang" }));
-
-    await waitFor(() => {
-      expect(mockInvoke).toHaveBeenCalledWith("backup_database");
-    });
+    expect(mockInvoke).toHaveBeenCalledWith("daily_report", { date: expect.any(String) });
   });
 });

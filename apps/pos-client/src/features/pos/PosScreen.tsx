@@ -36,6 +36,7 @@ import { OrdersScreen } from "../orders/OrdersScreen";
 import { PaymentDialog } from "../payment/PaymentDialog";
 import { ReceiptDialog } from "../payment/ReceiptDialog";
 import { DataScreen } from "../reports/DataScreen";
+import { SettingsScreen } from "../settings/SettingsScreen";
 import { ShiftDialog } from "../shift/ShiftDialog";
 
 type PosScreenProps = {
@@ -58,7 +59,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const clearCart = useCartStore((state) => state.clear);
   const [search, setSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
-  const [screen, setScreen] = useState<"pos" | "orders" | "review" | "data">("pos");
+  const [screen, setScreen] = useState<"pos" | "orders" | "review" | "data" | "settings">("pos");
   const [orderDetailId, setOrderDetailId] = useState<string | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
@@ -373,7 +374,8 @@ export function PosScreen({ session }: PosScreenProps) {
         !shiftDialog &&
         !orderDetailId &&
         screen !== "review" &&
-        screen !== "data" ? (
+        screen !== "data" &&
+        screen !== "settings" ? (
           <div className="search">
             <span aria-hidden="true">⌕</span>
             <input
@@ -457,6 +459,19 @@ export function PosScreen({ session }: PosScreenProps) {
               }}
             >
               {strings.pos.dataNav}
+            </button>
+            <button
+              type="button"
+              className={`screen-nav-button ${screen === "settings" ? "active" : ""}`}
+              onClick={() => {
+                setScreen("settings");
+                setOrderDetailId(null);
+                setPaymentOpen(false);
+                setReceipt(null);
+                setShiftDialog(null);
+              }}
+            >
+              {strings.pos.settingsNav}
             </button>
           </div>
           <span className={`status-pill ${status}`}>
@@ -553,6 +568,11 @@ export function PosScreen({ session }: PosScreenProps) {
           onRetryAll={() =>
             retryReviewMutation.mutate((reviewQuery.data ?? []).map((order) => order.id))
           }
+        />
+      ) : screen === "settings" ? (
+        <SettingsScreen
+          deviceUuid={session.device_uuid}
+          onForgetDevice={() => logoutMutation.mutate()}
         />
       ) : screen === "data" ? (
         <DataScreen currency={currency} />
