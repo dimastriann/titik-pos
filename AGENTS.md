@@ -83,3 +83,4 @@ If a check is not yet available, state in the commit/PR why it could not be run.
 - 1 device = 1 `pos.config` = 1 `pos.session`.
 - Numbering: local provisional + Odoo legal numbers.
 - Details: [`docs/PLANNING.md`](docs/PLANNING.md).
+- Put logic where it is cheapest and safest to own: persistence, sync, money rules, and hardware belong in Rust/Tauri commands or the Odoo backend; React renders UI and keeps presentation state. Keep lightweight UI-only logic in React when that is genuinely simpler ? decide per case, not by dogma.

@@ -35,6 +35,7 @@ apps/pos-client/
 - Never block checkout on network. Print receipt after local commit.
 - Secrets/tokens in `stronghold`/OS keyring, never in JS/localStorage.
 - Hardware behind traits; provide mock implementations for dev/test.
+- Heavy/stateful logic (DB, sync, money, hardware) belongs in Rust commands; React sends intents and renders results. Use frontend logic only when it is clearly simpler.
 - Respect Tauri capabilities/permissions; keep CSP strict; no remote content.
 - Desktop/mobile differences behind `#[cfg(desktop)]` / `#[cfg(mobile)]`.
 

@@ -10,6 +10,7 @@ description: Rust backend work for TitikPOS — Axum, SQLx, Tokio, PostgreSQL, R
 - Target: `pos-core` service (future) or Rust BFF in front of Odoo.
 - Stack: **Axum 0.8**, **Tokio**, **SQLx 0.8**, **PostgreSQL 17**, Redis.
 - Contract-first: implementation follows `contract/openapi.yaml`.
+- Own domain/persistence/sync/hardware logic here instead of duplicating it in React, unless the logic is purely UI and simpler there.
 
 ## Structure
 

@@ -18,6 +18,7 @@ description: React 19 + TypeScript frontend work for TitikPOS — feature UI, Ta
 - `strict: true`; no `any` (use `unknown` + narrowing). No non-null `!` unless proven.
 - Feature folders: `features/catalog`, `features/cart`, `features/payment`, `features/sync`, etc.
 - Components render; business logic lives in hooks/services/domain modules.
+- Prefer Rust/backend for domain rules, persistence, sync, hardware, and money math when it is more optimal; React stays a thin renderer. Keep lightweight UI-only state/logic in React when it is genuinely simpler.
 - Server state via TanStack Query; local UI/cart via Zustand; never duplicate.
 - Money = integer minor units; format at the edge with `Intl.NumberFormat('id-ID')`.
 - Dates via `date-fns`/`time`; no ad-hoc parsing.
