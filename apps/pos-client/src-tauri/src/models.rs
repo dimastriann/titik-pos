@@ -213,6 +213,21 @@ pub struct PendingOrder {
     pub payload: String,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct LocalReturn {
+    pub id: String,
+    pub order_id: String,
+    pub reason: String,
+    pub status: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct PendingReturn {
+    pub id: String,
+    pub payload: String,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ShiftSession {
     pub id: i64,

@@ -217,6 +217,26 @@ impl ApiClient {
             .map_err(CommandError::from)
     }
 
+    pub async fn sync_returns(
+        &self,
+        device_token: &str,
+        returns: &[serde_json::Value],
+    ) -> Result<serde_json::Value, CommandError> {
+        let body = serde_json::json!({ "returns": returns });
+        let request = self
+            .client
+            .post(format!("{}/api/v1/sync/returns", self.base_url))
+            .bearer_auth(device_token)
+            .json(&body)
+            .build()?;
+        let response = self.send_with_retry(request).await?;
+        let response = self.ensure_success(response).await?;
+        response
+            .json::<serde_json::Value>()
+            .await
+            .map_err(CommandError::from)
+    }
+
     pub async fn shift_status(
         &self,
         device_token: &str,

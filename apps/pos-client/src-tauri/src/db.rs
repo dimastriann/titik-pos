@@ -8,8 +8,8 @@ use serde_json::json;
 
 use crate::error::CommandError;
 use crate::models::{
-    CheckoutRequest, HeldLine, HeldOrder, HoldOrderRequest, LocalOrder, OrderDetail,
-    OrderLineDetail, OrderPaymentDetail, OrderSummary, PendingOrder, Product,
+    CheckoutRequest, HeldLine, HeldOrder, HoldOrderRequest, LocalOrder, LocalReturn, OrderDetail,
+    OrderLineDetail, OrderPaymentDetail, OrderSummary, PendingOrder, PendingReturn, Product,
 };
 
 const SCHEMA: &str = r#"
@@ -76,6 +76,18 @@ CREATE TABLE IF NOT EXISTS outbox (
     payload TEXT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     last_error TEXT
+);
+CREATE TABLE IF NOT EXISTS returns (
+    id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    created_at TEXT NOT NULL,
+    server_order_id INTEGER,
+    server_name TEXT,
+    server_reference TEXT
 );
 "#;
 
@@ -760,6 +772,140 @@ impl Db {
         Ok(orders)
     }
 
+    pub fn create_return(
+        &self,
+        id: &str,
+        order_id: &str,
+        reason: &str,
+        created_at: &str,
+    ) -> Result<LocalReturn, CommandError> {
+        let mut conn = self.lock()?;
+        let tx = conn.transaction()?;
+        let status: Option<String> = tx
+            .query_row(
+                "SELECT status FROM orders WHERE id = ?1",
+                [order_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match status.as_deref() {
+            Some("synced") => {}
+            Some(_) => {
+                return Err(CommandError::new(
+                    "NOT_REFUNDABLE",
+                    "Only synced orders can be refunded.",
+                ));
+            }
+            None => {
+                return Err(CommandError::new("NOT_FOUND", "Order not found."));
+            }
+        }
+        let duplicate: bool = tx
+            .query_row(
+                "SELECT COUNT(*) FROM returns WHERE order_id = ?1 AND status != 'rejected'",
+                [order_id],
+                |row| row.get::<_, i64>(0),
+            )
+            .map(|count| count > 0)?;
+        if duplicate {
+            return Err(CommandError::new(
+                "DUPLICATE",
+                "A refund is already queued for this order.",
+            ));
+        }
+        tx.execute(
+            "INSERT INTO returns (id, order_id, reason, status, created_at)
+             VALUES (?1, ?2, ?3, 'pending', ?4)",
+            params![id, order_id, reason, created_at],
+        )?;
+        tx.commit()?;
+        Ok(LocalReturn {
+            id: id.to_string(),
+            order_id: order_id.to_string(),
+            reason: reason.to_string(),
+            status: "pending".to_string(),
+            created_at: created_at.to_string(),
+        })
+    }
+
+    pub fn pending_returns(&self) -> Result<Vec<PendingReturn>, CommandError> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT r.id, o.id, r.reason
+             FROM returns r
+             JOIN orders o ON o.id = r.order_id
+             WHERE r.status = 'pending'
+             ORDER BY r.created_at",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            let id: String = row.get(0)?;
+            let order_uuid: String = row.get(1)?;
+            let reason: String = row.get(2)?;
+            Ok(PendingReturn {
+                id: id.clone(),
+                payload: json!({ "id": id, "order_uuid": order_uuid, "reason": reason })
+                    .to_string(),
+            })
+        })?;
+        let mut returns = Vec::new();
+        for item in rows {
+            returns.push(item?);
+        }
+        Ok(returns)
+    }
+
+    pub fn mark_return_synced(
+        &self,
+        id: &str,
+        server_order_id: Option<i64>,
+        server_name: Option<&str>,
+        server_reference: Option<&str>,
+    ) -> Result<(), CommandError> {
+        let conn = self.lock()?;
+        conn.execute(
+            "UPDATE returns
+             SET status = 'synced', server_order_id = ?2, server_name = ?3,
+                 server_reference = ?4, last_error = NULL
+             WHERE id = ?1",
+            params![id, server_order_id, server_name, server_reference],
+        )?;
+        Ok(())
+    }
+
+    pub fn mark_return_error(&self, id: &str, error: &str) -> Result<(), CommandError> {
+        let conn = self.lock()?;
+        conn.execute(
+            "UPDATE returns SET attempts = attempts + 1, last_error = ?2 WHERE id = ?1",
+            params![id, error],
+        )?;
+        Ok(())
+    }
+
+    pub fn mark_return_rejected(&self, id: &str, error: &str) -> Result<(), CommandError> {
+        let conn = self.lock()?;
+        conn.execute(
+            "UPDATE returns SET status = 'needs_review', last_error = ?2 WHERE id = ?1",
+            params![id, error],
+        )?;
+        Ok(())
+    }
+
+    pub fn retry_return(&self, id: &str) -> Result<(), CommandError> {
+        let conn = self.lock()?;
+        let updated = conn.execute(
+            "UPDATE returns SET status = 'pending', last_error = NULL
+             WHERE id = ?1 AND status IN ('pending', 'needs_review')",
+            [id],
+        )?;
+        if updated == 0 {
+            return Err(CommandError::new(
+                "NOT_RETRYABLE",
+                "Refund cannot be retried.",
+            ));
+        }
+        Ok(())
+    }
+
     pub fn mark_order_synced(
         &self,
         id: &str,
@@ -1174,6 +1320,37 @@ mod tests {
         assert_eq!(report["order_count"], 1);
         assert_eq!(report["total"], 2664000);
         assert_eq!(report["payments"][0]["amount"], 2664000);
+    }
+
+    #[test]
+    fn queues_and_syncs_a_refund_request() {
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        db.create_order(
+            &checkout_request(),
+            "order-1",
+            "1",
+            "device-a",
+            "2026-12-01 08:00:00",
+            None,
+        )
+        .expect("create order");
+        db.mark_order_synced(
+            "order-1",
+            Some(42),
+            Some("TitikPOS Dev - 000010"),
+            Some("260-1-000010"),
+        )
+        .expect("mark synced");
+        let return_request = db
+            .create_return("return-1", "order-1", "Wrong item", "2026-12-01 09:00:00")
+            .expect("create return");
+        assert_eq!(return_request.status, "pending");
+        let pending = db.pending_returns().expect("pending returns");
+        assert_eq!(pending.len(), 1);
+        assert!(pending[0].payload.contains("order-1"));
+        db.mark_return_synced("return-1", Some(43), Some("REFUND"), Some("260-1-000011"))
+            .expect("mark return synced");
+        assert!(db.pending_returns().expect("pending returns").is_empty());
     }
 
     #[test]

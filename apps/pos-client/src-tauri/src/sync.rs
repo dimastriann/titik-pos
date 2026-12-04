@@ -181,6 +181,76 @@ pub async fn sync_pending_orders(
     })
 }
 
+pub async fn sync_pending_returns(
+    client: &ApiClient,
+    db: &Db,
+    device_token: &str,
+) -> Result<SyncSummary, CommandError> {
+    let db_handle = db.clone();
+    let pending_returns = blocking(move || db_handle.pending_returns()).await?;
+    let mut synced = 0usize;
+    let mut needs_review = 0usize;
+
+    for item in pending_returns {
+        let payload = serde_json::from_str::<Value>(&item.payload)?;
+        match client.sync_returns(device_token, &[payload]).await {
+            Ok(response) => {
+                let result = response["results"]
+                    .as_array()
+                    .and_then(|results| results.first());
+                let status = result
+                    .and_then(|entry| entry["status"].as_str())
+                    .unwrap_or("rejected");
+                if status == "accepted" || status == "duplicate" {
+                    let server_order_id =
+                        result.and_then(|entry| entry["server_order_id"].as_i64());
+                    let server_name = result
+                        .and_then(|entry| entry["server_name"].as_str())
+                        .map(str::to_string);
+                    let server_reference = result
+                        .and_then(|entry| entry["server_reference"].as_str())
+                        .map(str::to_string);
+                    let db_handle = db.clone();
+                    let id = item.id.clone();
+                    blocking(move || {
+                        db_handle.mark_return_synced(
+                            &id,
+                            server_order_id,
+                            server_name.as_deref(),
+                            server_reference.as_deref(),
+                        )
+                    })
+                    .await?;
+                    synced += 1;
+                } else {
+                    let message = result
+                        .and_then(|entry| entry["message"].as_str())
+                        .unwrap_or("Refund rejected.")
+                        .to_string();
+                    let db_handle = db.clone();
+                    let id = item.id.clone();
+                    blocking(move || db_handle.mark_return_rejected(&id, &message)).await?;
+                    needs_review += 1;
+                }
+            }
+            Err(err) => {
+                let db_handle = db.clone();
+                let id = item.id.clone();
+                let message = err.message.clone();
+                blocking(move || db_handle.mark_return_error(&id, &message)).await?;
+            }
+        }
+    }
+
+    let db_handle = db.clone();
+    let pending = blocking(move || db_handle.pending_returns()).await?.len();
+    Ok(SyncSummary {
+        synced,
+        needs_review,
+        pending,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;

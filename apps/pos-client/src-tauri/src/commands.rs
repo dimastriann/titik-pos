@@ -219,6 +219,38 @@ pub async fn void_order(order_id: String, db: State<'_, Db>) -> Result<(), Comma
     blocking(move || db.void_order(&order_id)).await
 }
 
+#[tauri::command]
+pub async fn request_refund(
+    order_id: String,
+    reason: Option<String>,
+    db: State<'_, Db>,
+) -> Result<crate::models::LocalReturn, CommandError> {
+    let db_handle = db.inner().clone();
+    let id = Uuid::now_v7().to_string();
+    let created_at = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    blocking(move || {
+        db_handle.create_return(
+            &id,
+            &order_id,
+            reason.as_deref().unwrap_or("").trim(),
+            &created_at,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn sync_pending_returns(db: State<'_, Db>) -> Result<SyncSummary, CommandError> {
+    let session = require_session()?;
+    sync::sync_pending_returns(&ApiClient::default(), db.inner(), &session.device_token).await
+}
+
+#[tauri::command]
+pub async fn retry_return(return_id: String, db: State<'_, Db>) -> Result<(), CommandError> {
+    let db = db.inner().clone();
+    blocking(move || db.retry_return(&return_id)).await
+}
+
 fn backups_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
     app.path()
         .app_data_dir()
