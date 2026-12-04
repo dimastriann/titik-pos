@@ -44,6 +44,9 @@ function statusLabel(status: OrderSummary["status"]): string {
   if (status === "held") {
     return strings.pos.ordersHeldStatus;
   }
+  if (status === "void") {
+    return strings.pos.ordersVoid;
+  }
   return strings.pos.ordersPendingStatus;
 }
 
@@ -157,6 +160,7 @@ export function OrdersScreen({ search, currency, onOpenOrder, onResumeOrder }: O
             ["pending", strings.pos.ordersPendingStatus],
             ["needs_review", strings.pos.ordersReview],
             ["held", strings.pos.ordersHeldStatus],
+            ["void", strings.pos.ordersVoidStatus],
           ] as const
         ).map(([value, label]) => (
           <button
@@ -241,7 +245,9 @@ export function OrdersScreen({ search, currency, onOpenOrder, onResumeOrder }: O
                             ? "danger"
                             : order.status === "held"
                               ? "held"
-                              : "warn"
+                              : order.status === "void"
+                                ? "danger"
+                                : "warn"
                       }`}
                     >
                       {statusLabel(order.status)}

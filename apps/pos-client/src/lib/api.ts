@@ -125,7 +125,7 @@ export type HeldOrder = {
 export type LocalOrder = {
   id: string;
   provisional_number: string;
-  status: "held" | "pending" | "synced" | "needs_review";
+  status: "held" | "pending" | "synced" | "needs_review" | "void";
   subtotal: number;
   discount: number;
   tax: number;
@@ -192,7 +192,7 @@ export type ShiftClosingCount = {
 export type OrderSummary = {
   id: string;
   provisional_number: string;
-  status: "held" | "pending" | "synced" | "needs_review";
+  status: "held" | "pending" | "synced" | "needs_review" | "void";
   total: number;
   created_at: string;
   item_count: number;
@@ -325,6 +325,10 @@ export function getOrderDetail(orderId: string): Promise<OrderDetail> {
 
 export function retryOrder(orderId: string): Promise<void> {
   return invoke<void>("retry_order", { orderId });
+}
+
+export function voidOrder(orderId: string): Promise<void> {
+  return invoke<void>("void_order", { orderId });
 }
 
 export type CustomerDisplayLine = {

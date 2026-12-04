@@ -7,6 +7,7 @@ import {
   printReceipt,
   retryOrder,
   syncPendingOrders,
+  voidOrder,
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { formatMoney } from "../../lib/money";
@@ -40,6 +41,9 @@ function statusLabel(status: string): string {
   if (status === "held") {
     return strings.pos.ordersHeldStatus;
   }
+  if (status === "void") {
+    return strings.pos.orderDetailVoided;
+  }
   return strings.pos.ordersPendingStatus;
 }
 
@@ -66,6 +70,18 @@ export function OrderDetailScreen({
       await queryClient.invalidateQueries({ queryKey: ["order", orderId] });
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
       await queryClient.invalidateQueries({ queryKey: ["pendingOrders"] });
+    },
+  });
+  const voidMutation = useMutation({
+    mutationFn: () => voidOrder(orderId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["order", orderId] }),
+        queryClient.invalidateQueries({ queryKey: ["orders"] }),
+        queryClient.invalidateQueries({ queryKey: ["pendingOrders"] }),
+        queryClient.invalidateQueries({ queryKey: ["heldOrders"] }),
+        queryClient.invalidateQueries({ queryKey: ["reviewOrders"] }),
+      ]);
     },
   });
 
@@ -95,6 +111,7 @@ export function OrderDetailScreen({
   const detail = detailQuery.data;
   const order = detail.order;
   const canRetry = order.status === "pending" || order.status === "needs_review";
+  const canVoid = order.status === "held" || canRetry;
 
   return (
     <section className="receipt-screen">
@@ -198,7 +215,9 @@ export function OrderDetailScreen({
                       ? "danger"
                       : order.status === "held"
                         ? "held"
-                        : "warn"
+                        : order.status === "void"
+                          ? "danger"
+                          : "warn"
                 }
               >
                 {statusLabel(order.status)}
@@ -243,6 +262,21 @@ export function OrderDetailScreen({
                 disabled={retryMutation.isPending}
               >
                 {retryMutation.isPending ? strings.pos.processing : strings.pos.orderDetailRetry}
+              </button>
+            ) : null}
+            {voidMutation.error ? (
+              <p className="error-box" role="alert">
+                {toApiError(voidMutation.error).message}
+              </p>
+            ) : null}
+            {canVoid ? (
+              <button
+                type="button"
+                className="link-button danger"
+                onClick={() => voidMutation.mutate()}
+                disabled={voidMutation.isPending}
+              >
+                {voidMutation.isPending ? strings.pos.processing : strings.pos.orderDetailVoid}
               </button>
             ) : null}
             <button
