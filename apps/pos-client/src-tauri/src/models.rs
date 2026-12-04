@@ -226,6 +226,12 @@ pub struct CustomerDisplayLine {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomerDisplayPayment {
+    pub name: String,
+    pub amount: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CustomerDisplayPayload {
     pub lines: Vec<CustomerDisplayLine>,
     pub item_count: i64,
@@ -233,6 +239,9 @@ pub struct CustomerDisplayPayload {
     pub discount: i64,
     pub tax: i64,
     pub total: i64,
+    pub payments: Vec<CustomerDisplayPayment>,
+    pub change: i64,
+    pub state: String,
     pub outlet: String,
     pub cashier: String,
 }
