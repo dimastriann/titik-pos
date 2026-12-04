@@ -219,6 +219,25 @@ pub struct ShiftSession {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomerDisplayLine {
+    pub name: String,
+    pub qty: f64,
+    pub total: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomerDisplayPayload {
+    pub lines: Vec<CustomerDisplayLine>,
+    pub item_count: i64,
+    pub subtotal: i64,
+    pub discount: i64,
+    pub tax: i64,
+    pub total: i64,
+    pub outlet: String,
+    pub cashier: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PrinterProfile {
     pub kind: String,
     pub host: String,
