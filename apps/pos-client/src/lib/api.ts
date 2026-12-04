@@ -322,6 +322,13 @@ export function retryOrder(orderId: string): Promise<void> {
   return invoke<void>("retry_order", { orderId });
 }
 
+export type PrinterProfile = {
+  kind: "spool" | "network";
+  host: string;
+  port: number;
+  drawer_kick: boolean;
+};
+
 export type BackupFile = {
   name: string;
   path: string;
@@ -354,6 +361,14 @@ export type DailyReport = {
 
 export function printReceipt(orderId: string): Promise<string> {
   return invoke<string>("print_receipt", { orderId });
+}
+
+export function getPrinterProfile(): Promise<PrinterProfile> {
+  return invoke<PrinterProfile>("get_printer_profile");
+}
+
+export function setPrinterProfile(profile: PrinterProfile): Promise<void> {
+  return invoke<void>("set_printer_profile", { profile });
 }
 
 export function backupDatabase(): Promise<string> {

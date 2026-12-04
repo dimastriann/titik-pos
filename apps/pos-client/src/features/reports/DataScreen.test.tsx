@@ -39,6 +39,9 @@ beforeEach(() => {
     if (command === "daily_report") {
       return Promise.resolve(report);
     }
+    if (command === "get_printer_profile") {
+      return Promise.resolve({ kind: "spool", host: "", port: 9100, drawer_kick: false });
+    }
     return Promise.resolve(null);
   });
 });

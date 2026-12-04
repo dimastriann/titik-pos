@@ -393,6 +393,13 @@ export function PosScreen({ session }: PosScreenProps) {
               aria-label={
                 screen === "orders" ? strings.pos.ordersSearchPlaceholder : strings.pos.searchLabel
               }
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && screen === "pos" && filteredProducts.length === 1) {
+                  event.preventDefault();
+                  addToCart(filteredProducts[0]);
+                  setSearch("");
+                }
+              }}
             />
             <span className="kbd">{screen === "orders" ? "F3" : "F2"}</span>
           </div>
