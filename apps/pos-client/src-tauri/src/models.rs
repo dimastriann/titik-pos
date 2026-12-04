@@ -218,6 +218,25 @@ pub struct ShiftSession {
     pub suggested_cash: Option<i64>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PrinterProfile {
+    pub kind: String,
+    pub host: String,
+    pub port: u16,
+    pub drawer_kick: bool,
+}
+
+impl Default for PrinterProfile {
+    fn default() -> Self {
+        Self {
+            kind: "spool".to_string(),
+            host: String::new(),
+            port: 9100,
+            drawer_kick: false,
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct BackupFile {
     pub name: String,

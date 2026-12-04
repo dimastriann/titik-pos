@@ -12,6 +12,7 @@ pub struct ReceiptData<'a> {
     pub server_reference: Option<&'a str>,
     pub outlet: &'a str,
     pub cashier: &'a str,
+    pub drawer_kick: bool,
 }
 
 fn ascii(value: &str) -> String {
@@ -127,6 +128,9 @@ pub fn build_receipt(data: &ReceiptData<'_>) -> Vec<u8> {
         push_line(&mut out, "Provisional - legal number after sync");
     }
     push_line(&mut out, "Thank you!");
+    if data.drawer_kick {
+        out.extend_from_slice(&[ESC, b'p', 0, 25, 255]);
+    }
     out.extend_from_slice(b"\n\n\n");
     out.extend_from_slice(&[GS, b'V', b'B', 0]);
     out
@@ -163,6 +167,7 @@ mod tests {
             server_reference: Some("260-1-000010"),
             outlet: "Kopi Senja",
             cashier: "Dimas",
+            drawer_kick: false,
         });
 
         assert_eq!(&bytes[..2], &[ESC, b'@']);
@@ -172,5 +177,23 @@ mod tests {
         assert!(text.contains("260-1-000010"));
         assert!(text.contains("TOTAL"));
         assert!(text.contains("26640.00"));
+    }
+
+    #[test]
+    fn includes_drawer_kick_when_enabled() {
+        let order = order();
+        let bytes = build_receipt(&ReceiptData {
+            order: &order,
+            lines: &[],
+            payments: &[],
+            server_name: None,
+            server_reference: None,
+            outlet: "Kopi Senja",
+            cashier: "Dimas",
+            drawer_kick: true,
+        });
+        assert!(bytes
+            .windows(5)
+            .any(|window| window == [ESC, b'p', 0, 25, 255]));
     }
 }

@@ -1,4 +1,7 @@
+use std::io::Write;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
+use std::time::Duration;
 
 use chrono::Utc;
 use serde_json::Value;
@@ -11,8 +14,8 @@ use crate::error::CommandError;
 use crate::escpos::{self, ReceiptData};
 use crate::models::{
     BackupFile, CatalogSyncResult, CheckoutRequest, ConfigEnvelope, DeviceSession, HeldOrder,
-    HoldOrderRequest, LocalOrder, OrderDetail, OrderSummary, Product, ShiftStatusResponse,
-    StoredSession, SyncSummary,
+    HoldOrderRequest, LocalOrder, OrderDetail, OrderSummary, PrinterProfile, Product,
+    ShiftStatusResponse, StoredSession, SyncSummary,
 };
 use crate::secrets;
 use crate::sync;
@@ -217,6 +220,41 @@ fn backups_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
         .map_err(|err| CommandError::new("BACKUP", err.to_string()))
 }
 
+fn printer_profile(db: &Db) -> PrinterProfile {
+    db.get_meta("printer_profile")
+        .ok()
+        .flatten()
+        .and_then(|raw| serde_json::from_str::<PrinterProfile>(&raw).ok())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn get_printer_profile(db: State<'_, Db>) -> Result<PrinterProfile, CommandError> {
+    let db_handle = db.inner().clone();
+    blocking(move || Ok(printer_profile(&db_handle))).await
+}
+
+#[tauri::command]
+pub async fn set_printer_profile(
+    profile: PrinterProfile,
+    db: State<'_, Db>,
+) -> Result<(), CommandError> {
+    if profile.kind != "spool" && profile.kind != "network" {
+        return Err(CommandError::new("VALIDATION", "Invalid printer kind."));
+    }
+    if profile.kind == "network" && profile.host.trim().is_empty() {
+        return Err(CommandError::new("VALIDATION", "Printer host is required."));
+    }
+    let db_handle = db.inner().clone();
+    blocking(move || {
+        db_handle.set_meta(
+            "printer_profile",
+            &serde_json::to_string(&profile).unwrap_or_default(),
+        )
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn backup_database(db: State<'_, Db>, app: AppHandle) -> Result<String, CommandError> {
     let dir = backups_dir(&app)?;
@@ -283,6 +321,7 @@ pub async fn print_receipt(
     app: AppHandle,
 ) -> Result<String, CommandError> {
     let db_handle = db.inner().clone();
+    let profile = printer_profile(&db_handle);
     let meta = db_handle
         .get_meta(sync::CONFIG_KEY)
         .unwrap_or_default()
@@ -299,7 +338,22 @@ pub async fn print_receipt(
         server_reference: detail.server_reference.as_deref(),
         outlet,
         cashier,
+        drawer_kick: profile.drawer_kick,
     });
+    if profile.kind == "network" {
+        let address = format!("{}:{}", profile.host, profile.port);
+        let socket = address
+            .to_socket_addrs()
+            .map_err(|err| CommandError::new("PRINT", err.to_string()))?
+            .next()
+            .ok_or_else(|| CommandError::new("PRINT", "Printer host could not be resolved."))?;
+        let mut stream = TcpStream::connect_timeout(&socket, Duration::from_secs(2))
+            .map_err(|err| CommandError::new("PRINT", err.to_string()))?;
+        stream
+            .write_all(&bytes)
+            .map_err(|err| CommandError::new("PRINT", err.to_string()))?;
+        return Ok(format!("tcp://{}", address));
+    }
     let dir = app
         .path()
         .app_data_dir()

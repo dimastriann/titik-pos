@@ -44,6 +44,8 @@ pub fn run() {
             commands::get_order_detail,
             commands::retry_order,
             commands::print_receipt,
+            commands::get_printer_profile,
+            commands::set_printer_profile,
             commands::backup_database,
             commands::list_backups,
             commands::restore_backup,
