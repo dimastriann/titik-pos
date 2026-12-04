@@ -231,6 +231,7 @@ fn default_customer_display() -> CustomerDisplayPayload {
         payments: Vec::new(),
         change: 0,
         state: "draft".to_string(),
+        note: String::new(),
         outlet: "TitikPOS".to_string(),
         cashier: "-".to_string(),
     }

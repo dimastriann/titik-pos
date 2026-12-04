@@ -137,6 +137,7 @@ def _build_order(env, device, order):
         "amount_total": odoo_total,
         "state": "paid",
         "to_invoice": bool(order.get("to_invoice", False)),
+        "general_customer_note": order.get("note") or False,
         "lines": lines,
         "payment_ids": payment_commands,
     }

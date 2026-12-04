@@ -153,6 +153,7 @@ mod tests {
             tendered: 3000000,
             change: 336000,
             created_at: "2026-12-03 08:00:00".to_string(),
+            note: String::new(),
         }
     }
 

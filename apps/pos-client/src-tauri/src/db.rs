@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS orders (
     server_reference TEXT,
     sync_error TEXT,
     sync_error_code TEXT,
-    cart_snapshot TEXT
+    cart_snapshot TEXT,
+    note TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS order_lines (
     order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
@@ -158,6 +159,17 @@ impl Db {
         if has_line_discount == 0 {
             conn.execute(
                 "ALTER TABLE order_lines ADD COLUMN discount REAL NOT NULL DEFAULT 0",
+                [],
+            )?;
+        }
+        let has_note: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'note'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_note == 0 {
+            conn.execute(
+                "ALTER TABLE orders ADD COLUMN note TEXT NOT NULL DEFAULT ''",
                 [],
             )?;
         }
@@ -446,8 +458,8 @@ impl Db {
         tx.execute(
             "INSERT INTO orders (
                 id, provisional_number, status, subtotal, discount, tax, total,
-                tendered, change, created_at
-            ) VALUES (?1, ?2, 'pending', ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                tendered, change, created_at, note
+            ) VALUES (?1, ?2, 'pending', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 id,
                 provisional_number,
@@ -458,6 +470,7 @@ impl Db {
                 request.tendered,
                 change,
                 created_at,
+                request.note,
             ],
         )?;
         {
@@ -520,6 +533,7 @@ impl Db {
                 "tax": request.tax,
                 "total": request.total,
             },
+            "note": request.note,
         });
         tx.execute(
             "INSERT INTO outbox (order_id, payload) VALUES (?1, ?2)",
@@ -544,6 +558,7 @@ impl Db {
             tendered: request.tendered,
             change,
             created_at: created_at.to_string(),
+            note: request.note.clone(),
         })
     }
 
@@ -580,9 +595,10 @@ impl Db {
                 existing.ok_or_else(|| CommandError::new("NOT_FOUND", "Held order not found."))?;
             tx.execute(
                 "UPDATE orders
-                     SET subtotal = ?2, discount = ?3, tax = ?4, total = ?5,
-                         cart_snapshot = ?6, tendered = 0, change = 0, sync_error = NULL
-                     WHERE id = ?1 AND status = 'held'",
+                    SET subtotal = ?2, discount = ?3, tax = ?4, total = ?5,
+                        cart_snapshot = ?6, note = ?7,
+                        tendered = 0, change = 0, sync_error = NULL
+                    WHERE id = ?1 AND status = 'held'",
                 params![
                     hold_id,
                     request.subtotal,
@@ -590,6 +606,7 @@ impl Db {
                     request.tax,
                     request.total,
                     cart_snapshot,
+                    request.note,
                 ],
             )?;
             (hold_id.to_string(), provisional_number, order_created_at)
@@ -614,8 +631,8 @@ impl Db {
             tx.execute(
                 "INSERT INTO orders (
                         id, provisional_number, status, subtotal, discount, tax, total,
-                        tendered, change, created_at, cart_snapshot
-                    ) VALUES (?1, ?2, 'held', ?3, ?4, ?5, ?6, 0, 0, ?7, ?8)",
+                        tendered, change, created_at, cart_snapshot, note
+                    ) VALUES (?1, ?2, 'held', ?3, ?4, ?5, ?6, 0, 0, ?7, ?8, ?9)",
                 params![
                     id,
                     provisional_number,
@@ -625,6 +642,7 @@ impl Db {
                     request.total,
                     created_at,
                     cart_snapshot,
+                    request.note,
                 ],
             )?;
             (id.to_string(), provisional_number, created_at.to_string())
@@ -669,6 +687,7 @@ impl Db {
             tendered: 0,
             change: 0,
             created_at: order_created_at,
+            note: request.note.clone(),
         })
     }
 
@@ -678,7 +697,7 @@ impl Db {
             .query_row(
                 "SELECT
                     id, provisional_number, status, subtotal, discount, tax, total,
-                    tendered, change, created_at, cart_snapshot
+                    tendered, change, created_at, cart_snapshot, note
                  FROM orders WHERE id = ?1 AND status = 'held'",
                 [id],
                 |row| {
@@ -694,6 +713,7 @@ impl Db {
                             tendered: row.get(7)?,
                             change: row.get(8)?,
                             created_at: row.get(9)?,
+                            note: row.get(11)?,
                         },
                         row.get::<_, Option<String>>(10)?,
                     ))
@@ -835,7 +855,8 @@ impl Db {
                 o.server_name,
                 o.server_reference,
                 o.sync_error,
-                o.sync_error_code
+                o.sync_error_code,
+                o.note
              FROM orders o
              ORDER BY o.created_at DESC",
         )?;
@@ -853,6 +874,7 @@ impl Db {
                 server_reference: row.get(9)?,
                 sync_error: row.get(10)?,
                 sync_error_code: row.get(11)?,
+                note: row.get(12)?,
             })
         })?;
         let mut orders = Vec::new();
@@ -869,7 +891,7 @@ impl Db {
                 "SELECT
                     id, provisional_number, status, subtotal, discount, tax, total,
                     tendered, change, created_at, server_name, sync_error,
-                    server_reference, sync_error_code
+                    server_reference, sync_error_code, note
                  FROM orders WHERE id = ?1",
                 [id],
                 |row| {
@@ -885,11 +907,13 @@ impl Db {
                             tendered: row.get(7)?,
                             change: row.get(8)?,
                             created_at: row.get(9)?,
+                            note: row.get(14)?,
                         },
                         row.get::<_, Option<String>>(10)?,
                         row.get::<_, Option<String>>(11)?,
                         row.get::<_, Option<String>>(12)?,
                         row.get::<_, Option<String>>(13)?,
+                        row.get::<_, String>(14)?,
                     ))
                 },
             )
@@ -944,6 +968,7 @@ impl Db {
             server_reference: order.3,
             sync_error: order.2,
             sync_error_code: order.4,
+            note: order.5,
         })
     }
 
@@ -1029,6 +1054,7 @@ mod tests {
             tax: 264000,
             total: 2664000,
             tendered: 3000000,
+            note: String::new(),
         }
     }
 
@@ -1046,6 +1072,7 @@ mod tests {
             discount: 0,
             tax: 264000,
             total: 2664000,
+            note: String::new(),
         }
     }
 

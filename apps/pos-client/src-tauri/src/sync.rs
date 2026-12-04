@@ -215,6 +215,7 @@ mod tests {
             tax: 264000,
             total: 2664000,
             tendered: 3000000,
+            note: String::new(),
         }
     }
 

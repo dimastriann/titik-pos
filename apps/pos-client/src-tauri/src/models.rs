@@ -104,6 +104,8 @@ pub struct CheckoutRequest {
     pub tax: i64,
     pub total: i64,
     pub tendered: i64,
+    #[serde(default)]
+    pub note: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -123,6 +125,8 @@ pub struct HoldOrderRequest {
     pub discount: i64,
     pub tax: i64,
     pub total: i64,
+    #[serde(default)]
+    pub note: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -143,6 +147,7 @@ pub struct LocalOrder {
     pub tendered: i64,
     pub change: i64,
     pub created_at: String,
+    pub note: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -166,6 +171,7 @@ pub struct OrderSummary {
     pub server_reference: Option<String>,
     pub sync_error: Option<String>,
     pub sync_error_code: Option<String>,
+    pub note: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -198,6 +204,7 @@ pub struct OrderDetail {
     pub server_reference: Option<String>,
     pub sync_error: Option<String>,
     pub sync_error_code: Option<String>,
+    pub note: String,
 }
 
 #[derive(Debug, Clone)]
@@ -242,6 +249,7 @@ pub struct CustomerDisplayPayload {
     pub payments: Vec<CustomerDisplayPayment>,
     pub change: i64,
     pub state: String,
+    pub note: String,
     pub outlet: String,
     pub cashier: String,
 }

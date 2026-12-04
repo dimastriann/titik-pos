@@ -361,6 +361,7 @@ class TestPosSyncApi(HttpCase):
                         "tax": 0,
                         "total": discounted,
                     },
+                    "note": "Less sugar",
                 }
             ]
         }
@@ -376,6 +377,7 @@ class TestPosSyncApi(HttpCase):
         saved = self.env["pos.order"].search([("uuid", "=", payload["orders"][0]["id"])], limit=1)
         self.assertEqual(saved.amount_total, 9000.0)
         self.assertEqual(saved.lines[0].discount, 10.0)
+        self.assertEqual(saved.general_customer_note, "Less sugar")
 
     def test_order_total_mismatch_is_rejected_without_creating_order(self):
         pair = self._pair()
