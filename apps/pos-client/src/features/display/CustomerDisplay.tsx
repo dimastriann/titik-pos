@@ -59,8 +59,8 @@ export function CustomerDisplay() {
             <h1>{strings.pos.displayPaid}</h1>
             <div className="cd-paid-amount">{formatMoney(display.total, currency)}</div>
             <div className="cd-totals">
-              {display.payments.map((payment, index) => (
-                <div key={`${payment.name}-${index}`}>
+              {display.payments.map((payment) => (
+                <div key={payment.name}>
                   <span>
                     {strings.pos.displayMethod}: {payment.name}
                   </span>
@@ -88,8 +88,8 @@ export function CustomerDisplay() {
               <p className="cd-empty">{strings.pos.displayEmpty}</p>
             ) : (
               <div className="cd-items">
-                {display.lines.map((line, index) => (
-                  <div className="cd-item" key={`${line.name}-${index}`}>
+                {display.lines.map((line) => (
+                  <div className="cd-item" key={`${line.name}-${line.qty}-${line.total}`}>
                     <span>{line.name}</span>
                     <b>× {line.qty}</b>
                     <strong>{formatMoney(line.total, currency)}</strong>
