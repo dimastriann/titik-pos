@@ -43,6 +43,7 @@ pub fn run() {
             commands::list_orders,
             commands::get_order_detail,
             commands::retry_order,
+            commands::void_order,
             commands::print_receipt,
             commands::get_printer_profile,
             commands::set_printer_profile,

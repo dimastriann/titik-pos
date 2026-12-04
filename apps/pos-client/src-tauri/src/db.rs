@@ -972,6 +972,26 @@ impl Db {
         })
     }
 
+    pub fn void_order(&self, id: &str) -> Result<(), CommandError> {
+        let mut conn = self.lock()?;
+        let tx = conn.transaction()?;
+        let updated = tx.execute(
+            "UPDATE orders
+             SET status = 'void', sync_error = NULL, sync_error_code = NULL
+             WHERE id = ?1 AND status IN ('held', 'pending', 'needs_review')",
+            [id],
+        )?;
+        if updated == 0 {
+            return Err(CommandError::new(
+                "NOT_VOIDABLE",
+                "Only unpaid or unsynced orders can be voided.",
+            ));
+        }
+        tx.execute("DELETE FROM outbox WHERE order_id = ?1", [id])?;
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn retry_order(&self, id: &str) -> Result<(), CommandError> {
         let conn = self.lock()?;
         let outbox_exists: bool = conn
@@ -1154,6 +1174,28 @@ mod tests {
         assert_eq!(report["order_count"], 1);
         assert_eq!(report["total"], 2664000);
         assert_eq!(report["payments"][0]["amount"], 2664000);
+    }
+
+    #[test]
+    fn voids_unsynced_order_and_clears_outbox() {
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        db.create_order(
+            &checkout_request(),
+            "order-1",
+            "1",
+            "device-a",
+            "2026-12-01 08:00:00",
+            None,
+        )
+        .expect("create order");
+        db.void_order("order-1").expect("void");
+        assert_eq!(
+            db.order_status("order-1").expect("status"),
+            Some("void".to_string())
+        );
+        assert!(db.pending_orders().expect("pending").is_empty());
+        assert_eq!(db.pending_order_count().expect("count"), 0);
+        assert!(db.void_order("order-1").is_err());
     }
 
     #[test]

@@ -213,6 +213,12 @@ pub async fn retry_order(order_id: String, db: State<'_, Db>) -> Result<(), Comm
     blocking(move || db.retry_order(&order_id)).await
 }
 
+#[tauri::command]
+pub async fn void_order(order_id: String, db: State<'_, Db>) -> Result<(), CommandError> {
+    let db = db.inner().clone();
+    blocking(move || db.void_order(&order_id)).await
+}
+
 fn backups_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
     app.path()
         .app_data_dir()
