@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use chrono::Utc;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
 
 use crate::api::ApiClient;
@@ -220,13 +220,50 @@ fn backups_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
         .map_err(|err| CommandError::new("BACKUP", err.to_string()))
 }
 
+fn default_customer_display() -> CustomerDisplayPayload {
+    CustomerDisplayPayload {
+        lines: Vec::new(),
+        item_count: 0,
+        subtotal: 0,
+        discount: 0,
+        tax: 0,
+        total: 0,
+        outlet: "TitikPOS".to_string(),
+        cashier: "-".to_string(),
+    }
+}
+
+#[tauri::command]
+pub async fn get_customer_display_state(
+    db: State<'_, Db>,
+) -> Result<CustomerDisplayPayload, CommandError> {
+    let db_handle = db.inner().clone();
+    blocking(move || {
+        Ok(db_handle
+            .get_meta("customer_display_state")
+            .ok()
+            .flatten()
+            .and_then(|raw| serde_json::from_str::<CustomerDisplayPayload>(&raw).ok())
+            .unwrap_or_else(default_customer_display))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_customer_display_state(
+    payload: CustomerDisplayPayload,
+    db: State<'_, Db>,
+) -> Result<(), CommandError> {
+    let raw = serde_json::to_string(&payload).unwrap_or_default();
+    let db_handle = db.inner().clone();
+    blocking(move || db_handle.set_meta("customer_display_state", &raw)).await
+}
+
 #[tauri::command]
 pub async fn open_customer_display(app: AppHandle) -> Result<(), CommandError> {
     if let Some(window) = app.get_webview_window("customer") {
         window
             .set_focus()
-            .map_err(|err| CommandError::new("WINDOW", err.to_string()))?;
-        app.emit_to("main", "customer-display:ready", ())
             .map_err(|err| CommandError::new("WINDOW", err.to_string()))?;
         return Ok(());
     }
@@ -239,8 +276,6 @@ pub async fn open_customer_display(app: AppHandle) -> Result<(), CommandError> {
     .inner_size(900.0, 700.0)
     .build()
     .map_err(|err| CommandError::new("WINDOW", err.to_string()))?;
-    app.emit_to("main", "customer-display:ready", ())
-        .map_err(|err| CommandError::new("WINDOW", err.to_string()))?;
     Ok(())
 }
 
@@ -252,15 +287,6 @@ pub async fn close_customer_display(app: AppHandle) -> Result<(), CommandError> 
             .map_err(|err| CommandError::new("WINDOW", err.to_string()))?;
     }
     Ok(())
-}
-
-#[tauri::command]
-pub async fn update_customer_display(
-    payload: CustomerDisplayPayload,
-    app: AppHandle,
-) -> Result<(), CommandError> {
-    app.emit_to("customer", "customer-display:update", payload)
-        .map_err(|err| CommandError::new("WINDOW", err.to_string()))
 }
 
 fn printer_profile(db: &Db) -> PrinterProfile {
