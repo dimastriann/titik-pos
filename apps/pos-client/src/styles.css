@@ -2130,6 +2130,30 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 
+.cd-paid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 18px;
+}
+
+.cd-paid h1 {
+  color: var(--ok);
+}
+
+.cd-paid-amount {
+  font-size: clamp(44px, 7vw, 76px);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: var(--brand);
+}
+
+.cd-paid .cd-totals {
+  width: min(520px, 100%);
+}
+
 .cd-totals {
   margin-top: 26px;
   padding: 18px;

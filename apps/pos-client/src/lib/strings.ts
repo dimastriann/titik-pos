@@ -199,6 +199,11 @@ const id = {
     displayConnected: "Terhubung",
     displayOpen: "Buka customer display",
     displayClose: "Tutup customer display",
+    displayPaid: "Pembayaran berhasil",
+    displayPaidAmount: "Jumlah dibayar",
+    displayChange: "Kembalian",
+    displayMethod: "Metode",
+    displayWelcome: "Selamat datang",
   },
   common: {
     retry: "Coba lagi",
@@ -409,6 +414,11 @@ const en = {
     displayConnected: "Connected",
     displayOpen: "Open customer display",
     displayClose: "Close customer display",
+    displayPaid: "Payment successful",
+    displayPaidAmount: "Amount paid",
+    displayChange: "Change",
+    displayMethod: "Method",
+    displayWelcome: "Welcome",
   },
   common: {
     retry: "Retry",

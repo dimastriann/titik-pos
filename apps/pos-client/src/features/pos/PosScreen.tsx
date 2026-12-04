@@ -249,6 +249,9 @@ export function PosScreen({ session }: PosScreenProps) {
       discount: totals.discount,
       tax: totals.tax,
       total: totals.total,
+      payments: [],
+      change: 0,
+      state: "draft",
       outlet: config?.outlet.name ?? "TitikPOS",
       cashier: config?.user.name ?? "-",
     };
@@ -344,6 +347,13 @@ export function PosScreen({ session }: PosScreenProps) {
 
   const handlePaid = (order: LocalOrder, meta: { methodName: string }) => {
     const receiptLines = cartLines;
+    void setCustomerDisplayState({
+      ...displayPayload,
+      state: "paid",
+      payments: [{ name: meta.methodName, amount: order.total }],
+      change: order.change,
+      total: order.total,
+    }).catch(() => undefined);
     setPaymentOpen(false);
     clearCart();
     setActiveHoldId(null);

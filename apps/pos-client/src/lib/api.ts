@@ -328,6 +328,11 @@ export type CustomerDisplayLine = {
   total: number;
 };
 
+export type CustomerDisplayPayment = {
+  name: string;
+  amount: number;
+};
+
 export type CustomerDisplayPayload = {
   lines: CustomerDisplayLine[];
   item_count: number;
@@ -335,6 +340,9 @@ export type CustomerDisplayPayload = {
   discount: number;
   tax: number;
   total: number;
+  payments: CustomerDisplayPayment[];
+  change: number;
+  state: "draft" | "paid";
   outlet: string;
   cashier: string;
 };
