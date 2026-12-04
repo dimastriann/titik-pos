@@ -1,7 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { API_BASE_URL, syncCatalog } from "../../lib/api";
+import {
+  API_BASE_URL,
+  closeCustomerDisplay,
+  openCustomerDisplay,
+  syncCatalog,
+} from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { getLocale, type Locale, setLocale } from "../../lib/i18n";
 import { strings } from "../../lib/strings";
@@ -90,6 +95,26 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
               <article className="card data-card">
                 <div className="section-title">{strings.pos.settingsScanner}</div>
                 <p className="muted">{strings.pos.settingsScannerHint}</p>
+              </article>
+              <article className="card data-card">
+                <div className="section-title">{strings.pos.displayTitle}</div>
+                <p className="muted">{strings.pos.displayTitle}</p>
+                <div className="setting-actions">
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => void openCustomerDisplay()}
+                  >
+                    {strings.pos.displayOpen}
+                  </button>
+                  <button
+                    type="button"
+                    className="soft"
+                    onClick={() => void closeCustomerDisplay()}
+                  >
+                    {strings.pos.displayClose}
+                  </button>
+                </div>
               </article>
               <article className="card data-card">
                 <div className="section-title">{strings.pos.settingsBluetooth}</div>

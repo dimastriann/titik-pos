@@ -22,13 +22,14 @@ import {
   retryOrder,
   syncCatalog,
   syncPendingOrders,
+  updateCustomerDisplay,
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { getLocale, otherLocale, setLocale } from "../../lib/i18n";
 import { strings } from "../../lib/strings";
 import { calculateCartTotals, calculateLineTotals } from "../../lib/tax";
 import { CartPanel } from "../cart/CartPanel";
-import { type CartLine, useCartStore } from "../cart/cart-store";
+import { type CartLine, cartTotals, useCartStore } from "../cart/cart-store";
 import { ProductGrid } from "../catalog/ProductGrid";
 import { NeedsReviewScreen } from "../orders/NeedsReviewScreen";
 import { OrderDetailScreen } from "../orders/OrderDetailScreen";
@@ -234,6 +235,23 @@ export function PosScreen({ session }: PosScreenProps) {
     symbol: "Rp",
     decimal_places: 2,
   };
+
+  useEffect(() => {
+    const totals = calculateCartTotals(cartLines, currency.decimal_places);
+    void updateCustomerDisplay({
+      lines: cartLines.map(({ product, qty }) => {
+        const line = calculateLineTotals({ product, qty }, currency.decimal_places);
+        return { name: product.name, qty, total: line.total };
+      }),
+      item_count: cartTotals(cartLines).itemCount,
+      subtotal: totals.subtotal,
+      discount: totals.discount,
+      tax: totals.tax,
+      total: totals.total,
+      outlet: config?.outlet.name ?? "TitikPOS",
+      cashier: config?.user.name ?? "-",
+    }).catch(() => undefined);
+  }, [cartLines, currency.decimal_places, config?.outlet.name, config?.user.name]);
 
   const filteredProducts = useMemo(() => {
     const needle = search.trim().toLowerCase();

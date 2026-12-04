@@ -322,6 +322,23 @@ export function retryOrder(orderId: string): Promise<void> {
   return invoke<void>("retry_order", { orderId });
 }
 
+export type CustomerDisplayLine = {
+  name: string;
+  qty: number;
+  total: number;
+};
+
+export type CustomerDisplayPayload = {
+  lines: CustomerDisplayLine[];
+  item_count: number;
+  subtotal: number;
+  discount: number;
+  tax: number;
+  total: number;
+  outlet: string;
+  cashier: string;
+};
+
 export type PrinterProfile = {
   kind: "spool" | "network";
   host: string;
@@ -361,6 +378,18 @@ export type DailyReport = {
 
 export function printReceipt(orderId: string): Promise<string> {
   return invoke<string>("print_receipt", { orderId });
+}
+
+export function openCustomerDisplay(): Promise<void> {
+  return invoke<void>("open_customer_display");
+}
+
+export function closeCustomerDisplay(): Promise<void> {
+  return invoke<void>("close_customer_display");
+}
+
+export function updateCustomerDisplay(payload: CustomerDisplayPayload): Promise<void> {
+  return invoke<void>("update_customer_display", { payload });
 }
 
 export function getPrinterProfile(): Promise<PrinterProfile> {
