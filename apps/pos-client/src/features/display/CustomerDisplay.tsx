@@ -1,7 +1,6 @@
-import { emit, listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
-
+import { useQuery } from "@tanstack/react-query";
 import type { Currency, CustomerDisplayPayload } from "../../lib/api";
+import { getCustomerDisplayState } from "../../lib/api";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
 
@@ -24,21 +23,13 @@ const emptyDisplay: CustomerDisplayPayload = {
 };
 
 export function CustomerDisplay() {
-  const [display, setDisplay] = useState<CustomerDisplayPayload>(emptyDisplay);
-
-  useEffect(() => {
-    let active = true;
-    void listen<CustomerDisplayPayload>("customer-display:update", (event) => {
-      if (active) {
-        setDisplay(event.payload);
-      }
-    }).then(() => {
-      void emit("customer-display:ready");
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const stateQuery = useQuery({
+    queryKey: ["customerDisplayState"],
+    queryFn: getCustomerDisplayState,
+    refetchInterval: 500,
+    staleTime: 0,
+  });
+  const display = stateQuery.data ?? emptyDisplay;
 
   return (
     <main className="cd-screen">

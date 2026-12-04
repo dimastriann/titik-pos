@@ -388,8 +388,12 @@ export function closeCustomerDisplay(): Promise<void> {
   return invoke<void>("close_customer_display");
 }
 
-export function updateCustomerDisplay(payload: CustomerDisplayPayload): Promise<void> {
-  return invoke<void>("update_customer_display", { payload });
+export function getCustomerDisplayState(): Promise<CustomerDisplayPayload> {
+  return invoke<CustomerDisplayPayload>("get_customer_display_state");
+}
+
+export function setCustomerDisplayState(payload: CustomerDisplayPayload): Promise<void> {
+  return invoke<void>("set_customer_display_state", { payload });
 }
 
 export function getPrinterProfile(): Promise<PrinterProfile> {

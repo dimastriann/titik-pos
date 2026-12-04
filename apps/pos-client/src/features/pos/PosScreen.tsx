@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -22,9 +21,9 @@ import {
   printReceipt,
   resumeHeldOrder,
   retryOrder,
+  setCustomerDisplayState,
   syncCatalog,
   syncPendingOrders,
-  updateCustomerDisplay,
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { getLocale, otherLocale, setLocale } from "../../lib/i18n";
@@ -256,27 +255,7 @@ export function PosScreen({ session }: PosScreenProps) {
   }, [cartLines, currency.decimal_places, config?.outlet.name, config?.user.name]);
 
   useEffect(() => {
-    void updateCustomerDisplay(displayPayload).catch(() => undefined);
-  }, [displayPayload]);
-
-  useEffect(() => {
-    let active = true;
-    let unlisten: (() => void) | undefined;
-    void listen("customer-display:ready", () => {
-      if (active) {
-        void updateCustomerDisplay(displayPayload).catch(() => undefined);
-      }
-    }).then((fn) => {
-      if (active) {
-        unlisten = fn;
-      } else {
-        fn();
-      }
-    });
-    return () => {
-      active = false;
-      unlisten?.();
-    };
+    void setCustomerDisplayState(displayPayload).catch(() => undefined);
   }, [displayPayload]);
 
   const filteredProducts = useMemo(() => {
