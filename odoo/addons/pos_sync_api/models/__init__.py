@@ -1,1 +1,1 @@
-from . import pos_config, pos_sync_device
+from . import pos_config, pos_order, pos_sync_device

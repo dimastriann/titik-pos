@@ -165,6 +165,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/sync/returns:
+    post:
+      tags: [Sync]
+      operationId: syncReturns
+      summary: Push idempotent refund requests for synced orders
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncReturnsRequest"
+      responses:
+        "200":
+          description: Per-return sync results.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncReturnsResponse"
+        "400":
+          description: Invalid JSON or empty returns list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid device token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/sync/shifts/status:
     get:
       tags: [Sync]
@@ -300,7 +332,7 @@ components:
           example: pos_sync_api
         version:
           type: string
-          example: 20.0.1.0.0
+          example: 20.0.1.1.0
     ErrorResponse:
       type: object
       required: [error]
@@ -649,6 +681,58 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SyncOrderResult"
+    SyncReturnsRequest:
+      type: object
+      required: [returns]
+      properties:
+        returns:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/SyncReturnItem"
+    SyncReturnItem:
+      type: object
+      required: [id, order_uuid]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Client-generated idempotency key for this refund request.
+        order_uuid:
+          type: string
+          description: UUID of the original synced order.
+        reason:
+          type: string
+    SyncReturnResult:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [accepted, duplicate, rejected]
+        code:
+          type: string
+        message:
+          type: string
+        server_order_id:
+          type: integer
+        server_name:
+          type: string
+        server_reference:
+          type: string
+        amount_total:
+          type: integer
+          description: Negative refund amount in minor units.
+    SyncReturnsResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncReturnResult"
     ShiftSession:
       type: object
       required: [id, name, state, config_id, currency]

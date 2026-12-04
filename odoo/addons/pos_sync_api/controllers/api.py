@@ -7,7 +7,7 @@ from odoo import fields, http
 from odoo.exceptions import UserError, ValidationError
 from odoo.http import request
 
-from ..services import catalog_service, order_service, session_service
+from ..services import catalog_service, order_service, return_service, session_service
 
 _logger = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ class TitikPOSApi(http.Controller):
             {
                 "status": "ok",
                 "service": "pos_sync_api",
-                "version": "20.0.1.0.0",
+                "version": "20.0.1.1.0",
             }
         )
 
@@ -160,6 +160,30 @@ class TitikPOSApi(http.Controller):
         if not isinstance(orders, list) or not orders:
             return _json_error("VALIDATION", "orders must be a non-empty list.")
         return request.make_json_response(order_service.sync_orders(request.env, device, orders))
+
+    @http.route(
+        "/api/v1/sync/returns",
+        type="http",
+        auth="none",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+    )
+    def sync_returns(self, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        try:
+            body = json.loads(request.httprequest.get_data(as_text=True) or "{}")
+        except ValueError:
+            return _json_error("VALIDATION", "Invalid JSON body.")
+
+        returns = body.get("returns")
+        if not isinstance(returns, list) or not returns:
+            return _json_error("VALIDATION", "returns must be a non-empty list.")
+        if not all(isinstance(item, dict) for item in returns):
+            return _json_error("VALIDATION", "returns must contain objects.")
+        return request.make_json_response(return_service.submit_returns(request.env, device, returns))
 
     @http.route(
         "/api/v1/sync/shifts/status",
