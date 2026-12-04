@@ -460,103 +460,121 @@ export function PosScreen({ session }: PosScreenProps) {
             <span className="kbd">{screen === "orders" ? "F3" : "F2"}</span>
           </div>
         ) : null}
-        <div className="topbar-actions">
-          <div className="screen-nav">
+        {screen === "pre" ? (
+          <div className="topbar-actions">
+            <span className={`status-pill ${status}`}>
+              <i />
+              {statusLabel}
+            </span>
+            <div className="pre-topbar-user">
+              <div className="pre-avatar">
+                {(config?.user.name ?? session.device_uuid).slice(0, 1).toUpperCase()}
+              </div>
+              <div>
+                <b>{config?.user.name ?? strings.pos.cashierNav}</b>
+                <small>{session.device_uuid.slice(0, 8)}</small>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="topbar-actions">
+            <div className="screen-nav">
+              <button
+                type="button"
+                className={`screen-nav-button ${screen === "pos" ? "active" : ""}`}
+                onClick={() => {
+                  setScreen("pos");
+                  setOrderDetailId(null);
+                }}
+              >
+                {strings.pos.cashierNav}
+              </button>
+              <button
+                type="button"
+                className={`screen-nav-button ${screen === "orders" ? "active" : ""}`}
+                onClick={() => {
+                  setScreen("orders");
+                  setOrderDetailId(null);
+                  setPaymentOpen(false);
+                  setReceipt(null);
+                  setShiftDialog(null);
+                }}
+              >
+                {strings.pos.ordersNav}
+              </button>
+              <button
+                type="button"
+                className={`screen-nav-button ${screen === "review" ? "active" : ""}`}
+                onClick={() => {
+                  setScreen("review");
+                  setOrderDetailId(null);
+                  setPaymentOpen(false);
+                  setReceipt(null);
+                  setShiftDialog(null);
+                }}
+              >
+                {strings.pos.reviewNav}
+                {reviewQuery.data && reviewQuery.data.length > 0
+                  ? ` (${reviewQuery.data.length})`
+                  : ""}
+              </button>
+              <button
+                type="button"
+                className={`screen-nav-button ${screen === "data" ? "active" : ""}`}
+                onClick={() => {
+                  setScreen("data");
+                  setOrderDetailId(null);
+                  setPaymentOpen(false);
+                  setReceipt(null);
+                  setShiftDialog(null);
+                }}
+              >
+                {strings.pos.dataNav}
+              </button>
+              <button
+                type="button"
+                className={`screen-nav-button ${screen === "settings" ? "active" : ""}`}
+                onClick={() => {
+                  setScreen("settings");
+                  setOrderDetailId(null);
+                  setPaymentOpen(false);
+                  setReceipt(null);
+                  setShiftDialog(null);
+                }}
+              >
+                {strings.pos.settingsNav}
+              </button>
+            </div>
+            <span className={`status-pill ${status}`}>
+              <i />
+              {statusLabel}
+            </span>
             <button
               type="button"
-              className={`screen-nav-button ${screen === "pos" ? "active" : ""}`}
-              onClick={() => {
-                setScreen("pos");
-                setOrderDetailId(null);
-              }}
+              className="link-button"
+              aria-label={strings.common.language}
+              onClick={() => setLocale(otherLocale())}
             >
-              {strings.pos.cashierNav}
+              {getLocale().toUpperCase()}
             </button>
             <button
               type="button"
-              className={`screen-nav-button ${screen === "orders" ? "active" : ""}`}
-              onClick={() => {
-                setScreen("orders");
-                setOrderDetailId(null);
-                setPaymentOpen(false);
-                setReceipt(null);
-                setShiftDialog(null);
-              }}
+              className="link-button"
+              onClick={() => setShiftDialog(shiftQuery.data?.status === "open" ? "close" : "open")}
+              disabled={shiftQuery.isLoading}
             >
-              {strings.pos.ordersNav}
+              {shiftQuery.data?.status === "open" ? strings.pos.closeShift : strings.pos.openShift}
             </button>
             <button
               type="button"
-              className={`screen-nav-button ${screen === "review" ? "active" : ""}`}
-              onClick={() => {
-                setScreen("review");
-                setOrderDetailId(null);
-                setPaymentOpen(false);
-                setReceipt(null);
-                setShiftDialog(null);
-              }}
+              className="link-button"
+              onClick={() => logoutMutation.mutate()}
+              disabled={logoutMutation.isPending}
             >
-              {strings.pos.reviewNav}
-              {reviewQuery.data && reviewQuery.data.length > 0
-                ? ` (${reviewQuery.data.length})`
-                : ""}
-            </button>
-            <button
-              type="button"
-              className={`screen-nav-button ${screen === "data" ? "active" : ""}`}
-              onClick={() => {
-                setScreen("data");
-                setOrderDetailId(null);
-                setPaymentOpen(false);
-                setReceipt(null);
-                setShiftDialog(null);
-              }}
-            >
-              {strings.pos.dataNav}
-            </button>
-            <button
-              type="button"
-              className={`screen-nav-button ${screen === "settings" ? "active" : ""}`}
-              onClick={() => {
-                setScreen("settings");
-                setOrderDetailId(null);
-                setPaymentOpen(false);
-                setReceipt(null);
-                setShiftDialog(null);
-              }}
-            >
-              {strings.pos.settingsNav}
+              {strings.pos.logout}
             </button>
           </div>
-          <span className={`status-pill ${status}`}>
-            <i />
-            {statusLabel}
-          </span>
-          <button
-            type="button"
-            className="link-button"
-            aria-label={strings.common.language}
-            onClick={() => setLocale(otherLocale())}
-          >
-            {getLocale().toUpperCase()}
-          </button>
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => setShiftDialog(shiftQuery.data?.status === "open" ? "close" : "open")}
-            disabled={shiftQuery.isLoading}
-          >
-            {shiftQuery.data?.status === "open" ? strings.pos.closeShift : strings.pos.openShift}
-          </button>
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => logoutMutation.mutate()}
-            disabled={logoutMutation.isPending}
-          >
-            {strings.pos.logout}
-          </button>
-        </div>
+        )}
       </header>
 
       {receipt ? (

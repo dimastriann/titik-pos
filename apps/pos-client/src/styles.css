@@ -2226,6 +2226,36 @@ h2 {
   font-weight: 700;
 }
 
+.pre-topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pre-avatar {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.pre-topbar-user b {
+  display: block;
+  font-size: 12px;
+}
+
+.pre-topbar-user small {
+  display: block;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
 .pre-order-screen {
   flex: 1;
   min-height: 0;
