@@ -2294,6 +2294,75 @@ h2 {
     grid-template-columns: 1fr;
   }
 
+  .pre-order-screen {
+    flex: 1;
+    min-height: 0;
+    padding: 28px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .pre-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 22px;
+  }
+
+  .pre-brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .pre-logo {
+    width: 54px;
+    height: 54px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--brand), var(--brand-2));
+    color: #fff;
+    font-size: 24px;
+    font-weight: 900;
+  }
+
+  .pre-hero h1 {
+    font-size: 24px;
+  }
+
+  .pre-actions {
+    padding: 20px;
+  }
+
+  .pre-actions .input-field {
+    max-width: 320px;
+  }
+
+  .pre-buttons {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .pre-buttons .checkout {
+    width: auto;
+    margin-top: 0;
+    padding: 12px 22px;
+  }
+
+  .pre-links {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
   .orders-screen {
     padding: 16px;
   }

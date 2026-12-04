@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TitikPOS — Start Register</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme-maroon.css">
+  <style>
+    .pre-wrap{padding:24px 30px 40px;max-width:1180px;margin:0 auto}
+    .pre-hero{padding:24px;border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:space-between;gap:20px}
+    .pre-brand{display:flex;align-items:center;gap:16px}
+    .pre-logo{width:58px;height:58px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;font-size:25px;font-weight:900}
+    .pre-hero h1{margin:0;font-size:26px}
+    .pre-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}
+    .pre-stat{padding:17px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+    .pre-stat small{display:block;color:var(--muted);font-size:10.5px;font-weight:800;text-transform:uppercase}
+    .pre-stat b{display:block;margin-top:8px;font-size:22px}
+    .pre-stat span{display:block;margin-top:5px;color:var(--muted);font-size:11px}
+    .pre-actions{padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:var(--shadow)}
+    .pre-field{display:flex;align-items:center;gap:12px;max-width:360px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2)}
+    .pre-field span{color:var(--muted);font-size:11px;font-weight:800;text-transform:uppercase}
+    .pre-field input{margin-left:auto;border:0;background:transparent;font-size:20px;font-weight:900;text-align:right;width:180px}
+    .pre-buttons{display:flex;gap:12px;margin-top:18px}
+    .pre-buttons button{padding:13px 20px;border-radius:11px;font-size:13px;font-weight:900}
+    .primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff}
+    .secondary{background:var(--brand-soft);color:var(--brand)}
+    .pre-note{margin-top:12px;color:var(--muted);font-size:12px;font-weight:600}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="logo">T</div><div><b>TitikPOS</b><small>Kopi Senja · Outlet Sudirman</small></div></div>
+    <div class="topbar-right"><div class="pill ok"><span class="dot"></span> Online</div><div class="shift"><div class="avatar">D</div><div><b>Dimas</b><small>Device DEV-01</small></div></div></div>
+  </header>
+
+  <section class="pre-wrap">
+    <article class="pre-hero">
+      <div class="pre-brand">
+        <div class="pre-logo">T</div>
+        <div><p class="eyebrow">TitikPOS</p><h1>Start Register</h1><p class="muted">Open an official shift or keep selling offline.</p></div>
+      </div>
+      <div class="pill ok"><span class="dot"></span> Connected</div>
+    </article>
+
+    <div class="pre-stats">
+      <div class="pre-stat"><small>Last session</small><b>Rp 835.220</b><span>Closing balance</span></div>
+      <div class="pre-stat"><small>Sales today</small><b>Rp 10.656.000</b><span>4 orders</span></div>
+      <div class="pre-stat"><small>Waiting sync</small><b>2</b><span>Orders pending</span></div>
+      <div class="pre-stat"><small>Needs review</small><b>1</b><span>Rejected by Odoo</span></div>
+    </div>
+
+    <article class="pre-actions">
+      <div class="pre-field"><span>Opening cash</span><input value="835220" readonly></div>
+      <div class="pre-buttons">
+        <button class="primary">Open shift</button>
+        <button class="secondary">Continue offline</button>
+      </div>
+      <p class="pre-note">Orders are saved locally and wait for sync. Open a shift later to push them to Odoo.</p>
+    </article>
+  </section>
+</div>
+</body>
+</html>

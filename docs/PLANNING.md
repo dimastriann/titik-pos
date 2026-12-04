@@ -99,7 +99,7 @@ Expectation: the application should feel like Odoo POS (flows & interactions), n
 | Offline | Status indicator, sync queue, retry | |
 | Shortcut | Desktop keyboard shortcuts | F-keys, search |
 
-**UI mockups:** see [`docs/mockups/index.html`](mockups/index.html) — 18 views (catalog, payment, receipt, order list, close shift, mobile, login/pairing, lock, select member, open shift, sync center, quick actions, customer display, discount input, coupon code, daily report, email receipt, settings). Initial theme: **dark maroon** `#8a2334` (can be changed via `theme-maroon.css`). App brand: **TitikPOS**; merchant/outlet: Kopi Senja.
+**UI mockups:** see [`docs/mockups/index.html`](mockups/index.html) — 19 views (catalog, payment, receipt, order list, close shift, mobile, login/pairing, lock, select member, open shift, sync center, quick actions, customer display, discount input, coupon code, daily report, email receipt, settings, start register). Initial theme: **dark maroon** `#8a2334` (can be changed via `theme-maroon.css`). App brand: **TitikPOS**; merchant/outlet: Kopi Senja.
 
 **Out of MVP scope:**
 
@@ -621,7 +621,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T2.3 Checkout + single-method payment (cash/card/QRIS; split to follow).
 - [x] T2.4 Order/lines/payments tables + outbox (atomic transaction).
 - [x] T2.5 Provisional receipt + ESC/POS template (byte stream + local spool; hardware adapter pending).
-- [x] T2.6 Open/close shift UI (online; offline queue to follow).
+- [x] T2.6 Open/close shift UI + start-register landing with offline continuation.
 - [ ] T2.7 Flow parity check vs Odoo POS (two-panel layout, numpad, payment flow, customer).
 
 **Acceptance criteria:** fully offline transactions; receipts print; data consistent after restart; core flows equivalent to Odoo POS.

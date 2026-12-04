@@ -37,6 +37,7 @@ import { OrderDetailScreen } from "../orders/OrderDetailScreen";
 import { OrdersScreen } from "../orders/OrdersScreen";
 import { PaymentDialog } from "../payment/PaymentDialog";
 import { ReceiptDialog } from "../payment/ReceiptDialog";
+import { PreOrderScreen } from "../preorder/PreOrderScreen";
 import { DataScreen } from "../reports/DataScreen";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { ShiftDialog } from "../shift/ShiftDialog";
@@ -62,7 +63,11 @@ export function PosScreen({ session }: PosScreenProps) {
   const clearCart = useCartStore((state) => state.clear);
   const [search, setSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
-  const [screen, setScreen] = useState<"pos" | "orders" | "review" | "data" | "settings">("pos");
+  const [screen, setScreen] = useState<"pre" | "pos" | "orders" | "review" | "data" | "settings">(
+    "pre",
+  );
+  const [offlineBypass, setOfflineBypass] = useState(false);
+  const [startInitialized, setStartInitialized] = useState(false);
   const [orderDetailId, setOrderDetailId] = useState<string | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
@@ -110,6 +115,18 @@ export function PosScreen({ session }: PosScreenProps) {
     },
     refetchInterval: 30_000,
   });
+
+  useEffect(() => {
+    if (startInitialized || !shiftQuery.isSuccess) {
+      return;
+    }
+    setStartInitialized(true);
+    if (shiftQuery.data?.status === "closed" && !offlineBypass) {
+      setScreen("pre");
+    } else {
+      setScreen("pos");
+    }
+  }, [shiftQuery.isSuccess, shiftQuery.data?.status, offlineBypass, startInitialized]);
 
   const syncMutation = useMutation({
     mutationFn: syncCatalog,
@@ -411,7 +428,8 @@ export function PosScreen({ session }: PosScreenProps) {
         !orderDetailId &&
         screen !== "review" &&
         screen !== "data" &&
-        screen !== "settings" ? (
+        screen !== "settings" &&
+        screen !== "pre" ? (
           <div className="search">
             <span aria-hidden="true">⌕</span>
             <input
@@ -570,6 +588,8 @@ export function PosScreen({ session }: PosScreenProps) {
           onClose={() => setShiftDialog(null)}
           onSuccess={() => {
             setShiftDialog(null);
+            setOfflineBypass(false);
+            setScreen("pre");
             void queryClient.invalidateQueries({ queryKey: ["shift"] });
             void queryClient.invalidateQueries({ queryKey: ["pendingOrders"] });
           }}
@@ -605,6 +625,25 @@ export function PosScreen({ session }: PosScreenProps) {
           onRetryAll={() =>
             retryReviewMutation.mutate((reviewQuery.data ?? []).map((order) => order.id))
           }
+        />
+      ) : screen === "pre" ? (
+        <PreOrderScreen
+          currency={currency}
+          online={status === "online"}
+          previousClosingBalance={shiftQuery.data?.previous_closing_balance ?? 0}
+          pendingCount={pendingQuery.data ?? 0}
+          reviewCount={reviewQuery.data?.length ?? 0}
+          onOpened={() => {
+            setOfflineBypass(false);
+            setScreen("pos");
+            void queryClient.invalidateQueries({ queryKey: ["shift"] });
+          }}
+          onContinueOffline={() => {
+            setOfflineBypass(true);
+            setScreen("pos");
+          }}
+          onOpenReview={() => setScreen("review")}
+          onOpenSettings={() => setScreen("settings")}
         />
       ) : screen === "settings" ? (
         <SettingsScreen
