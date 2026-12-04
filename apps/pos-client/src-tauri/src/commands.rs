@@ -226,6 +226,8 @@ pub async fn open_customer_display(app: AppHandle) -> Result<(), CommandError> {
         window
             .set_focus()
             .map_err(|err| CommandError::new("WINDOW", err.to_string()))?;
+        app.emit_to("main", "customer-display:ready", ())
+            .map_err(|err| CommandError::new("WINDOW", err.to_string()))?;
         return Ok(());
     }
     WebviewWindowBuilder::new(
@@ -237,6 +239,8 @@ pub async fn open_customer_display(app: AppHandle) -> Result<(), CommandError> {
     .inner_size(900.0, 700.0)
     .build()
     .map_err(|err| CommandError::new("WINDOW", err.to_string()))?;
+    app.emit_to("main", "customer-display:ready", ())
+        .map_err(|err| CommandError::new("WINDOW", err.to_string()))?;
     Ok(())
 }
 
