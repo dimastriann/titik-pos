@@ -11,7 +11,7 @@ Offline-first Point of Sale for **desktop & mobile** (Tauri 2) with **Odoo 20** 
 - **Canonical API contract** `/api/v1` — ready for both the Odoo addon and the Rust core.
 - **Odoo 20 verified**: `pos.order.sync_from_ui()`, `set_opening_control()`, `close_session_from_ui()`.
 - **Phase 2 client**: pairing token in the OS keyring, config cache, SQLite catalog, search, cart, local checkout/payment + outbox.
-- **17 UI mockups** with the maroon TitikPOS theme.
+- **18 UI mockups** with the maroon TitikPOS theme.
 
 ## Tech stack
 
@@ -32,7 +32,7 @@ contract/                 # OpenAPI + shared schema
 odoo/addons/pos_sync_api/ # Odoo addon
 docs/
   PLANNING.md             # system design + roadmap
-  mockups/                # HTML/CSS + PNG mockups (17 views)
+  mockups/                # HTML/CSS + PNG mockups (18 views)
   odoo/                   # local setup guide
 scripts/                  # helper scripts
 ```

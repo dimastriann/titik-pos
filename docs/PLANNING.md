@@ -99,7 +99,7 @@ Expectation: the application should feel like Odoo POS (flows & interactions), n
 | Offline | Status indicator, sync queue, retry | |
 | Shortcut | Desktop keyboard shortcuts | F-keys, search |
 
-**UI mockups:** see [`docs/mockups/index.html`](mockups/index.html) — 17 views (catalog, payment, receipt, order list, close shift, mobile, login/pairing, lock, select member, open shift, sync center, quick actions, customer display, discount input, coupon code, daily report, email receipt). Initial theme: **dark maroon** `#8a2334` (can be changed via `theme-maroon.css`). App brand: **TitikPOS**; merchant/outlet: Kopi Senja.
+**UI mockups:** see [`docs/mockups/index.html`](mockups/index.html) — 18 views (catalog, payment, receipt, order list, close shift, mobile, login/pairing, lock, select member, open shift, sync center, quick actions, customer display, discount input, coupon code, daily report, email receipt, settings). Initial theme: **dark maroon** `#8a2334` (can be changed via `theme-maroon.css`). App brand: **TitikPOS**; merchant/outlet: Kopi Senja.
 
 **Out of MVP scope:**
 
