@@ -5,8 +5,10 @@ import {
   type Currency,
   getOrderDetail,
   printReceipt,
+  requestRefund,
   retryOrder,
   syncPendingOrders,
+  syncPendingReturns,
   voidOrder,
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
@@ -56,6 +58,8 @@ export function OrderDetailScreen({
 }: OrderDetailScreenProps) {
   const queryClient = useQueryClient();
   const [printNotice, setPrintNotice] = useState<string | null>(null);
+  const [refundReason, setRefundReason] = useState("");
+  const [refundNotice, setRefundNotice] = useState<string | null>(null);
   const detailQuery = useQuery({
     queryKey: ["order", orderId],
     queryFn: () => getOrderDetail(orderId),
@@ -81,6 +85,20 @@ export function OrderDetailScreen({
         queryClient.invalidateQueries({ queryKey: ["pendingOrders"] }),
         queryClient.invalidateQueries({ queryKey: ["heldOrders"] }),
         queryClient.invalidateQueries({ queryKey: ["reviewOrders"] }),
+      ]);
+    },
+  });
+  const refundMutation = useMutation({
+    mutationFn: async (reason: string) => {
+      await requestRefund(orderId, reason);
+      await syncPendingReturns();
+    },
+    onSuccess: async () => {
+      setRefundNotice(strings.pos.refundQueued);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["order", orderId] }),
+        queryClient.invalidateQueries({ queryKey: ["orders"] }),
+        queryClient.invalidateQueries({ queryKey: ["pendingOrders"] }),
       ]);
     },
   });
@@ -112,6 +130,7 @@ export function OrderDetailScreen({
   const order = detail.order;
   const canRetry = order.status === "pending" || order.status === "needs_review";
   const canVoid = order.status === "held" || canRetry;
+  const canRefund = order.status === "synced";
 
   return (
     <section className="receipt-screen">
@@ -268,6 +287,38 @@ export function OrderDetailScreen({
               <p className="error-box" role="alert">
                 {toApiError(voidMutation.error).message}
               </p>
+            ) : null}
+            {canRefund ? (
+              <div className="refund-form">
+                <label className="input-field">
+                  <span>{strings.pos.refundReason}</span>
+                  <input
+                    value={refundReason}
+                    onChange={(event) => setRefundReason(event.target.value)}
+                    disabled={refundMutation.isPending}
+                  />
+                </label>
+                {refundMutation.error ? (
+                  <p className="error-box" role="alert">
+                    {toApiError(refundMutation.error).message}
+                  </p>
+                ) : null}
+                {refundNotice ? (
+                  <p className="banner success" role="status">
+                    {refundNotice}
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  className="link-button danger"
+                  onClick={() => refundMutation.mutate(refundReason)}
+                  disabled={refundMutation.isPending}
+                >
+                  {refundMutation.isPending
+                    ? strings.pos.processing
+                    : strings.pos.orderDetailRefund}
+                </button>
+              </div>
             ) : null}
             {canVoid ? (
               <button

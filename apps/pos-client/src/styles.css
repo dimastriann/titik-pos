@@ -2226,6 +2226,16 @@ h2 {
   font-weight: 700;
 }
 
+.refund-form {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.refund-form .link-button {
+  margin-top: 8px;
+}
+
 .pre-topbar-user {
   display: flex;
   align-items: center;

@@ -136,6 +136,14 @@ export type LocalOrder = {
   note: string;
 };
 
+export type LocalReturn = {
+  id: string;
+  order_id: string;
+  reason: string;
+  status: string;
+  created_at: string;
+};
+
 export type SyncSummary = {
   synced: number;
   needs_review: number;
@@ -424,6 +432,18 @@ export function setPrinterProfile(profile: PrinterProfile): Promise<void> {
 
 export function backupDatabase(): Promise<string> {
   return invoke<string>("backup_database");
+}
+
+export function syncPendingReturns(): Promise<SyncSummary> {
+  return invoke<SyncSummary>("sync_pending_returns");
+}
+
+export function requestRefund(orderId: string, reason?: string): Promise<LocalReturn> {
+  return invoke<LocalReturn>("request_refund", { orderId, reason: reason ?? null });
+}
+
+export function retryReturnRequest(returnId: string): Promise<void> {
+  return invoke<void>("retry_return", { returnId });
 }
 
 export function listBackups(): Promise<BackupFile[]> {
