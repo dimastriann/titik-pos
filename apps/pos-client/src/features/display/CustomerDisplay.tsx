@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 
 import type { Currency, CustomerDisplayPayload } from "../../lib/api";
@@ -32,6 +32,8 @@ export function CustomerDisplay() {
       if (active) {
         setDisplay(event.payload);
       }
+    }).then(() => {
+      void emit("customer-display:ready");
     });
     return () => {
       active = false;
