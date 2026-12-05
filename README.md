@@ -40,6 +40,7 @@ scripts/                  # helper scripts
 ## Documentation
 
 - [Planning & System Design](docs/PLANNING.md)
+- [Architecture Decision Records](docs/adr/README.md)
 - [Canonical API (OpenAPI)](contract/openapi.yaml)
 - [UI Mockups](docs/mockups/index.html)
 - [Odoo Local Setup](docs/odoo/LOCAL_SETUP.md)

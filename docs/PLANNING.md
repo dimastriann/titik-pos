@@ -595,7 +595,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T0.1 Scaffold monorepo (`apps/pos-client`, `odoo/addons/pos_sync_api`, `contract/`, `docs/adr/`).
 - [x] T0.2 Verify Odoo 20 (`sync_from_ui`, sessions, routes, fields).
 - [x] T0.3 Write `openapi.yaml` (auth, config, catalog, sync).
-- [ ] T0.4 ADRs: contract, idempotency, 1:1 sessions, numbering.
+- [x] T0.4 ADRs: contract, idempotency, 1:1 sessions, numbering (see [`docs/adr/`](adr/README.md)).
 
 **Acceptance criteria:** valid OpenAPI; ADRs approved; verification results documented.
 
