@@ -602,7 +602,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 ### Phase 1 — Vertical Slice Read-Only (≈2 weeks)
 
 - [x] T1.1 Addon: manifest, security, `pos_sync_device`, pairing endpoint.
-- [ ] T1.2 Bearer auth middleware + record rules (bearer auth + ACL done; `ir.rule` pending).
+- [x] T1.2 Bearer auth middleware + record isolation (Odoo 20 `ir.access` domain restrictions for device/config/session/order; pairing audit log).
 - [x] T1.3 `/config`.
 - [x] T1.4 `/catalog/products` (prices, taxes, categories embedded in products; delta + cursor).
 - [x] T1.5 Client: Tauri scaffold, SQLite migration, repo layer.

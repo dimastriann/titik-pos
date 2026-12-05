@@ -10,6 +10,20 @@ from odoo.exceptions import ValidationError
 LEASE_MINUTES = 10
 
 
+class ResUsers(models.Model):
+    _inherit = "res.users"
+
+    titikpos_is_pos_manager = fields.Boolean(
+        string="TitikPOS POS Manager", compute="_compute_titikpos_is_pos_manager", store=True
+    )
+
+    @api.depends("all_group_ids")
+    def _compute_titikpos_is_pos_manager(self):
+        group = self.env.ref("point_of_sale.group_pos_manager", raise_if_not_found=False)
+        for user in self:
+            user.titikpos_is_pos_manager = bool(group and group in user.all_group_ids)
+
+
 class PosSyncDevice(models.Model):
     _name = "pos.sync.device"
     _description = "TitikPOS Sync Device"
@@ -142,6 +156,7 @@ class PosSyncDevice(models.Model):
             vals["device_info"] = json.dumps(device_info) if isinstance(device_info, (dict, list)) else str(device_info)
         device.write(vals)
         device.touch_lease()
+        self.env["pos.sync.audit"].log("paired", device=device)
         return {"device": device, "token": token}, None
 
     @api.model
@@ -177,6 +192,7 @@ class PosSyncDevice(models.Model):
                 "paired_at": False,
             }
         )
+        self.env["pos.sync.audit"].log("code_generated", device=self)
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
@@ -199,6 +215,7 @@ class PosSyncDevice(models.Model):
             }
         )
         self.pos_config_id.sudo().write({"sync_lease_until": False})
+        self.env["pos.sync.audit"].log("unpaired", device=self)
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",

@@ -13,6 +13,7 @@ class PosConfig(models.Model):
         ondelete="set null",
     )
     sync_lease_until = fields.Datetime(string="TitikPOS Lease Until", copy=False)
+    titikpos_device_ids = fields.One2many("pos.sync.device", "pos_config_id", string="TitikPOS Devices")
 
     def _check_titikpos_lease(self):
         self.ensure_one()

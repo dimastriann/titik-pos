@@ -33,7 +33,7 @@ class TitikPOSApi(http.Controller):
             {
                 "status": "ok",
                 "service": "pos_sync_api",
-                "version": "20.0.1.1.0",
+                "version": "20.0.1.2.0",
             }
         )
 
@@ -56,6 +56,8 @@ class TitikPOSApi(http.Controller):
             return _json_error("VALIDATION", "pairing_code is required.")
 
         result, error = request.env["pos.sync.device"].sudo().pair(pairing_code, body.get("device_info"))
+        if error:
+            request.env["pos.sync.audit"].sudo().log("pair_failed", detail=error)
         if error == "INVALID_PAIRING_CODE":
             return _json_error(error, "Pairing code is invalid or already used.", status=404)
         if error == "PAIRING_CODE_EXPIRED":

@@ -126,6 +126,75 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["error"]["code"], "INVALID_PAIRING_CODE")
 
+    def test_pairing_writes_audit_log(self):
+        self._pair()
+        success = self.env["pos.sync.audit"].search(
+            [("event", "=", "paired"), ("device_id", "=", self.device.id)], limit=1
+        )
+        self.assertTrue(success)
+        self.assertEqual(success.pos_config_id, self.pos_config)
+        self.assertEqual(success.user_id, self.user)
+
+        response = self.url_open("/api/v1/auth/pair", json={"pairing_code": "NOPE"})
+        self.assertEqual(response.status_code, 404)
+        failed = self.env["pos.sync.audit"].search([("event", "=", "pair_failed")], order="id desc", limit=1)
+        self.assertEqual(failed.detail, "INVALID_PAIRING_CODE")
+        self.assertFalse(failed.device_id)
+
+    def test_device_user_sees_only_own_device_and_config(self):
+        suffix = secrets.token_hex(3).upper()
+        cashier_group = self.env.ref("point_of_sale.group_pos_user")
+        cashier = self.env["res.users"].create(
+            {
+                "name": f"TitikPOS Cashier {suffix}",
+                "login": f"titikpos_{suffix}",
+                "company_id": self.company.id,
+                "company_ids": [Command.set([self.company.id])],
+                "group_ids": [Command.set([cashier_group.id])],
+            }
+        )
+        own_config = self.pos_config.copy(
+            {
+                "name": f"TitikPOS Own Config {suffix}",
+                "sync_device_id": False,
+                "sync_lease_until": False,
+            }
+        )
+        other_config = self.pos_config.copy(
+            {
+                "name": f"TitikPOS Other Config {suffix}",
+                "sync_device_id": False,
+                "sync_lease_until": False,
+            }
+        )
+        own_device = self.env["pos.sync.device"].create(
+            {
+                "name": f"TitikPOS Own {suffix}",
+                "user_id": cashier.id,
+                "pos_config_id": own_config.id,
+            }
+        )
+        other_user = self.user
+        other_device = self.env["pos.sync.device"].create(
+            {
+                "name": f"TitikPOS Other {suffix}",
+                "user_id": other_user.id,
+                "pos_config_id": other_config.id,
+            }
+        )
+        self.assertTrue(self.user.titikpos_is_pos_manager)
+        self.assertFalse(cashier.titikpos_is_pos_manager)
+        visible_devices = (
+            self.env["pos.sync.device"].with_user(cashier).search([("id", "in", [own_device.id, other_device.id])])
+        )
+        self.assertEqual(visible_devices, own_device)
+        visible_configs = (
+            self.env["pos.config"].with_user(cashier).search([("id", "in", [own_config.id, other_config.id])])
+        )
+        self.assertEqual(visible_configs, own_config)
+        manager_devices = self.env["pos.sync.device"].search([("id", "in", [own_device.id, other_device.id])])
+        self.assertEqual(len(manager_devices), 2)
+
     def test_config_requires_token(self):
         response = self.url_open("/api/v1/config")
         self.assertEqual(response.status_code, 401)

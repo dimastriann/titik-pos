@@ -332,7 +332,7 @@ components:
           example: pos_sync_api
         version:
           type: string
-          example: 20.0.1.1.0
+          example: 20.0.1.2.0
     ErrorResponse:
       type: object
       required: [error]
