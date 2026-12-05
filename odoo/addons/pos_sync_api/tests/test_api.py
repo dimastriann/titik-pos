@@ -329,6 +329,64 @@ class TestPosSyncApi(HttpCase):
         duplicate = self.url_open("/api/v1/sync/returns", json=refund_payload, headers=self._headers(token))
         self.assertEqual(duplicate.json()["results"][0]["status"], "duplicate")
 
+    def test_sync_return_refunds_selected_lines_only(self):
+        pair = self._pair()
+        token = pair["device_token"]
+        order_uuid = str(uuid.uuid4())
+        amount = int(round(10000.0 * 10**self.currency.decimal_places))
+        payload = {
+            "orders": [
+                {
+                    "id": order_uuid,
+                    "lines": [
+                        {
+                            "product_id": self.product.id,
+                            "qty": 1,
+                            "unit_price": amount // 2,
+                            "tax_ids": [],
+                        },
+                        {
+                            "product_id": self.product.id,
+                            "qty": 1,
+                            "unit_price": amount // 2,
+                            "tax_ids": [],
+                        },
+                    ],
+                    "payments": [
+                        {
+                            "payment_method_id": self.payment_method.id,
+                            "amount": amount,
+                            "method": "cash",
+                        }
+                    ],
+                    "totals": {"total": amount, "tax": 0},
+                }
+            ]
+        }
+        created = self.url_open("/api/v1/sync/orders", json=payload, headers=self._headers(token))
+        self.assertEqual(created.status_code, 200, created.text)
+        line_ids = created.json()["results"][0]["line_ids"]
+        self.assertEqual(len(line_ids), 2)
+
+        refund_payload = {
+            "returns": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "order_uuid": order_uuid,
+                    "line_ids": [line_ids[0]],
+                }
+            ]
+        }
+        refund = self.url_open("/api/v1/sync/returns", json=refund_payload, headers=self._headers(token))
+        self.assertEqual(refund.status_code, 200, refund.text)
+        result = refund.json()["results"][0]
+        self.assertEqual(result["status"], "accepted")
+        refund_order = self.env["pos.order"].browse(result["server_order_id"])
+        self.assertEqual(len(refund_order.lines), 1)
+        self.assertEqual(refund_order.lines.refunded_orderline_id.id, line_ids[0])
+        self.assertLess(result["amount_total"], 0)
+        self.assertGreater(result["amount_total"], -amount)
+
     def test_split_payment_order_is_accepted(self):
         pair = self._pair()
         order_uuid = str(uuid.uuid4())

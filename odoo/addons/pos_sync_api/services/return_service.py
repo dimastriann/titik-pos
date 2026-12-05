@@ -66,9 +66,42 @@ def submit_returns(env, device, returns):
             )
             continue
 
+        raw_line_ids = raw.get("line_ids") or []
+        if not isinstance(raw_line_ids, list) or any(
+            not isinstance(line_id, int) or isinstance(line_id, bool) for line_id in raw_line_ids
+        ):
+            results.append(
+                {
+                    "id": return_id,
+                    "status": "rejected",
+                    "code": "VALIDATION",
+                    "message": "line_ids must be a list of integer order line ids.",
+                }
+            )
+            continue
+        selected_ids = set(raw_line_ids)
+        if selected_ids:
+            available = order.lines.filtered(lambda line: line.qty > line.refunded_qty)
+            selected = available.filtered(lambda line, ids=selected_ids: line.id in ids)
+            if not selected or len(selected) != len(selected_ids):
+                results.append(
+                    {
+                        "id": return_id,
+                        "status": "rejected",
+                        "code": "RETURN_REJECTED",
+                        "message": "Selected order lines are not available for refund.",
+                    }
+                )
+                continue
+
         try:
             with user_env.cr.savepoint():
                 refund = order._refund()
+                if selected_ids:
+                    refund.lines.filtered(
+                        lambda line, ids=selected_ids: line.refunded_orderline_id.id not in ids
+                    ).unlink()
+                    refund._compute_prices()
                 refund.write(
                     {
                         "titikpos_return_id": return_id,

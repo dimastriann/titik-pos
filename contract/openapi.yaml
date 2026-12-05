@@ -671,6 +671,11 @@ components:
         server_reference:
           type: string
           description: Odoo POS receipt number (`pos_reference`).
+        line_ids:
+          type: array
+          description: Odoo `pos.order.line` ids in submitted line order, for partial refunds.
+          items:
+            type: integer
         state:
           type: string
     SyncOrdersResponse:
@@ -701,6 +706,11 @@ components:
         order_uuid:
           type: string
           description: UUID of the original synced order.
+        line_ids:
+          type: array
+          description: Odoo `pos.order.line` ids to refund; empty or omitted refunds the whole order.
+          items:
+            type: integer
         reason:
           type: string
     SyncReturnResult:

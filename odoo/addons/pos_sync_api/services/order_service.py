@@ -209,6 +209,7 @@ def sync_orders(env, device, orders):
                 "server_order_id": saved.id if saved else False,
                 "server_name": saved.name if saved else False,
                 "server_reference": saved.pos_reference if saved else False,
+                "line_ids": saved.lines.sorted("id").mapped("id") if saved else [],
                 "state": saved.state if saved else False,
             }
         )
