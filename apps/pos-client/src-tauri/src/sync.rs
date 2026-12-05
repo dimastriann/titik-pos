@@ -132,6 +132,10 @@ pub async fn sync_pending_orders(
                     let server_reference = result
                         .and_then(|item| item["server_reference"].as_str())
                         .map(str::to_string);
+                    let server_line_ids = result
+                        .and_then(|item| item["line_ids"].as_array())
+                        .map(|values| values.iter().filter_map(Value::as_i64).collect::<Vec<_>>())
+                        .unwrap_or_default();
                     let db_handle = db.clone();
                     let id = order.id.clone();
                     blocking(move || {
@@ -140,7 +144,8 @@ pub async fn sync_pending_orders(
                             server_order_id,
                             server_name.as_deref(),
                             server_reference.as_deref(),
-                        )
+                        )?;
+                        db_handle.mark_order_lines_synced(&id, &server_line_ids)
                     })
                     .await?;
                     synced += 1;

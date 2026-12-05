@@ -185,6 +185,7 @@ pub struct OrderLineDetail {
     pub subtotal: i64,
     pub tax: i64,
     pub total: i64,
+    pub server_line_id: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]

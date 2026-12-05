@@ -62,7 +62,8 @@ CREATE TABLE IF NOT EXISTS order_lines (
     discount REAL NOT NULL DEFAULT 0,
     subtotal INTEGER NOT NULL,
     tax INTEGER NOT NULL,
-    total INTEGER NOT NULL
+    total INTEGER NOT NULL,
+    server_line_id INTEGER
 );
 CREATE TABLE IF NOT EXISTS order_payments (
     order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
@@ -81,6 +82,7 @@ CREATE TABLE IF NOT EXISTS returns (
     id TEXT PRIMARY KEY,
     order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     reason TEXT NOT NULL DEFAULT '',
+    line_ids TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'pending',
     attempts INTEGER NOT NULL DEFAULT 0,
     last_error TEXT,
@@ -182,6 +184,28 @@ impl Db {
         if has_note == 0 {
             conn.execute(
                 "ALTER TABLE orders ADD COLUMN note TEXT NOT NULL DEFAULT ''",
+                [],
+            )?;
+        }
+        let has_server_line_id: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('order_lines') WHERE name = 'server_line_id'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_server_line_id == 0 {
+            conn.execute(
+                "ALTER TABLE order_lines ADD COLUMN server_line_id INTEGER",
+                [],
+            )?;
+        }
+        let has_return_line_ids: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('returns') WHERE name = 'line_ids'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_return_line_ids == 0 {
+            conn.execute(
+                "ALTER TABLE returns ADD COLUMN line_ids TEXT NOT NULL DEFAULT '[]'",
                 [],
             )?;
         }
@@ -777,6 +801,7 @@ impl Db {
         id: &str,
         order_id: &str,
         reason: &str,
+        line_ids: &[i64],
         created_at: &str,
     ) -> Result<LocalReturn, CommandError> {
         let mut conn = self.lock()?;
@@ -813,10 +838,26 @@ impl Db {
                 "A refund is already queued for this order.",
             ));
         }
+        if !line_ids.is_empty() {
+            let mut stmt = tx.prepare(
+                "SELECT server_line_id FROM order_lines
+                 WHERE order_id = ?1 AND server_line_id IS NOT NULL",
+            )?;
+            let available: Vec<i64> = stmt
+                .query_map([order_id], |row| row.get(0))?
+                .collect::<Result<_, _>>()?;
+            if line_ids.iter().any(|id| !available.contains(id)) {
+                return Err(CommandError::new(
+                    "VALIDATION",
+                    "Selected order line is not available for refund.",
+                ));
+            }
+        }
+        let line_ids_json = serde_json::to_string(line_ids)?;
         tx.execute(
-            "INSERT INTO returns (id, order_id, reason, status, created_at)
-             VALUES (?1, ?2, ?3, 'pending', ?4)",
-            params![id, order_id, reason, created_at],
+            "INSERT INTO returns (id, order_id, reason, line_ids, status, created_at)
+             VALUES (?1, ?2, ?3, ?4, 'pending', ?5)",
+            params![id, order_id, reason, line_ids_json, created_at],
         )?;
         tx.commit()?;
         Ok(LocalReturn {
@@ -831,7 +872,7 @@ impl Db {
     pub fn pending_returns(&self) -> Result<Vec<PendingReturn>, CommandError> {
         let conn = self.lock()?;
         let mut stmt = conn.prepare(
-            "SELECT r.id, o.id, r.reason
+            "SELECT r.id, o.id, r.reason, r.line_ids
              FROM returns r
              JOIN orders o ON o.id = r.order_id
              WHERE r.status = 'pending'
@@ -841,10 +882,17 @@ impl Db {
             let id: String = row.get(0)?;
             let order_uuid: String = row.get(1)?;
             let reason: String = row.get(2)?;
+            let line_ids: String = row.get(3)?;
+            let line_ids: Vec<i64> = serde_json::from_str(&line_ids).unwrap_or_default();
             Ok(PendingReturn {
                 id: id.clone(),
-                payload: json!({ "id": id, "order_uuid": order_uuid, "reason": reason })
-                    .to_string(),
+                payload: json!({
+                    "id": id,
+                    "order_uuid": order_uuid,
+                    "reason": reason,
+                    "line_ids": line_ids,
+                })
+                .to_string(),
             })
         })?;
         let mut returns = Vec::new();
@@ -924,6 +972,24 @@ impl Db {
         )?;
         tx.execute("DELETE FROM outbox WHERE order_id = ?1", [id])?;
         tx.commit()?;
+        Ok(())
+    }
+
+    pub fn mark_order_lines_synced(&self, id: &str, line_ids: &[i64]) -> Result<(), CommandError> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT rowid FROM order_lines WHERE order_id = ?1 AND server_line_id IS NULL
+             ORDER BY rowid",
+        )?;
+        let rowids: Vec<i64> = stmt
+            .query_map([id], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        for (rowid, server_line_id) in rowids.into_iter().zip(line_ids.iter().copied()) {
+            conn.execute(
+                "UPDATE order_lines SET server_line_id = ?2 WHERE rowid = ?1",
+                params![rowid, server_line_id],
+            )?;
+        }
         Ok(())
     }
 
@@ -1067,7 +1133,8 @@ impl Db {
             .ok_or_else(|| CommandError::new("NOT_FOUND", "Order not found."))?;
 
         let mut line_stmt = conn.prepare(
-            "SELECT product_id, name, qty, unit_price, tax_ids, discount, subtotal, tax, total
+            "SELECT product_id, name, qty, unit_price, tax_ids, discount, subtotal, tax, total,
+                    server_line_id
              FROM order_lines WHERE order_id = ?1 ORDER BY rowid",
         )?;
         let line_rows = line_stmt.query_map([id], |row| {
@@ -1082,6 +1149,7 @@ impl Db {
                 subtotal: row.get(6)?,
                 tax: row.get(7)?,
                 total: row.get(8)?,
+                server_line_id: row.get(9)?,
             })
         })?;
         let mut lines = Vec::new();
@@ -1342,7 +1410,13 @@ mod tests {
         )
         .expect("mark synced");
         let return_request = db
-            .create_return("return-1", "order-1", "Wrong item", "2026-12-01 09:00:00")
+            .create_return(
+                "return-1",
+                "order-1",
+                "Wrong item",
+                &[],
+                "2026-12-01 09:00:00",
+            )
             .expect("create return");
         assert_eq!(return_request.status, "pending");
         let pending = db.pending_returns().expect("pending returns");

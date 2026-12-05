@@ -223,6 +223,7 @@ pub async fn void_order(order_id: String, db: State<'_, Db>) -> Result<(), Comma
 pub async fn request_refund(
     order_id: String,
     reason: Option<String>,
+    line_ids: Option<Vec<i64>>,
     db: State<'_, Db>,
 ) -> Result<crate::models::LocalReturn, CommandError> {
     let db_handle = db.inner().clone();
@@ -233,6 +234,7 @@ pub async fn request_refund(
             &id,
             &order_id,
             reason.as_deref().unwrap_or("").trim(),
+            line_ids.as_deref().unwrap_or(&[]),
             &created_at,
         )
     })
