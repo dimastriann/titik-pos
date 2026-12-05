@@ -59,6 +59,7 @@ export function OrderDetailScreen({
   const queryClient = useQueryClient();
   const [printNotice, setPrintNotice] = useState<string | null>(null);
   const [refundReason, setRefundReason] = useState("");
+  const [refundLineIds, setRefundLineIds] = useState<number[]>([]);
   const [refundNotice, setRefundNotice] = useState<string | null>(null);
   const detailQuery = useQuery({
     queryKey: ["order", orderId],
@@ -89,8 +90,8 @@ export function OrderDetailScreen({
     },
   });
   const refundMutation = useMutation({
-    mutationFn: async (reason: string) => {
-      await requestRefund(orderId, reason);
+    mutationFn: async (input: { reason: string; line_ids: number[] }) => {
+      await requestRefund(orderId, input.reason, input.line_ids);
       await syncPendingReturns();
     },
     onSuccess: async () => {
@@ -131,6 +132,11 @@ export function OrderDetailScreen({
   const canRetry = order.status === "pending" || order.status === "needs_review";
   const canVoid = order.status === "held" || canRetry;
   const canRefund = order.status === "synced";
+  const toggleRefundLine = (lineId: number) => {
+    setRefundLineIds((current) =>
+      current.includes(lineId) ? current.filter((id) => id !== lineId) : [...current, lineId],
+    );
+  };
 
   return (
     <section className="receipt-screen">
@@ -298,6 +304,28 @@ export function OrderDetailScreen({
                     disabled={refundMutation.isPending}
                   />
                 </label>
+                <div className="refund-lines">
+                  <span>{strings.pos.refundSelectLines}</span>
+                  <small>{strings.pos.refundFullOrder}</small>
+                  {detail.lines.map((line, index) => (
+                    <label key={line.server_line_id ?? index}>
+                      <input
+                        type="checkbox"
+                        checked={
+                          line.server_line_id !== null &&
+                          refundLineIds.includes(line.server_line_id)
+                        }
+                        disabled={refundMutation.isPending || line.server_line_id === null}
+                        onChange={() => {
+                          if (line.server_line_id !== null) {
+                            toggleRefundLine(line.server_line_id);
+                          }
+                        }}
+                      />
+                      {line.name} — {formatMoney(line.total, currency)}
+                    </label>
+                  ))}
+                </div>
                 {refundMutation.error ? (
                   <p className="error-box" role="alert">
                     {toApiError(refundMutation.error).message}
@@ -311,7 +339,12 @@ export function OrderDetailScreen({
                 <button
                   type="button"
                   className="link-button danger"
-                  onClick={() => refundMutation.mutate(refundReason)}
+                  onClick={() =>
+                    refundMutation.mutate({
+                      reason: refundReason,
+                      line_ids: refundLineIds,
+                    })
+                  }
                   disabled={refundMutation.isPending}
                 >
                   {refundMutation.isPending

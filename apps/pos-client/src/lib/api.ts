@@ -223,6 +223,7 @@ export type OrderLineDetail = {
   subtotal: number;
   tax: number;
   total: number;
+  server_line_id: number | null;
 };
 
 export type OrderPaymentDetail = {
@@ -438,8 +439,16 @@ export function syncPendingReturns(): Promise<SyncSummary> {
   return invoke<SyncSummary>("sync_pending_returns");
 }
 
-export function requestRefund(orderId: string, reason?: string): Promise<LocalReturn> {
-  return invoke<LocalReturn>("request_refund", { orderId, reason: reason ?? null });
+export function requestRefund(
+  orderId: string,
+  reason?: string,
+  lineIds?: number[],
+): Promise<LocalReturn> {
+  return invoke<LocalReturn>("request_refund", {
+    orderId,
+    reason: reason ?? null,
+    lineIds: lineIds ?? [],
+  });
 }
 
 export function retryReturnRequest(returnId: string): Promise<void> {

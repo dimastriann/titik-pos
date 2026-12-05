@@ -2236,6 +2236,32 @@ h2 {
   margin-top: 8px;
 }
 
+.refund-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.refund-lines > span {
+  font-weight: 600;
+}
+
+.refund-lines label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.refund-lines label:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .pre-topbar-user {
   display: flex;
   align-items: center;
