@@ -622,7 +622,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T2.4 Order/lines/payments tables + outbox (atomic transaction).
 - [x] T2.5 Provisional receipt + ESC/POS template (byte stream + local spool; hardware adapter pending).
 - [x] T2.6 Open/close shift UI + start-register landing with offline continuation.
-- [ ] T2.7 Flow parity check vs Odoo POS (two-panel layout, numpad, payment flow, customer).
+- [ ] T2.7 Flow parity check vs Odoo POS (payment method/reference passthrough done; numpad, customer selection, category tabs, and shortcuts pending).
 
 **Acceptance criteria:** fully offline transactions; receipts print; data consistent after restart; core flows equivalent to Odoo POS.
 
