@@ -26,6 +26,14 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
 
   useEffect(() => {
     searchRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "F3") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const filtered = useMemo(() => {
@@ -62,13 +70,17 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
 
         <div className="customer-dialog-body">
           <div className="customer-list-pane">
-            <input
-              ref={searchRef}
-              aria-label={strings.pos.customerSearch}
-              placeholder={strings.pos.customerSearch}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
+            <div className="cust-search">
+              <span aria-hidden="true">⌕</span>
+              <input
+                ref={searchRef}
+                aria-label={strings.pos.customerSearch}
+                placeholder={`${strings.pos.customerSearch}…`}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <span className="kbd">F3</span>
+            </div>
             <div className="customer-choices">
               {filtered.length === 0 ? (
                 <p className="empty">{strings.pos.customerNoResults}</p>
@@ -83,9 +95,11 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
                     <span className="avatar">{initials(customer.name)}</span>
                     <span className="customer-choice-text">
                       <b>{customer.name}</b>
-                      <small>{customer.phone || customer.email || "-"}</small>
+                      <small>
+                        {[customer.phone, customer.email].filter(Boolean).join(" • ") || "-"}
+                      </small>
                     </span>
-                    <span className="customer-choice-id">#{customer.id}</span>
+                    <span className="customer-tier">{strings.pos.customerTitle}</span>
                   </button>
                 ))
               )}
@@ -95,13 +109,14 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
           <div className="customer-detail-pane">
             {selected ? (
               <div className="member-card">
+                <div className="mc-top">
+                  <span>{strings.pos.customerIdLabel}</span>
+                  <span>#{selected.id}</span>
+                </div>
                 <span className="avatar large">{initials(selected.name)}</span>
                 <h3>{selected.name}</h3>
-                <p>{selected.phone || "-"}</p>
-                <p>{selected.email || "-"}</p>
-                <small>
-                  {strings.pos.customerIdLabel} #{selected.id}
-                </small>
+                <small>{selected.phone || "-"}</small>
+                <small>{selected.email || "-"}</small>
               </div>
             ) : (
               <div className="empty">{strings.pos.customerNoSelection}</div>
@@ -111,7 +126,15 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
 
         <div className="customer-dialog-foot">
           <button type="button" className="link-button" onClick={() => onSelect(null)}>
-            {strings.pos.customerNone}
+            {strings.pos.customerGeneral}
+          </button>
+          <button
+            type="button"
+            className="link-button"
+            disabled
+            title={strings.pos.customerNewSoon}
+          >
+            + {strings.pos.customerTitle}
           </button>
           <button
             type="button"

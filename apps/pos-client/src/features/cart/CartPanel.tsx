@@ -83,14 +83,6 @@ export function CartPanel({
         <div>
           <h2>{strings.pos.cartTitle}</h2>
           <p className="muted">{strings.pos.cartCount(itemCount)}</p>
-          {onOpenCustomer ? (
-            <label className="customer-picker">
-              <span>{strings.pos.customerTitle}</span>
-              <button type="button" onClick={onOpenCustomer}>
-                {selectedCustomer?.name ?? strings.pos.customerNone}
-              </button>
-            </label>
-          ) : null}
         </div>
         {lines.length > 0 ? (
           <div className="cart-head-actions">
@@ -112,6 +104,14 @@ export function CartPanel({
           </div>
         ) : null}
       </div>
+
+      {onOpenCustomer ? (
+        <button type="button" className="customer-button" onClick={onOpenCustomer}>
+          <span className="customer-button-icon">{selectedCustomer ? "C" : "+"}</span>
+          <span>{selectedCustomer?.name ?? strings.pos.customerGeneral}</span>
+          <span className="customer-button-arrow">›</span>
+        </button>
+      ) : null}
 
       {lines.length === 0 ? (
         <p className="empty">{strings.pos.emptyCart}</p>

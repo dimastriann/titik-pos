@@ -35,7 +35,7 @@ describe("CustomerDialog", () => {
     render(
       <CustomerDialog customers={customers} selectedId={1} onSelect={onSelect} onClose={vi.fn()} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Tanpa pelanggan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pelanggan Umum" }));
     expect(onSelect).toHaveBeenCalledWith(null);
   });
 });
