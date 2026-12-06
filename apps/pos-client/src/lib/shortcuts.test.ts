@@ -7,6 +7,7 @@ const base: ShortcutState = {
   receiptOpen: false,
   shiftDialogOpen: false,
   paymentOpen: false,
+  customerDialogOpen: false,
   orderDetailOpen: false,
   cartCount: 2,
   canPay: true,
@@ -27,6 +28,7 @@ describe("resolveShortcut", () => {
 
   it("does not open payment on top of another overlay", () => {
     expect(resolveShortcut("F4", { ...base, paymentOpen: true })).toBeNull();
+    expect(resolveShortcut("F4", { ...base, customerDialogOpen: true })).toBeNull();
     expect(resolveShortcut("F4", { ...base, receiptOpen: true })).toBeNull();
     expect(resolveShortcut("F4", { ...base, shiftDialogOpen: true })).toBeNull();
     expect(resolveShortcut("F4", { ...base, orderDetailOpen: true })).toBeNull();
@@ -37,6 +39,7 @@ describe("resolveShortcut", () => {
     expect(resolveShortcut("Escape", { ...base, receiptOpen: true })).toBe("closeOverlay");
     expect(resolveShortcut("Escape", { ...base, shiftDialogOpen: true })).toBe("closeOverlay");
     expect(resolveShortcut("Escape", { ...base, paymentOpen: true })).toBe("closeOverlay");
+    expect(resolveShortcut("Escape", { ...base, customerDialogOpen: true })).toBe("closeOverlay");
     expect(resolveShortcut("Escape", { ...base, orderDetailOpen: true })).toBe("closeOverlay");
     expect(resolveShortcut("Escape", { ...base, screen: "settings" })).toBe("closeOverlay");
   });

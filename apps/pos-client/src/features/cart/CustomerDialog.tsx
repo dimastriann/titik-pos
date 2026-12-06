@@ -1,0 +1,128 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import type { Customer } from "../../lib/api";
+import { strings } from "../../lib/strings";
+
+type CustomerDialogProps = {
+  customers: Customer[];
+  selectedId: number | null;
+  onSelect: (customerId: number | null) => void;
+  onClose: () => void;
+};
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+export function CustomerDialog({ customers, selectedId, onSelect, onClose }: CustomerDialogProps) {
+  const [query, setQuery] = useState("");
+  const [draftId, setDraftId] = useState<number | null>(selectedId);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    searchRef.current?.focus();
+  }, []);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) {
+      return customers;
+    }
+    return customers.filter((customer) =>
+      [customer.name, customer.phone, customer.email].some((value) =>
+        value.toLowerCase().includes(needle),
+      ),
+    );
+  }, [customers, query]);
+
+  const selected = customers.find((customer) => customer.id === draftId) ?? null;
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal customer-dialog" role="dialog" aria-label={strings.pos.customerTitle}>
+        <div className="modal-head">
+          <div>
+            <h2>{strings.pos.customerDialogTitle}</h2>
+            <small>{strings.pos.customerDialogHint}</small>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={strings.pos.closeDialog}
+            onClick={onClose}
+          >
+            X
+          </button>
+        </div>
+
+        <div className="customer-dialog-body">
+          <div className="customer-list-pane">
+            <input
+              ref={searchRef}
+              aria-label={strings.pos.customerSearch}
+              placeholder={strings.pos.customerSearch}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <div className="customer-choices">
+              {filtered.length === 0 ? (
+                <p className="empty">{strings.pos.customerNoResults}</p>
+              ) : (
+                filtered.map((customer) => (
+                  <button
+                    key={customer.id}
+                    type="button"
+                    className={`customer-choice ${draftId === customer.id ? "active" : ""}`}
+                    onClick={() => setDraftId(customer.id)}
+                  >
+                    <span className="avatar">{initials(customer.name)}</span>
+                    <span className="customer-choice-text">
+                      <b>{customer.name}</b>
+                      <small>{customer.phone || customer.email || "-"}</small>
+                    </span>
+                    <span className="customer-choice-id">#{customer.id}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="customer-detail-pane">
+            {selected ? (
+              <div className="member-card">
+                <span className="avatar large">{initials(selected.name)}</span>
+                <h3>{selected.name}</h3>
+                <p>{selected.phone || "-"}</p>
+                <p>{selected.email || "-"}</p>
+                <small>
+                  {strings.pos.customerIdLabel} #{selected.id}
+                </small>
+              </div>
+            ) : (
+              <div className="empty">{strings.pos.customerNoSelection}</div>
+            )}
+          </div>
+        </div>
+
+        <div className="customer-dialog-foot">
+          <button type="button" className="link-button" onClick={() => onSelect(null)}>
+            {strings.pos.customerNone}
+          </button>
+          <button
+            type="button"
+            className="checkout"
+            disabled={draftId === null}
+            onClick={() => onSelect(draftId)}
+          >
+            {strings.pos.customerUse}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

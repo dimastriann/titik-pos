@@ -33,6 +33,7 @@ import { resolveShortcut } from "../../lib/shortcuts";
 import { strings } from "../../lib/strings";
 import { calculateCartTotals, calculateLineTotals } from "../../lib/tax";
 import { CartPanel } from "../cart/CartPanel";
+import { CustomerDialog } from "../cart/CustomerDialog";
 import { type CartLine, cartTotals, useCartStore } from "../cart/cart-store";
 import { ProductGrid } from "../catalog/ProductGrid";
 import { NeedsReviewScreen } from "../orders/NeedsReviewScreen";
@@ -77,6 +78,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const [startInitialized, setStartInitialized] = useState(false);
   const [orderDetailId, setOrderDetailId] = useState<string | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
   const [printNotice, setPrintNotice] = useState<string | null>(null);
@@ -203,6 +205,7 @@ export function PosScreen({ session }: PosScreenProps) {
       setPaymentOpen(false);
       setReceipt(null);
       setShiftDialog(null);
+      setCustomerDialogOpen(false);
     },
   });
   const discardMutation = useMutation({
@@ -255,6 +258,7 @@ export function PosScreen({ session }: PosScreenProps) {
         receiptOpen: Boolean(receipt),
         shiftDialogOpen: Boolean(shiftDialog),
         paymentOpen,
+        customerDialogOpen,
         orderDetailOpen: Boolean(orderDetailId),
         cartCount: cartLines.length,
         canPay: Boolean(config) && !taxIncomplete,
@@ -273,6 +277,8 @@ export function PosScreen({ session }: PosScreenProps) {
         setShiftDialog(null);
       } else if (paymentOpen) {
         setPaymentOpen(false);
+      } else if (customerDialogOpen) {
+        setCustomerDialogOpen(false);
       } else if (orderDetailId) {
         setOrderDetailId(null);
       } else if (screen !== "pos") {
@@ -286,6 +292,7 @@ export function PosScreen({ session }: PosScreenProps) {
     receipt,
     shiftDialog,
     paymentOpen,
+    customerDialogOpen,
     orderDetailId,
     cartLines.length,
     config,
@@ -656,6 +663,16 @@ export function PosScreen({ session }: PosScreenProps) {
           onPrint={() => void handlePrint(receipt.order.id)}
           onNewSale={() => setReceipt(null)}
         />
+      ) : customerDialogOpen ? (
+        <CustomerDialog
+          customers={(customersQuery.data ?? []).filter((customer) => customer.active)}
+          selectedId={customerId}
+          onSelect={(id) => {
+            setCustomer(id);
+            setCustomerDialogOpen(false);
+          }}
+          onClose={() => setCustomerDialogOpen(false)}
+        />
       ) : shiftDialog ? (
         <ShiftDialog
           mode={shiftDialog}
@@ -862,7 +879,7 @@ export function PosScreen({ session }: PosScreenProps) {
             currency={currency}
             customers={(customersQuery.data ?? []).filter((customer) => customer.active)}
             selectedCustomerId={customerId}
-            onSelectCustomer={setCustomer}
+            onOpenCustomer={() => setCustomerDialogOpen(true)}
             heldOrders={heldQuery.data ?? []}
             activeHoldId={activeHoldId}
             holdPending={holdMutation.isPending}

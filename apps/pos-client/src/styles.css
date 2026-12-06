@@ -409,7 +409,7 @@ p {
   color: var(--muted);
 }
 
-.customer-picker select {
+.customer-picker button {
   width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--line);
@@ -418,6 +418,119 @@ p {
   color: var(--ink);
   font-size: 11px;
   font-weight: 700;
+  text-align: left;
+}
+
+.customer-dialog {
+  width: min(820px, 100%);
+}
+
+.customer-dialog-body {
+  display: grid;
+  grid-template-columns: 1fr 260px;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.customer-list-pane input {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffafb;
+  color: var(--ink);
+}
+
+.customer-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 52vh;
+  overflow: auto;
+}
+
+.customer-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--ink);
+  text-align: left;
+}
+
+.customer-choice.active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.customer-choice-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.customer-choice-text small {
+  color: var(--muted);
+}
+
+.customer-choice-id {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.customer-dialog .avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.customer-dialog .avatar.large {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 10px;
+  font-size: 18px;
+}
+
+.customer-detail-pane .member-card {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffafb;
+  text-align: center;
+}
+
+.customer-detail-pane h3 {
+  margin-bottom: 6px;
+}
+
+.customer-detail-pane p {
+  margin: 2px 0;
+  font-size: 11px;
+}
+
+.customer-detail-pane small {
+  display: block;
+  margin-top: 10px;
+  color: var(--muted);
+}
+
+.customer-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
 }
 
 .eyebrow {
@@ -2552,5 +2665,15 @@ h2 {
 
   .panel-head {
     flex-direction: column;
+  }
+}
+
+@media (max-width: 700px) {
+  .customer-dialog-body {
+    grid-template-columns: 1fr;
+  }
+
+  .customer-choices {
+    max-height: 34vh;
   }
 }

@@ -10,7 +10,7 @@ type CartPanelProps = {
   currency: Currency;
   customers?: Customer[];
   selectedCustomerId?: number | null;
-  onSelectCustomer?: (customerId: number | null) => void;
+  onOpenCustomer?: () => void;
   heldOrders?: OrderSummary[];
   activeHoldId?: string | null;
   holdPending?: boolean;
@@ -28,7 +28,7 @@ export function CartPanel({
   currency,
   customers = [],
   selectedCustomerId = null,
-  onSelectCustomer,
+  onOpenCustomer,
   heldOrders = [],
   activeHoldId = null,
   holdPending = false,
@@ -75,28 +75,20 @@ export function CartPanel({
     setEditing(null);
   };
 
+  const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId) ?? null;
+
   return (
     <aside className="cart-panel" aria-label={strings.pos.cartTitle}>
       <div className="panel-head">
         <div>
           <h2>{strings.pos.cartTitle}</h2>
           <p className="muted">{strings.pos.cartCount(itemCount)}</p>
-          {onSelectCustomer ? (
+          {onOpenCustomer ? (
             <label className="customer-picker">
               <span>{strings.pos.customerTitle}</span>
-              <select
-                value={selectedCustomerId ?? ""}
-                onChange={(event) =>
-                  onSelectCustomer(event.target.value ? Number(event.target.value) : null)
-                }
-              >
-                <option value="">{strings.pos.customerNone}</option>
-                {customers.map((customer) => (
-                  <option key={customer.id} value={customer.id}>
-                    {customer.name}
-                  </option>
-                ))}
-              </select>
+              <button type="button" onClick={onOpenCustomer}>
+                {selectedCustomer?.name ?? strings.pos.customerNone}
+              </button>
             </label>
           ) : null}
         </div>
