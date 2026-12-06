@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Numpad } from "../../components/Numpad";
 import type { Currency, OrderSummary } from "../../lib/api";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
@@ -36,6 +38,7 @@ export function CartPanel({
   const lines = useCartStore((state) => state.lines);
   const increment = useCartStore((state) => state.increment);
   const decrement = useCartStore((state) => state.decrement);
+  const setQty = useCartStore((state) => state.setQty);
   const remove = useCartStore((state) => state.remove);
   const setDiscount = useCartStore((state) => state.setDiscount);
   const note = useCartStore((state) => state.note);
@@ -43,6 +46,28 @@ export function CartPanel({
   const clear = useCartStore((state) => state.clear);
   const itemCount = cartTotals(lines).itemCount;
   const totals = calculateCartTotals(lines, currency.decimal_places);
+  const [editing, setEditing] = useState<{
+    productId: number;
+    field: "qty" | "discount";
+    value: string;
+  } | null>(null);
+
+  const openEditor = (productId: number, field: "qty" | "discount", value: number) => {
+    setEditing({ productId, field, value: value.toString() });
+  };
+
+  const applyEditor = () => {
+    if (!editing) {
+      return;
+    }
+    const value = Number(editing.value) || 0;
+    if (editing.field === "qty") {
+      setQty(editing.productId, value);
+    } else {
+      setDiscount(editing.productId, value);
+    }
+    setEditing(null);
+  };
 
   return (
     <aside className="cart-panel" aria-label={strings.pos.cartTitle}>
@@ -99,7 +124,14 @@ export function CartPanel({
                   >
                     −
                   </button>
-                  <span>{qty}</span>
+                  <button
+                    type="button"
+                    className="qty-value"
+                    aria-label={`${strings.pos.qtyLabel} ${product.name}`}
+                    onClick={() => openEditor(product.id, "qty", qty)}
+                  >
+                    {qty}
+                  </button>
                   <button
                     type="button"
                     aria-label={strings.pos.qtyIncrease(product.name)}
@@ -117,16 +149,40 @@ export function CartPanel({
               </div>
               <div className="discount-control">
                 <span>{strings.pos.itemDiscount}</span>
-                <input
+                <button
+                  type="button"
                   aria-label={`${strings.pos.itemDiscount} ${product.name}`}
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={discount}
-                  onChange={(event) => setDiscount(product.id, Number(event.target.value))}
-                />
+                  onClick={() => openEditor(product.id, "discount", discount)}
+                >
+                  {discount}%
+                </button>
               </div>
+              {editing?.productId === product.id ? (
+                <div className="cart-edit-pad">
+                  <div className="cart-edit-pad-head">
+                    <span>
+                      {editing.field === "qty" ? strings.pos.qtyLabel : strings.pos.itemDiscount}
+                    </span>
+                    <input
+                      aria-label={strings.pos.editValue}
+                      value={editing.value}
+                      onChange={(event) => setEditing({ ...editing, value: event.target.value })}
+                    />
+                  </div>
+                  <Numpad
+                    value={editing.value}
+                    onChange={(value) => setEditing({ ...editing, value })}
+                  />
+                  <div className="cart-edit-pad-actions">
+                    <button type="button" onClick={applyEditor}>
+                      {strings.pos.apply}
+                    </button>
+                    <button type="button" onClick={() => setEditing(null)}>
+                      {strings.pos.cancel}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Numpad } from "../../components/Numpad";
 import {
   type CheckoutRequest,
   type Currency,
@@ -153,18 +154,6 @@ export function PaymentDialog({
       setActive(next[0]);
     }
     setNotice(null);
-  };
-
-  const append = (value: string) => {
-    const next =
-      value === "back"
-        ? input.slice(0, -1) || "0"
-        : input === "0"
-          ? value === "00"
-            ? "0"
-            : value
-          : `${input}${value}`;
-    updateAmount(next);
   };
 
   const setExact = () => {
@@ -362,43 +351,7 @@ export function PaymentDialog({
                 />
               </label>
             ) : null}
-            <div className="keys">
-              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  className="key"
-                  onClick={() => append(key)}
-                  disabled={submitting}
-                >
-                  {key}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="key"
-                onClick={() => append("00")}
-                disabled={submitting}
-              >
-                00
-              </button>
-              <button
-                type="button"
-                className="key"
-                onClick={() => append("0")}
-                disabled={submitting}
-              >
-                0
-              </button>
-              <button
-                type="button"
-                className="key"
-                onClick={() => append("back")}
-                disabled={submitting}
-              >
-                Hapus
-              </button>
-            </div>
+            <Numpad value={input} onChange={updateAmount} disabled={submitting} />
             <div className="quick">
               <button type="button" onClick={setExact} disabled={submitting}>
                 {isCash ? "Uang pas" : "Pas"}

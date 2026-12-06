@@ -14,6 +14,7 @@ type CartState = {
   add: (product: Product) => void;
   increment: (productId: number) => void;
   decrement: (productId: number) => void;
+  setQty: (productId: number, qty: number) => void;
   remove: (productId: number) => void;
   setDiscount: (productId: number, discount: number) => void;
   setNote: (note: string) => void;
@@ -54,6 +55,12 @@ export const useCartStore = create<CartState>((set) => ({
   remove: (productId) =>
     set((state) => ({
       lines: state.lines.filter((line) => line.product.id !== productId),
+    })),
+  setQty: (productId, qty) =>
+    set((state) => ({
+      lines: state.lines.map((line) =>
+        line.product.id === productId ? { ...line, qty: Math.max(1, Math.round(qty)) } : line,
+      ),
     })),
   setDiscount: (productId, discount) =>
     set((state) => ({

@@ -664,6 +664,79 @@ h2 {
   text-align: right;
 }
 
+.qty-control .qty-value {
+  width: auto;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 4px;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.discount-control button {
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fffafb;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.cart-edit-pad {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.cart-edit-pad-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.cart-edit-pad-head input {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  text-align: right;
+}
+
+.cart-edit-pad .key {
+  padding: 8px 0;
+  font-size: 13px;
+}
+
+.cart-edit-pad-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.cart-edit-pad-actions button {
+  flex: 1;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.cart-edit-pad-actions button:last-child {
+  background: var(--panel-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
 .cart-note {
   display: flex;
   flex-direction: column;
