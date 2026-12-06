@@ -53,6 +53,7 @@ def _serialize(product, currency):
             for tax in product.taxes_id
         ],
         "category_ids": product.pos_categ_ids.ids,
+        "category_names": product.pos_categ_ids.mapped("name"),
         "active": product.active,
         "available_in_pos": product.available_in_pos,
         "updated_at": fields.Datetime.to_string(_record_write_date(product)),

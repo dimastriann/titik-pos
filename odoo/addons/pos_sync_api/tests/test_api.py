@@ -60,6 +60,7 @@ class TestPosSyncApi(HttpCase):
             }
         )
 
+        cls.pos_category = cls.env["pos.category"].create({"name": f"TitikPOS Test Category {suffix}"})
         cls.product = cls.env["product.product"].create(
             {
                 "name": f"TitikPOS Test Coffee {secrets.token_hex(3)}",
@@ -68,6 +69,7 @@ class TestPosSyncApi(HttpCase):
                 "sale_ok": True,
                 "available_in_pos": True,
                 "taxes_id": [Command.clear()],
+                "pos_categ_ids": [Command.set([cls.pos_category.id])],
             }
         )
 
@@ -292,6 +294,8 @@ class TestPosSyncApi(HttpCase):
             f"first_cursor={first_cursor!r} delta={delta!r} product={self.product.id}",
         )
         self.assertIn("taxes", changed[0])
+        self.assertEqual(changed[0]["category_ids"], [self.pos_category.id])
+        self.assertEqual(changed[0]["category_names"], [self.pos_category.name])
         expected_price = int(round(12500.0 * 10**self.currency.decimal_places))
         self.assertEqual(changed[0]["price"], expected_price)
 

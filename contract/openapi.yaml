@@ -466,6 +466,7 @@ components:
         - tax_ids
         - taxes
         - category_ids
+        - category_names
         - active
         - available_in_pos
         - updated_at
@@ -497,6 +498,11 @@ components:
           type: array
           items:
             type: integer
+        category_names:
+          type: array
+          description: POS category names aligned with category_ids.
+          items:
+            type: string
         active:
           type: boolean
         available_in_pos:
