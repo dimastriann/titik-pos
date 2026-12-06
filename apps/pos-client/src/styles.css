@@ -433,6 +433,8 @@ p {
 
 .customer-dialog {
   width: min(820px, 100%);
+  max-width: calc(100vw - 40px);
+  box-sizing: border-box;
   padding: 0;
   overflow: hidden;
 }
@@ -451,7 +453,7 @@ p {
 .customer-list-pane {
   display: flex;
   flex-direction: column;
-  min-height: 420px;
+  min-height: 320px;
   padding: 16px 18px;
   border-right: 1px solid var(--line);
 }
@@ -468,8 +470,14 @@ p {
   color: var(--muted);
 }
 
+.cust-search:focus-within {
+  border-color: var(--brand);
+}
+
 .cust-search input {
   flex: 1;
+  min-width: 0;
+  outline: none;
   background: transparent;
   color: var(--ink);
 }
@@ -478,8 +486,17 @@ p {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 52vh;
+  max-height: 320px;
   overflow: auto;
+}
+
+.customer-empty {
+  margin: 0;
+  padding: 24px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
 }
 
 .customer-choice {
@@ -591,8 +608,16 @@ p {
   border-top: 1px solid var(--line);
 }
 
+.customer-dialog-foot .link-button {
+  flex: none;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
 .customer-dialog-foot .checkout {
+  flex: none;
   margin-left: auto;
+  font-size: 12px;
 }
 
 .eyebrow {
@@ -1106,6 +1131,8 @@ h2 {
   display: grid;
   place-items: center;
   padding: 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: rgba(36, 26, 29, 0.55);
   backdrop-filter: blur(4px);
 }

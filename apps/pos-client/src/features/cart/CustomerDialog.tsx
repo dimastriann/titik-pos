@@ -83,7 +83,7 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
             </div>
             <div className="customer-choices">
               {filtered.length === 0 ? (
-                <p className="empty">{strings.pos.customerNoResults}</p>
+                <p className="customer-empty">{strings.pos.customerNoResults}</p>
               ) : (
                 filtered.map((customer) => (
                   <button
@@ -96,7 +96,8 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
                     <span className="customer-choice-text">
                       <b>{customer.name}</b>
                       <small>
-                        {[customer.phone, customer.email].filter(Boolean).join(" • ") || "-"}
+                        {[customer.phone, customer.email].filter(Boolean).join(" • ") ||
+                          `${strings.pos.customerIdLabel} #${customer.id}`}
                       </small>
                     </span>
                     <span className="customer-tier">{strings.pos.customerTitle}</span>
@@ -119,7 +120,7 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
                 <small>{selected.email || "-"}</small>
               </div>
             ) : (
-              <div className="empty">{strings.pos.customerNoSelection}</div>
+              <div className="customer-empty">{strings.pos.customerNoSelection}</div>
             )}
           </div>
         </div>
@@ -134,7 +135,7 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
             disabled
             title={strings.pos.customerNewSoon}
           >
-            + {strings.pos.customerTitle}
+            + {strings.pos.customerNew}
           </button>
           <button
             type="button"
