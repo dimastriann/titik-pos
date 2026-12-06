@@ -2,7 +2,18 @@ export type SearchableProduct = {
   name: string;
   default_code: string;
   barcode: string;
+  category_names?: string[];
 };
+
+export function productsInCategory<T extends SearchableProduct>(
+  products: T[],
+  category: string | null,
+): T[] {
+  if (!category) {
+    return products;
+  }
+  return products.filter((product) => product.category_names?.includes(category));
+}
 
 export function findExactMatches<T extends SearchableProduct>(products: T[], query: string): T[] {
   const needle = query.trim().toLowerCase();

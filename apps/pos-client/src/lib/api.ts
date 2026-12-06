@@ -57,6 +57,7 @@ export type Product = {
   tax_ids: number[];
   taxes: Tax[];
   category_ids: number[];
+  category_names?: string[];
   active: boolean;
   available_in_pos: boolean;
   updated_at: string;

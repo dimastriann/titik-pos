@@ -27,7 +27,7 @@ import {
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { getLocale, otherLocale, setLocale } from "../../lib/i18n";
-import { filterProducts, findExactMatches } from "../../lib/product-search";
+import { filterProducts, findExactMatches, productsInCategory } from "../../lib/product-search";
 import { resolveShortcut } from "../../lib/shortcuts";
 import { strings } from "../../lib/strings";
 import { calculateCartTotals, calculateLineTotals } from "../../lib/tax";
@@ -64,6 +64,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const note = useCartStore((state) => state.note);
   const clearCart = useCartStore((state) => state.clear);
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
   const [orderSearch, setOrderSearch] = useState("");
   const [screen, setScreen] = useState<"pre" | "pos" | "orders" | "review" | "data" | "settings">(
@@ -313,11 +314,25 @@ export function PosScreen({ session }: PosScreenProps) {
     void setCustomerDisplayState(displayPayload).catch(() => undefined);
   }, [displayPayload]);
 
-  const filteredProducts = useMemo(() => filterProducts(products, search), [products, search]);
+  const categories = useMemo(
+    () =>
+      [...new Set(products.flatMap((product) => product.category_names ?? []))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [products],
+  );
+  const categoryProducts = useMemo(
+    () => productsInCategory(products, categoryFilter),
+    [products, categoryFilter],
+  );
+  const filteredProducts = useMemo(
+    () => filterProducts(categoryProducts, search),
+    [categoryProducts, search],
+  );
   const scanMatches = useMemo(() => {
-    const exact = findExactMatches(products, search);
+    const exact = findExactMatches(categoryProducts, search);
     return exact.length > 0 ? exact : filteredProducts;
-  }, [products, search, filteredProducts]);
+  }, [categoryProducts, search, filteredProducts]);
 
   const configError = configQuery.error ? toApiError(configQuery.error) : null;
   const productsError = productsQuery.error ? toApiError(productsQuery.error) : null;
@@ -790,6 +805,27 @@ export function PosScreen({ session }: PosScreenProps) {
               <p className="error-box" role="alert">
                 {productsError.message} <code>{productsError.code}</code>
               </p>
+            ) : null}
+            {categories.length > 1 ? (
+              <div className="category-tabs">
+                <button
+                  type="button"
+                  className={categoryFilter === null ? "active" : ""}
+                  onClick={() => setCategoryFilter(null)}
+                >
+                  {strings.pos.categoryAll}
+                </button>
+                {categories.map((category) => (
+                  <button
+                    key={category}
+                    type="button"
+                    className={categoryFilter === category ? "active" : ""}
+                    onClick={() => setCategoryFilter(category)}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </div>
             ) : null}
             {!productsQuery.isLoading && !productsError && products.length === 0 ? (
               <div className="empty">
