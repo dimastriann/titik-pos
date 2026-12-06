@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS orders (
     sync_error TEXT,
     sync_error_code TEXT,
     cart_snapshot TEXT,
-    note TEXT NOT NULL DEFAULT ''
+    note TEXT NOT NULL DEFAULT '',
+    customer_id INTEGER
 );
 CREATE TABLE IF NOT EXISTS order_lines (
     order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
@@ -220,6 +221,14 @@ impl Db {
                 "ALTER TABLE products ADD COLUMN category_names TEXT NOT NULL DEFAULT '[]'",
                 [],
             )?;
+        }
+        let has_order_customer: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'customer_id'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_order_customer == 0 {
+            conn.execute("ALTER TABLE orders ADD COLUMN customer_id INTEGER", [])?;
         }
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
@@ -511,8 +520,8 @@ impl Db {
         tx.execute(
             "INSERT INTO orders (
                 id, provisional_number, status, subtotal, discount, tax, total,
-                tendered, change, created_at, note
-            ) VALUES (?1, ?2, 'pending', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                tendered, change, created_at, note, customer_id
+            ) VALUES (?1, ?2, 'pending', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 id,
                 provisional_number,
@@ -524,6 +533,7 @@ impl Db {
                 change,
                 created_at,
                 request.note,
+                request.customer_id,
             ],
         )?;
         {
@@ -567,6 +577,7 @@ impl Db {
 
         let payload = json!({
             "id": id,
+            "customer_id": request.customer_id,
             "lines": request.lines.iter().map(|line| json!({
                 "product_id": line.product_id,
                 "qty": line.qty,
@@ -649,7 +660,7 @@ impl Db {
             tx.execute(
                 "UPDATE orders
                     SET subtotal = ?2, discount = ?3, tax = ?4, total = ?5,
-                        cart_snapshot = ?6, note = ?7,
+                        cart_snapshot = ?6, note = ?7, customer_id = ?8,
                         tendered = 0, change = 0, sync_error = NULL
                     WHERE id = ?1 AND status = 'held'",
                 params![
@@ -660,6 +671,7 @@ impl Db {
                     request.total,
                     cart_snapshot,
                     request.note,
+                    request.customer_id,
                 ],
             )?;
             (hold_id.to_string(), provisional_number, order_created_at)
@@ -684,8 +696,8 @@ impl Db {
             tx.execute(
                 "INSERT INTO orders (
                         id, provisional_number, status, subtotal, discount, tax, total,
-                        tendered, change, created_at, cart_snapshot, note
-                    ) VALUES (?1, ?2, 'held', ?3, ?4, ?5, ?6, 0, 0, ?7, ?8, ?9)",
+                        tendered, change, created_at, cart_snapshot, note, customer_id
+                    ) VALUES (?1, ?2, 'held', ?3, ?4, ?5, ?6, 0, 0, ?7, ?8, ?9, ?10)",
                 params![
                     id,
                     provisional_number,
@@ -696,6 +708,7 @@ impl Db {
                     created_at,
                     cart_snapshot,
                     request.note,
+                    request.customer_id,
                 ],
             )?;
             (id.to_string(), provisional_number, created_at.to_string())
@@ -746,11 +759,11 @@ impl Db {
 
     pub fn get_held_order(&self, id: &str) -> Result<HeldOrder, CommandError> {
         let conn = self.lock()?;
-        let (order, snapshot) = conn
+        let (order, snapshot, customer_id) = conn
             .query_row(
                 "SELECT
                     id, provisional_number, status, subtotal, discount, tax, total,
-                    tendered, change, created_at, cart_snapshot, note
+                    tendered, change, created_at, cart_snapshot, note, customer_id
                  FROM orders WHERE id = ?1 AND status = 'held'",
                 [id],
                 |row| {
@@ -769,6 +782,7 @@ impl Db {
                             note: row.get(11)?,
                         },
                         row.get::<_, Option<String>>(10)?,
+                        row.get::<_, Option<i64>>(12)?,
                     ))
                 },
             )
@@ -779,7 +793,11 @@ impl Db {
             .ok_or_else(|| CommandError::new("INVALID_STATE", "Held cart data is missing."))?;
         let lines: Vec<HeldLine> = serde_json::from_str(&lines)
             .map_err(|_| CommandError::new("INVALID_STATE", "Held cart data is invalid."))?;
-        Ok(HeldOrder { order, lines })
+        Ok(HeldOrder {
+            order,
+            lines,
+            customer_id,
+        })
     }
 
     pub fn discard_held_order(&self, id: &str) -> Result<(), CommandError> {
@@ -1307,6 +1325,7 @@ mod tests {
             total: 2664000,
             tendered: 3000000,
             note: String::new(),
+            customer_id: None,
         }
     }
 
@@ -1325,6 +1344,7 @@ mod tests {
             tax: 264000,
             total: 2664000,
             note: String::new(),
+            customer_id: None,
         }
     }
 
@@ -1597,5 +1617,38 @@ mod tests {
         assert_eq!(second.provisional_number, "HLD-1-device-a-20261201-0002");
         db.discard_held_order("hold-2").expect("discard");
         assert!(db.get_held_order("hold-2").is_err());
+    }
+
+    #[test]
+    fn persists_customer_id_in_held_order_and_outbox() {
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        let mut hold = hold_request();
+        hold.customer_id = Some(9);
+        db.hold_order(
+            &hold,
+            "hold-customer",
+            "1",
+            "device-a",
+            "2026-12-01 08:00:00",
+            None,
+        )
+        .expect("hold with customer");
+        let resumed = db.get_held_order("hold-customer").expect("resume");
+        assert_eq!(resumed.customer_id, Some(9));
+
+        let mut checkout = checkout_request();
+        checkout.customer_id = Some(9);
+        db.create_order(
+            &checkout,
+            "order-customer",
+            "1",
+            "device-a",
+            "2026-12-01 08:10:00",
+            Some("hold-customer"),
+        )
+        .expect("checkout with customer");
+        let pending = db.pending_orders().expect("pending");
+        assert_eq!(pending.len(), 1);
+        assert!(pending[0].payload.contains("\"customer_id\":9"));
     }
 }

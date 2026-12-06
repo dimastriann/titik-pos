@@ -3,11 +3,12 @@ use serde_json::Value;
 use crate::api::ApiClient;
 use crate::db::Db;
 use crate::error::CommandError;
-use crate::models::{CatalogSyncResult, ConfigEnvelope, SyncSummary};
+use crate::models::{CatalogSyncResult, ConfigEnvelope, Customer, SyncSummary};
 use crate::task::blocking;
 
 pub(crate) const CONFIG_KEY: &str = "config";
 pub(crate) const CURSOR_KEY: &str = "products_cursor";
+pub(crate) const CUSTOMER_KEY: &str = "customers";
 
 pub async fn load_config(
     client: &ApiClient,
@@ -102,6 +103,42 @@ pub async fn sync_catalog(
             });
         }
     }
+}
+
+pub async fn sync_customers(
+    client: &ApiClient,
+    db: &Db,
+    device_token: &str,
+) -> Result<usize, CommandError> {
+    let mut cursor: Option<String> = None;
+    let mut customers: Vec<Customer> = Vec::new();
+    let mut pages = 0u32;
+
+    loop {
+        let page = client
+            .fetch_customers(device_token, cursor.as_deref(), None, 100)
+            .await?;
+        customers.extend(page.items);
+        pages += 1;
+        let next = page.next_cursor;
+        if !page.has_more || next.is_none() || next.as_deref() == cursor.as_deref() || pages >= 200
+        {
+            break;
+        }
+        cursor = next;
+    }
+
+    let value = serde_json::to_string(&customers)?;
+    let db_handle = db.clone();
+    blocking(move || db_handle.set_meta(CUSTOMER_KEY, &value)).await?;
+    Ok(customers.len())
+}
+
+pub fn load_customers(db: &Db) -> Result<Vec<Customer>, CommandError> {
+    let raw = db
+        .get_meta(CUSTOMER_KEY)?
+        .unwrap_or_else(|| "[]".to_string());
+    Ok(serde_json::from_str(&raw).unwrap_or_default())
 }
 
 pub async fn sync_pending_orders(
@@ -291,6 +328,7 @@ mod tests {
             total: 2664000,
             tendered: 3000000,
             note: String::new(),
+            customer_id: None,
         }
     }
 
@@ -438,6 +476,37 @@ mod tests {
             .await
             .expect_err("should reject");
         assert_eq!(error.code, "UNAUTHORIZED");
+    }
+
+    #[tokio::test]
+    async fn sync_customers_persists_cache() {
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(GET)
+                .path("/api/v1/customers")
+                .query_param("limit", "100");
+            then.status(200).json_body(json!({
+                "items": [{
+                    "id": 7,
+                    "name": "Pelanggan",
+                    "phone": "08123",
+                    "email": "",
+                    "active": true,
+                    "updated_at": "2026-12-01 08:00:00"
+                }],
+                "next_cursor": null,
+                "has_more": false
+            }));
+        });
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        let client = ApiClient::new(server.base_url());
+
+        let count = sync_customers(&client, &db, "token").await.expect("sync");
+        let cached = load_customers(&db).expect("cache");
+        assert_eq!(count, 1);
+        assert_eq!(cached[0].id, 7);
+        assert_eq!(cached[0].name, "Pelanggan");
+        mock.assert();
     }
 
     #[tokio::test]

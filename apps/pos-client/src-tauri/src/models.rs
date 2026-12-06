@@ -59,6 +59,13 @@ pub struct CatalogPage {
     pub has_more: bool,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct CustomerPage {
+    pub items: Vec<Customer>,
+    pub next_cursor: Option<String>,
+    pub has_more: bool,
+}
+
 #[derive(Debug, Serialize)]
 pub struct ConfigEnvelope {
     pub data: serde_json::Value,
@@ -107,6 +114,8 @@ pub struct CheckoutRequest {
     pub tendered: i64,
     #[serde(default)]
     pub note: String,
+    #[serde(default)]
+    pub customer_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -128,12 +137,25 @@ pub struct HoldOrderRequest {
     pub total: i64,
     #[serde(default)]
     pub note: String,
+    #[serde(default)]
+    pub customer_id: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct HeldOrder {
     pub order: LocalOrder,
     pub lines: Vec<HeldLine>,
+    pub customer_id: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Customer {
+    pub id: i64,
+    pub name: String,
+    pub phone: String,
+    pub email: String,
+    pub active: bool,
+    pub updated_at: String,
 }
 
 #[derive(Debug, Serialize)]

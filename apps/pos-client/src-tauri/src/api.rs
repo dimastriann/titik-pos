@@ -5,7 +5,7 @@ use reqwest::{Request, Response, StatusCode};
 use serde::Deserialize;
 
 use crate::error::CommandError;
-use crate::models::{CatalogPage, PairResponse, ShiftStatusResponse, StoredSession};
+use crate::models::{CatalogPage, CustomerPage, PairResponse, ShiftStatusResponse, StoredSession};
 
 const DEFAULT_BASE_URL: &str = "http://127.0.0.1:8069";
 
@@ -178,6 +178,32 @@ impl ApiClient {
         let response = self.ensure_success(response).await?;
         response
             .json::<CatalogPage>()
+            .await
+            .map_err(CommandError::from)
+    }
+
+    pub async fn fetch_customers(
+        &self,
+        device_token: &str,
+        since: Option<&str>,
+        q: Option<&str>,
+        limit: u32,
+    ) -> Result<CustomerPage, CommandError> {
+        let mut request = self
+            .client
+            .get(format!("{}/api/v1/customers", self.base_url))
+            .bearer_auth(device_token)
+            .query(&[("limit", limit.to_string())]);
+        if let Some(cursor) = since {
+            request = request.query(&[("since", cursor)]);
+        }
+        if let Some(query) = q {
+            request = request.query(&[("q", query)]);
+        }
+        let response = self.send_with_retry(request.build()?).await?;
+        let response = self.ensure_success(response).await?;
+        response
+            .json::<CustomerPage>()
             .await
             .map_err(CommandError::from)
     }

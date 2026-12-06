@@ -13,9 +13,9 @@ use crate::db::Db;
 use crate::error::CommandError;
 use crate::escpos::{self, ReceiptData};
 use crate::models::{
-    BackupFile, CatalogSyncResult, CheckoutRequest, ConfigEnvelope, CustomerDisplayPayload,
-    DeviceSession, HeldOrder, HoldOrderRequest, LocalOrder, OrderDetail, OrderSummary,
-    PrinterProfile, Product, ShiftStatusResponse, StoredSession, SyncSummary,
+    BackupFile, CatalogSyncResult, CheckoutRequest, ConfigEnvelope, Customer,
+    CustomerDisplayPayload, DeviceSession, HeldOrder, HoldOrderRequest, LocalOrder, OrderDetail,
+    OrderSummary, PrinterProfile, Product, ShiftStatusResponse, StoredSession, SyncSummary,
 };
 use crate::secrets;
 use crate::sync;
@@ -96,6 +96,20 @@ pub async fn sync_catalog(db: State<'_, Db>) -> Result<CatalogSyncResult, Comman
 pub async fn list_products(db: State<'_, Db>) -> Result<Vec<Product>, CommandError> {
     let db = db.inner().clone();
     blocking(move || db.list_products()).await
+}
+
+#[tauri::command]
+pub async fn list_customers(db: State<'_, Db>) -> Result<Vec<Customer>, CommandError> {
+    let session = require_session()?;
+    let result =
+        sync::sync_customers(&ApiClient::default(), db.inner(), &session.device_token).await;
+    if let Err(err) = result {
+        if matches!(err.code.as_str(), "UNAUTHORIZED" | "FORBIDDEN") {
+            return Err(err);
+        }
+    }
+    let db_handle = db.inner().clone();
+    blocking(move || sync::load_customers(&db_handle)).await
 }
 
 #[tauri::command]

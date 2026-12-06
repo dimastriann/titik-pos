@@ -33,6 +33,7 @@ pub fn run() {
             commands::heartbeat,
             commands::sync_catalog,
             commands::list_products,
+            commands::list_customers,
             commands::checkout_order,
             commands::hold_order,
             commands::resume_held_order,
