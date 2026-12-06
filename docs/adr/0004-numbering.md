@@ -25,4 +25,4 @@ Tax is always recomputed by Odoo; a mismatched client total is rejected with `PR
 - Server mapping and number refresh: `odoo/addons/pos_sync_api/services/order_service.py`.
 - Receipt display: `apps/pos-client/src/features/orders/OrderDetailScreen.tsx`.
 - ESC/POS output: `apps/pos-client/src-tauri/src/escpos.rs`.
-- The dedicated fiscal-copy reprint UX remains pending in `docs/PLANNING.md` (T3.3).
+- The fiscal-copy reprint is a separate, clearly marked printout; it never reuses the provisional number as a legal number.

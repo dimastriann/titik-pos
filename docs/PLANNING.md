@@ -630,7 +630,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 - [x] T3.1 `/sync/shifts/open|close` + session service.
 - [x] T3.2 Idempotent `/sync/orders` (`sync_from_ui`) + inbox.
-- [x] T3.3 Number mapping + fiscal copy reprint (mapping done; fiscal reprint UI pending).
+- [x] T3.3 Number mapping + fiscal copy reprint (legal mapping shown on order detail; synced orders can print a marked fiscal copy).
 - [x] T3.4 Sync status UI (pending/accepted/`needs_review`).
 - [x] T3.5 `/sync/returns` (idempotent full and partial-line refunds for synced orders).
 
