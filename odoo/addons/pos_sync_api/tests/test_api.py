@@ -299,6 +299,25 @@ class TestPosSyncApi(HttpCase):
         expected_price = int(round(12500.0 * 10**self.currency.decimal_places))
         self.assertEqual(changed[0]["price"], expected_price)
 
+    def test_customers_endpoint_search_and_auth(self):
+        response = self.url_open("/api/v1/customers")
+        self.assertEqual(response.status_code, 401)
+
+        pair = self._pair()
+        suffix = secrets.token_hex(3).upper()
+        customer = self.env["res.partner"].create(
+            {"name": f"TitikPOS Customer {suffix}", "customer_rank": 1, "phone": "0812345678"}
+        )
+        other = self.env["res.partner"].create({"name": f"TitikPOS Other {secrets.token_hex(3)}", "customer_rank": 1})
+        page = self._get("/api/v1/customers", pair["device_token"], params={"q": suffix, "limit": 10})
+        ids = [item["id"] for item in page["items"]]
+        self.assertIn(customer.id, ids)
+        self.assertNotIn(other.id, ids)
+        self.assertEqual(
+            next(item for item in page["items"] if item["id"] == customer.id)["phone"],
+            "0812345678",
+        )
+
     def test_catalog_invalid_limit(self):
         pair = self._pair()
         response = self.url_open(
@@ -312,12 +331,16 @@ class TestPosSyncApi(HttpCase):
     def test_sync_order_is_idempotent(self):
         pair = self._pair()
         token = pair["device_token"]
+        customer = self.env["res.partner"].create(
+            {"name": f"TitikPOS Customer {secrets.token_hex(3)}", "customer_rank": 1}
+        )
         order_uuid = str(uuid.uuid4())
         amount = int(round(10000.0 * 10**self.currency.decimal_places))
         payload = {
             "orders": [
                 {
                     "id": order_uuid,
+                    "customer_id": customer.id,
                     "lines": [
                         {
                             "product_id": self.product.id,
@@ -345,6 +368,8 @@ class TestPosSyncApi(HttpCase):
         self.assertTrue(first_result["server_name"])
         self.assertNotEqual(first_result["server_name"], "/")
         self.assertTrue(first_result["server_reference"])
+        saved = self.env["pos.order"].browse(first_result["server_order_id"])
+        self.assertEqual(saved.partner_id, customer)
 
         second = self.url_open("/api/v1/sync/orders", json=payload, headers=self._headers(token))
         self.assertEqual(second.status_code, 200, second.text)
@@ -642,11 +667,12 @@ class TestPosSyncApi(HttpCase):
     def test_shift_status_suggests_cash_closing(self):
         pair = self._pair()
         token = pair["device_token"]
+        order_uuid = str(uuid.uuid4())
         amount = int(round(10000.0 * 10**self.currency.decimal_places))
         payload = {
             "orders": [
                 {
-                    "id": str(uuid.uuid4()),
+                    "id": order_uuid,
                     "lines": [
                         {
                             "product_id": self.product.id,

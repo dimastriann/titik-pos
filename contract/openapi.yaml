@@ -14,6 +14,7 @@ tags:
   - name: Auth
   - name: Config
   - name: Catalog
+  - name: Customers
   - name: Sync
 paths:
   /api/v1/health:
@@ -121,6 +122,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CatalogPage"
+        "400":
+          description: Invalid limit or cursor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid device token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/customers:
+    get:
+      tags: [Customers]
+      operationId: listCustomers
+      summary: List customers for POS selection
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive name/phone/email search.
+          schema:
+            type: string
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        "200":
+          description: Customer page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPage"
         "400":
           description: Invalid limit or cursor.
           content:
@@ -536,6 +583,36 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Product"
+        next_cursor:
+          type:
+            - string
+            - "null"
+        has_more:
+          type: boolean
+    Customer:
+      type: object
+      required: [id, name, active, updated_at]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        active:
+          type: boolean
+        updated_at:
+          type: string
+    CustomerPage:
+      type: object
+      required: [items, has_more]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Customer"
         next_cursor:
           type:
             - string

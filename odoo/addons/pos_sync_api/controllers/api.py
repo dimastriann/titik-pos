@@ -7,7 +7,13 @@ from odoo import fields, http
 from odoo.exceptions import UserError, ValidationError
 from odoo.http import request
 
-from ..services import catalog_service, order_service, return_service, session_service
+from ..services import (
+    catalog_service,
+    customer_service,
+    order_service,
+    return_service,
+    session_service,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -137,6 +143,25 @@ class TitikPOSApi(http.Controller):
                 limit=limit,
                 currency=device.pos_config_id.currency_id,
             )
+        except (TypeError, ValueError, KeyError):
+            return _json_error("VALIDATION", "limit or cursor is invalid.")
+        return request.make_json_response(data)
+
+    @http.route(
+        "/api/v1/customers",
+        type="http",
+        auth="none",
+        methods=["GET"],
+        csrf=False,
+        save_session=False,
+    )
+    def customers(self, q=None, since=None, limit=100, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        try:
+            limit = int(limit)
+            data = customer_service.get_customers(request.env, device, q=q, since=since, limit=limit)
         except (TypeError, ValueError, KeyError):
             return _json_error("VALIDATION", "limit or cursor is invalid.")
         return request.make_json_response(data)
