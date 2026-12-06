@@ -69,6 +69,14 @@ describe("cart store", () => {
     expect(useCartStore.getState().note).toBe("Less sugar");
   });
 
+  it("keeps the selected customer until the cart is cleared", () => {
+    const { setCustomer, clear } = useCartStore.getState();
+    setCustomer(7);
+    expect(useCartStore.getState().customerId).toBe(7);
+    clear();
+    expect(useCartStore.getState().customerId).toBeNull();
+  });
+
   it("sets a line discount", () => {
     const { add, setDiscount } = useCartStore.getState();
     add(coffee);

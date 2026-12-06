@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Numpad } from "../../components/Numpad";
-import type { Currency, OrderSummary } from "../../lib/api";
+import type { Currency, Customer, OrderSummary } from "../../lib/api";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
 import { calculateCartTotals, calculateLineTotals } from "../../lib/tax";
@@ -8,6 +8,9 @@ import { cartTotals, useCartStore } from "./cart-store";
 
 type CartPanelProps = {
   currency: Currency;
+  customers?: Customer[];
+  selectedCustomerId?: number | null;
+  onSelectCustomer?: (customerId: number | null) => void;
   heldOrders?: OrderSummary[];
   activeHoldId?: string | null;
   holdPending?: boolean;
@@ -23,6 +26,9 @@ type CartPanelProps = {
 
 export function CartPanel({
   currency,
+  customers = [],
+  selectedCustomerId = null,
+  onSelectCustomer,
   heldOrders = [],
   activeHoldId = null,
   holdPending = false,
@@ -75,6 +81,24 @@ export function CartPanel({
         <div>
           <h2>{strings.pos.cartTitle}</h2>
           <p className="muted">{strings.pos.cartCount(itemCount)}</p>
+          {onSelectCustomer ? (
+            <label className="customer-picker">
+              <span>{strings.pos.customerTitle}</span>
+              <select
+                value={selectedCustomerId ?? ""}
+                onChange={(event) =>
+                  onSelectCustomer(event.target.value ? Number(event.target.value) : null)
+                }
+              >
+                <option value="">{strings.pos.customerNone}</option>
+                {customers.map((customer) => (
+                  <option key={customer.id} value={customer.id}>
+                    {customer.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
         {lines.length > 0 ? (
           <div className="cart-head-actions">

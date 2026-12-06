@@ -63,6 +63,15 @@ export type Product = {
   updated_at: string;
 };
 
+export type Customer = {
+  id: number;
+  name: string;
+  phone: string;
+  email: string;
+  active: boolean;
+  updated_at: string;
+};
+
 export type CatalogSyncResult = {
   upserted: number;
   pages: number;
@@ -98,6 +107,7 @@ export type CheckoutRequest = {
   total: number;
   tendered: number;
   note: string;
+  customer_id?: number | null;
 };
 
 export type HeldLine = {
@@ -116,11 +126,13 @@ export type HoldOrderRequest = {
   tax: number;
   total: number;
   note: string;
+  customer_id?: number | null;
 };
 
 export type HeldOrder = {
   order: LocalOrder;
   lines: HeldLine[];
+  customer_id?: number | null;
 };
 
 export type LocalOrder = {
@@ -478,6 +490,10 @@ export function syncCatalog(): Promise<CatalogSyncResult> {
 
 export function listProducts(): Promise<Product[]> {
   return invoke<Product[]>("list_products");
+}
+
+export function listCustomers(): Promise<Customer[]> {
+  return invoke<Customer[]>("list_customers");
 }
 
 export function backendHealth(): Promise<Health> {

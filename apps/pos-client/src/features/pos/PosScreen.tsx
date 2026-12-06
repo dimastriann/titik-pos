@@ -13,6 +13,7 @@ import {
   heartbeat,
   holdOrder,
   type LocalOrder,
+  listCustomers,
   listHeldOrders,
   listOrders,
   listProducts,
@@ -62,6 +63,8 @@ export function PosScreen({ session }: PosScreenProps) {
   const addToCart = useCartStore((state) => state.add);
   const cartLines = useCartStore((state) => state.lines);
   const note = useCartStore((state) => state.note);
+  const customerId = useCartStore((state) => state.customerId);
+  const setCustomer = useCartStore((state) => state.setCustomer);
   const clearCart = useCartStore((state) => state.clear);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
@@ -110,6 +113,12 @@ export function PosScreen({ session }: PosScreenProps) {
     queryKey: ["heldOrders"],
     queryFn: listHeldOrders,
     refetchInterval: 30_000,
+  });
+  const customersQuery = useQuery({
+    queryKey: ["customers"],
+    queryFn: listCustomers,
+    staleTime: 60_000,
+    retry: false,
   });
   const reviewQuery = useQuery({
     queryKey: ["reviewOrders"],
@@ -187,6 +196,7 @@ export function PosScreen({ session }: PosScreenProps) {
           discount,
         })),
       );
+      setCustomer(held.customer_id ?? null);
       setActiveHoldId(held.order.id);
       setScreen("pos");
       setOrderDetailId(null);
@@ -380,6 +390,7 @@ export function PosScreen({ session }: PosScreenProps) {
       tax: totals.tax,
       total: totals.total,
       note,
+      customer_id: customerId,
     };
     holdMutation.mutate({ request, orderId: activeHoldId });
   };
@@ -670,6 +681,7 @@ export function PosScreen({ session }: PosScreenProps) {
           currency={config.currency}
           lines={cartLines}
           note={note}
+          customerId={customerId}
           paymentMethods={config.payment_methods}
           holdOrderId={activeHoldId}
           onClose={() => setPaymentOpen(false)}
@@ -848,6 +860,9 @@ export function PosScreen({ session }: PosScreenProps) {
 
           <CartPanel
             currency={currency}
+            customers={(customersQuery.data ?? []).filter((customer) => customer.active)}
+            selectedCustomerId={customerId}
+            onSelectCustomer={setCustomer}
             heldOrders={heldQuery.data ?? []}
             activeHoldId={activeHoldId}
             holdPending={holdMutation.isPending}

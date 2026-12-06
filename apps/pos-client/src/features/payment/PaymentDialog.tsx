@@ -18,6 +18,7 @@ type PaymentDialogProps = {
   currency: Currency;
   lines: CartLine[];
   note: string;
+  customerId?: number | null;
   paymentMethods: PaymentMethod[];
   holdOrderId?: string | null;
   onClose: () => void;
@@ -49,6 +50,7 @@ export function PaymentDialog({
   currency,
   lines,
   note,
+  customerId = null,
   paymentMethods,
   holdOrderId = null,
   onClose,
@@ -207,6 +209,7 @@ export function PaymentDialog({
         total: totals.total,
         tendered: paidTotal,
         note,
+        customer_id: customerId,
       };
       const methodName = rows
         .map((row) => methodFor(row)?.name)

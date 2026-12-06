@@ -69,6 +69,7 @@ describe("PaymentDialog", () => {
         currency={currency}
         lines={[{ product, qty: 1, discount: 0 }]}
         note=""
+        customerId={7}
         paymentMethods={[{ id: 1, name: "Tunai", type: "cash" }]}
         onClose={vi.fn()}
         onPaid={onPaid}
@@ -93,6 +94,7 @@ describe("PaymentDialog", () => {
         tax: 264000,
         total: 2664000,
         tendered: 3000000,
+        customer_id: 7,
         payments: [
           expect.objectContaining({
             payment_method_id: 1,
