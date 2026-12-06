@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   type Currency,
   getOrderDetail,
+  printFiscalCopy,
   printReceipt,
   requestRefund,
   retryOrder,
@@ -374,6 +375,19 @@ export function OrderDetailScreen({
             >
               {strings.pos.printReceipt}
             </button>
+            {detail.server_reference ? (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  void printFiscalCopy(orderId)
+                    .then((path) => setPrintNotice(strings.pos.printSaved(path)))
+                    .catch((err) => setPrintNotice(toApiError(err).message));
+                }}
+              >
+                {strings.pos.printFiscalCopy}
+              </button>
+            ) : null}
             <button type="button" className="link-button" onClick={onBack}>
               {strings.pos.orderDetailBack}
             </button>

@@ -13,6 +13,7 @@ pub struct ReceiptData<'a> {
     pub outlet: &'a str,
     pub cashier: &'a str,
     pub drawer_kick: bool,
+    pub fiscal_copy: bool,
 }
 
 fn ascii(value: &str) -> String {
@@ -72,6 +73,10 @@ pub fn build_receipt(data: &ReceiptData<'_>) -> Vec<u8> {
     out.extend_from_slice(&[ESC, b'E', 1]);
     push_line(&mut out, "TitikPOS");
     push_line(&mut out, &fit(data.outlet, WIDTH));
+    if data.fiscal_copy {
+        out.extend_from_slice(&[ESC, b'E', 1]);
+        push_line(&mut out, "*** FISCAL COPY ***");
+    }
     out.extend_from_slice(&[ESC, b'E', 0]);
     push_line(
         &mut out,
@@ -122,13 +127,15 @@ pub fn build_receipt(data: &ReceiptData<'_>) -> Vec<u8> {
         &format!("Cashier: {}", fit(data.cashier, WIDTH - 9)),
     );
     push_line(&mut out, &"-".repeat(WIDTH));
-    if data.server_reference.is_some() {
+    if data.fiscal_copy {
+        push_line(&mut out, "Fiscal copy - reprint from synced order");
+    } else if data.server_reference.is_some() {
         push_line(&mut out, "Legal receipt from Odoo");
     } else {
         push_line(&mut out, "Provisional - legal number after sync");
     }
     push_line(&mut out, "Thank you!");
-    if data.drawer_kick {
+    if data.drawer_kick && !data.fiscal_copy {
         out.extend_from_slice(&[ESC, b'p', 0, 25, 255]);
     }
     out.extend_from_slice(b"\n\n\n");
@@ -169,6 +176,7 @@ mod tests {
             outlet: "Kopi Senja",
             cashier: "Dimas",
             drawer_kick: false,
+            fiscal_copy: false,
         });
 
         assert_eq!(&bytes[..2], &[ESC, b'@']);
@@ -192,8 +200,32 @@ mod tests {
             outlet: "Kopi Senja",
             cashier: "Dimas",
             drawer_kick: true,
+            fiscal_copy: false,
         });
         assert!(bytes
+            .windows(5)
+            .any(|window| window == [ESC, b'p', 0, 25, 255]));
+    }
+
+    #[test]
+    fn builds_fiscal_copy_receipt_bytes() {
+        let order = order();
+        let bytes = build_receipt(&ReceiptData {
+            order: &order,
+            lines: &[],
+            payments: &[],
+            server_name: Some("TitikPOS Dev - 000010"),
+            server_reference: Some("260-1-000010"),
+            outlet: "Kopi Senja",
+            cashier: "Dimas",
+            drawer_kick: true,
+            fiscal_copy: true,
+        });
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains("FISCAL COPY"));
+        assert!(text.contains("260-1-000010"));
+        assert!(!text.contains("Provisional"));
+        assert!(!bytes
             .windows(5)
             .any(|window| window == [ESC, b'p', 0, 25, 255]));
     }

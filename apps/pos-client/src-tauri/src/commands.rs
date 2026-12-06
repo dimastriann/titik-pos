@@ -430,9 +430,11 @@ pub async fn daily_report(date: Option<String>, db: State<'_, Db>) -> Result<Val
 #[tauri::command]
 pub async fn print_receipt(
     order_id: String,
+    fiscal_copy: Option<bool>,
     db: State<'_, Db>,
     app: AppHandle,
 ) -> Result<String, CommandError> {
+    let fiscal_copy = fiscal_copy.unwrap_or(false);
     let db_handle = db.inner().clone();
     let profile = printer_profile(&db_handle);
     let meta = db_handle
@@ -443,6 +445,12 @@ pub async fn print_receipt(
     let outlet = meta["outlet"]["name"].as_str().unwrap_or("TitikPOS");
     let cashier = meta["user"]["name"].as_str().unwrap_or("Cashier");
     let detail = blocking(move || db_handle.get_order_detail(&order_id)).await?;
+    if fiscal_copy && detail.server_reference.is_none() {
+        return Err(CommandError::new(
+            "NOT_SYNCED",
+            "Fiscal copy is available only after the order is synced to Odoo.",
+        ));
+    }
     let bytes = escpos::build_receipt(&ReceiptData {
         order: &detail.order,
         lines: &detail.lines,
@@ -451,7 +459,8 @@ pub async fn print_receipt(
         server_reference: detail.server_reference.as_deref(),
         outlet,
         cashier,
-        drawer_kick: profile.drawer_kick,
+        drawer_kick: profile.drawer_kick && !fiscal_copy,
+        fiscal_copy,
     });
     if profile.kind == "network" {
         let address = format!("{}:{}", profile.host, profile.port);
@@ -485,7 +494,8 @@ pub async fn print_receipt(
             }
         })
         .collect();
-    let path = dir.join(format!("{safe_name}.bin"));
+    let suffix = if fiscal_copy { "-fiscal" } else { "" };
+    let path = dir.join(format!("{safe_name}{suffix}.bin"));
     std::fs::write(&path, bytes).map_err(|err| CommandError::new("PRINT", err.to_string()))?;
     Ok(path.to_string_lossy().to_string())
 }

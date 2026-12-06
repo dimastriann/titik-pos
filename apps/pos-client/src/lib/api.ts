@@ -404,7 +404,11 @@ export type DailyReport = {
 };
 
 export function printReceipt(orderId: string): Promise<string> {
-  return invoke<string>("print_receipt", { orderId });
+  return invoke<string>("print_receipt", { orderId, fiscalCopy: false });
+}
+
+export function printFiscalCopy(orderId: string): Promise<string> {
+  return invoke<string>("print_receipt", { orderId, fiscalCopy: true });
 }
 
 export function openCustomerDisplay(): Promise<void> {
