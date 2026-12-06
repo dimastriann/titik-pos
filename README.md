@@ -86,7 +86,7 @@ Current client flow:
    `id.titikpos.pos`, account `device_session`), not in localStorage.
 3. Outlet config is cached; the product catalog is stored in SQLite
    (`%APPDATA%\id.titikpos.pos\titikpos.db` on Windows).
-4. Products can be searched (name/SKU/barcode) and added to the local cart.
+4. Products can be searched (name/SKU/barcode), with exact barcode/SKU matches preferred over partial text, and added to the local cart.
 5. Checkout computes subtotal/tax/total, saves the order + lines + payments + outbox in a single SQLite transaction, then idempotently pushes to `/sync/orders`.
 6. When the backend is down, the cached config + SQLite catalog + pending orders remain safe; sync is retried when back online.
 7. During an active shift, the device holds a lease on the config; Odoo's `/pos/ui` is blocked for that config until the shift is closed or the lease expires.
