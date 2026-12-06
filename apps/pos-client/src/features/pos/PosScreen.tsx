@@ -27,6 +27,7 @@ import {
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { getLocale, otherLocale, setLocale } from "../../lib/i18n";
+import { resolveShortcut } from "../../lib/shortcuts";
 import { strings } from "../../lib/strings";
 import { calculateCartTotals, calculateLineTotals } from "../../lib/tax";
 import { CartPanel } from "../cart/CartPanel";
@@ -227,27 +228,57 @@ export function PosScreen({ session }: PosScreenProps) {
     return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    const focusSearch = (event: KeyboardEvent) => {
-      if (event.key === "F2" && screen === "pos") {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-      if (event.key === "F3" && screen === "orders") {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", focusSearch);
-    return () => window.removeEventListener("keydown", focusSearch);
-  }, [screen]);
-
   const products = productsQuery.data ?? [];
   const config = configQuery.data?.data;
   const isOffline = configQuery.data?.source === "cache" || healthQuery.isError;
   const taxIncomplete = products.some(
     (product) => product.tax_ids.length > 0 && product.taxes.length === 0,
   );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const action = resolveShortcut(event.key, {
+        screen,
+        receiptOpen: Boolean(receipt),
+        shiftDialogOpen: Boolean(shiftDialog),
+        paymentOpen,
+        orderDetailOpen: Boolean(orderDetailId),
+        cartCount: cartLines.length,
+        canPay: Boolean(config) && !taxIncomplete,
+      });
+      if (!action) {
+        return;
+      }
+      event.preventDefault();
+      if (action === "focusProductSearch" || action === "focusOrderSearch") {
+        searchRef.current?.focus();
+      } else if (action === "openPayment") {
+        setPaymentOpen(true);
+      } else if (receipt) {
+        setReceipt(null);
+      } else if (shiftDialog) {
+        setShiftDialog(null);
+      } else if (paymentOpen) {
+        setPaymentOpen(false);
+      } else if (orderDetailId) {
+        setOrderDetailId(null);
+      } else if (screen !== "pos") {
+        setScreen("pos");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    screen,
+    receipt,
+    shiftDialog,
+    paymentOpen,
+    orderDetailId,
+    cartLines.length,
+    config,
+    taxIncomplete,
+  ]);
+
   const currency = config?.currency ?? {
     id: 0,
     name: "IDR",
