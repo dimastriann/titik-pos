@@ -305,6 +305,7 @@ mod tests {
             "tax_ids": [],
             "taxes": [],
             "category_ids": [],
+            "category_names": [],
             "active": true,
             "available_in_pos": true,
             "updated_at": "2026-12-01 08:00:00"
@@ -527,6 +528,7 @@ mod tests {
                         "include_base_amount": false
                     }],
                     "category_ids": [],
+                    "category_names": [],
                     "active": true,
                     "available_in_pos": true,
                     "updated_at": "2026-12-01 08:00:00"

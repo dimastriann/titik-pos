@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS products (
     tax_ids TEXT NOT NULL DEFAULT '[]',
     taxes TEXT NOT NULL DEFAULT '[]',
     category_ids TEXT NOT NULL DEFAULT '[]',
+    category_names TEXT NOT NULL DEFAULT '[]',
     active INTEGER NOT NULL DEFAULT 1,
     available_in_pos INTEGER NOT NULL DEFAULT 1,
     updated_at TEXT NOT NULL
@@ -209,6 +210,17 @@ impl Db {
                 [],
             )?;
         }
+        let has_category_names: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('products') WHERE name = 'category_names'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_category_names == 0 {
+            conn.execute(
+                "ALTER TABLE products ADD COLUMN category_names TEXT NOT NULL DEFAULT '[]'",
+                [],
+            )?;
+        }
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
             path: path.to_path_buf(),
@@ -248,8 +260,8 @@ impl Db {
             let mut stmt = tx.prepare(
                 "INSERT INTO products (
                     id, name, default_code, barcode, price, currency,
-                    tax_ids, taxes, category_ids, active, available_in_pos, updated_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+                    tax_ids, taxes, category_ids, category_names, active, available_in_pos, updated_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
                 ON CONFLICT(id) DO UPDATE SET
                     name = excluded.name,
                     default_code = excluded.default_code,
@@ -259,6 +271,7 @@ impl Db {
                     tax_ids = excluded.tax_ids,
                     taxes = excluded.taxes,
                     category_ids = excluded.category_ids,
+                    category_names = excluded.category_names,
                     active = excluded.active,
                     available_in_pos = excluded.available_in_pos,
                     updated_at = excluded.updated_at",
@@ -268,6 +281,7 @@ impl Db {
                 let tax_ids = serde_json::to_string(&product.tax_ids)?;
                 let taxes = serde_json::to_string(&product.taxes)?;
                 let category_ids = serde_json::to_string(&product.category_ids)?;
+                let category_names = serde_json::to_string(&product.category_names)?;
                 stmt.execute(params![
                     product.id,
                     product.name,
@@ -278,6 +292,7 @@ impl Db {
                     tax_ids,
                     taxes,
                     category_ids,
+                    category_names,
                     if product.active { 1 } else { 0 },
                     if product.available_in_pos { 1 } else { 0 },
                     product.updated_at,
@@ -292,7 +307,7 @@ impl Db {
         let conn = self.lock()?;
         let mut stmt = conn.prepare(
             "SELECT id, name, default_code, barcode, price, currency,
-                    tax_ids, taxes, category_ids, active, available_in_pos, updated_at
+                    tax_ids, taxes, category_ids, category_names, active, available_in_pos, updated_at
              FROM products
              WHERE active = 1 AND available_in_pos = 1
              ORDER BY name COLLATE NOCASE",
@@ -302,6 +317,7 @@ impl Db {
             let tax_ids: String = row.get(6)?;
             let taxes: String = row.get(7)?;
             let category_ids: String = row.get(8)?;
+            let category_names: String = row.get(9)?;
             Ok(Product {
                 id: row.get(0)?,
                 name: row.get(1)?,
@@ -312,9 +328,10 @@ impl Db {
                 tax_ids: serde_json::from_str(&tax_ids).unwrap_or_default(),
                 taxes: serde_json::from_str(&taxes).unwrap_or_default(),
                 category_ids: serde_json::from_str(&category_ids).unwrap_or_default(),
-                active: row.get::<_, i64>(9)? != 0,
-                available_in_pos: row.get::<_, i64>(10)? != 0,
-                updated_at: row.get(11)?,
+                category_names: serde_json::from_str(&category_names).unwrap_or_default(),
+                active: row.get::<_, i64>(10)? != 0,
+                available_in_pos: row.get::<_, i64>(11)? != 0,
+                updated_at: row.get(12)?,
             })
         })?;
 
@@ -1258,6 +1275,7 @@ mod tests {
             tax_ids: vec![5],
             taxes: vec![],
             category_ids: vec![],
+            category_names: vec![],
             active: true,
             available_in_pos: true,
             updated_at: "2026-12-01 08:00:00".to_string(),

@@ -46,6 +46,7 @@ pub struct Product {
     pub tax_ids: Vec<i64>,
     pub taxes: Vec<Tax>,
     pub category_ids: Vec<i64>,
+    pub category_names: Vec<String>,
     pub active: bool,
     pub available_in_pos: bool,
     pub updated_at: String,
