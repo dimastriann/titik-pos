@@ -15,6 +15,8 @@ const id = {
   pos: {
     searchLabel: "Cari produk",
     searchPlaceholder: "Cari produk atau scan barcode…",
+    scanNoMatch: "Produk untuk kode tersebut tidak ditemukan.",
+    scanMultipleMatches: "Beberapa produk cocok. Ketik nama produk untuk memilih.",
     sync: "Sinkron katalog",
     syncing: "Menyinkronkan…",
     logout: "Lupakan perangkat",
@@ -252,6 +254,8 @@ const en = {
   pos: {
     searchLabel: "Search products",
     searchPlaceholder: "Search products or scan barcode…",
+    scanNoMatch: "No product matched that code.",
+    scanMultipleMatches: "Several products matched. Type the product name to choose.",
     sync: "Sync catalog",
     syncing: "Syncing…",
     logout: "Forget device",
