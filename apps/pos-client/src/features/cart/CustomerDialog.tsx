@@ -23,13 +23,21 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
   const [query, setQuery] = useState("");
   const [draftId, setDraftId] = useState<number | null>(selectedId);
   const searchRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    searchRef.current?.focus();
+    if (dialogRef.current) {
+      if (typeof dialogRef.current.scrollTo === "function") {
+        dialogRef.current.scrollTo({ left: 0 });
+      } else {
+        dialogRef.current.scrollLeft = 0;
+      }
+    }
+    searchRef.current?.focus({ preventScroll: true });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "F3") {
         event.preventDefault();
-        searchRef.current?.focus();
+        searchRef.current?.focus({ preventScroll: true });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -52,7 +60,12 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
 
   return (
     <div className="modal-backdrop">
-      <div className="modal customer-dialog" role="dialog" aria-label={strings.pos.customerTitle}>
+      <div
+        ref={dialogRef}
+        className="modal customer-dialog"
+        role="dialog"
+        aria-label={strings.pos.customerTitle}
+      >
         <div className="modal-head">
           <div>
             <h2>{strings.pos.customerDialogTitle}</h2>

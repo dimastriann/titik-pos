@@ -432,11 +432,13 @@ p {
 }
 
 .customer-dialog {
-  width: min(820px, 100%);
-  max-width: calc(100vw - 40px);
+  width: min(820px, calc(100vw - 40px));
+  max-width: 100%;
+  max-height: calc(100vh - 40px);
   box-sizing: border-box;
   padding: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .customer-dialog .modal-head {
@@ -446,13 +448,16 @@ p {
 
 .customer-dialog-body {
   display: grid;
-  grid-template-columns: 1.08fr 0.92fr;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   gap: 0;
+  width: 100%;
+  min-width: 0;
 }
 
 .customer-list-pane {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 320px;
   padding: 16px 18px;
   border-right: 1px solid var(--line);
@@ -476,6 +481,7 @@ p {
 
 .cust-search input {
   flex: 1;
+  width: 100%;
   min-width: 0;
   outline: none;
   background: transparent;
@@ -567,6 +573,7 @@ p {
 }
 
 .customer-detail-pane {
+  min-width: 0;
   padding: 18px;
   background: var(--panel-2);
 }
@@ -602,6 +609,7 @@ p {
 
 .customer-dialog-foot {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 10px;
   padding: 14px 18px;
@@ -1131,8 +1139,7 @@ h2 {
   display: grid;
   place-items: center;
   padding: 20px;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
   background: rgba(36, 26, 29, 0.55);
   backdrop-filter: blur(4px);
 }
