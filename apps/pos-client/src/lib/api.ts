@@ -83,7 +83,7 @@ export type CheckoutLine = {
 
 export type CheckoutPayment = {
   payment_method_id: number;
-  method: "cash" | "bank";
+  method: PaymentMethod["type"];
   amount: number;
   reference: string | null;
 };

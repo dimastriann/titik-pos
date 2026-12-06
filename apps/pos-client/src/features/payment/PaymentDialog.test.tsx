@@ -145,6 +145,9 @@ describe("PaymentDialog", () => {
     fireEvent.change(screen.getByLabelText("Jumlah bayar Kartu"), {
       target: { value: "10000" },
     });
+    fireEvent.change(screen.getByLabelText("Nomor referensi"), {
+      target: { value: "QRIS-123" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Tunai Cash/ }));
     fireEvent.change(screen.getByLabelText("Uang diterima"), {
       target: { value: "20000" },
@@ -172,6 +175,7 @@ describe("PaymentDialog", () => {
             payment_method_id: 2,
             method: "bank",
             amount: 1000000,
+            reference: "QRIS-123",
           }),
         ]),
       }),

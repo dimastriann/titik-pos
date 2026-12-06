@@ -27,6 +27,7 @@ type PaymentRow = {
   key: number;
   methodId: number;
   amount: number;
+  reference: string;
 };
 
 const methodIcon: Record<PaymentMethod["type"], string> = {
@@ -60,7 +61,7 @@ export function PaymentDialog({
   const fromInput = (value: string) => Math.round((Number(value) || 0) * factor);
 
   const [rows, setRows] = useState<PaymentRow[]>(() => [
-    { key: 1, methodId: defaultMethod?.id ?? 0, amount: totals.total },
+    { key: 1, methodId: defaultMethod?.id ?? 0, amount: totals.total, reference: "" },
   ]);
   const [activeKey, setActiveKey] = useState(1);
   const [input, setInput] = useState(toInput(totals.total));
@@ -119,6 +120,12 @@ export function PaymentDialog({
     setRows((current) => current.map((row) => (row.key === activeKey ? { ...row, amount } : row)));
   };
 
+  const updateReference = (value: string) => {
+    setRows((current) =>
+      current.map((row) => (row.key === activeKey ? { ...row, reference: value } : row)),
+    );
+  };
+
   const chooseMethod = (method: PaymentMethod) => {
     const existing = rows.find((row) => row.methodId === method.id);
     if (existing) {
@@ -131,7 +138,7 @@ export function PaymentDialog({
     }
     const key = nextKey.current;
     nextKey.current += 1;
-    const row = { key, methodId: method.id, amount: Math.max(remaining, 0) };
+    const row = { key, methodId: method.id, amount: Math.max(remaining, 0), reference: "" };
     setRows((current) => [...current, row]);
     setActive(row);
   };
@@ -181,9 +188,9 @@ export function PaymentDialog({
           }
           return {
             payment_method_id: method.id,
-            method: method.type === "cash" ? ("cash" as const) : ("bank" as const),
+            method: method.type,
             amount: method.type === "cash" ? Math.min(row.amount, cashDue) : row.amount,
-            reference: null,
+            reference: row.reference.trim() || null,
           };
         })
         .filter((payment): payment is NonNullable<typeof payment> => payment !== null)
@@ -344,6 +351,17 @@ export function PaymentDialog({
                 disabled={submitting}
               />
             </div>
+            {!isCash ? (
+              <label className="input-field">
+                <span>{strings.pos.paymentReference}</span>
+                <input
+                  value={activeRow.reference}
+                  onChange={(event) => updateReference(event.target.value)}
+                  placeholder={strings.pos.paymentReferenceHint}
+                  disabled={submitting}
+                />
+              </label>
+            ) : null}
             <div className="keys">
               {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((key) => (
                 <button
