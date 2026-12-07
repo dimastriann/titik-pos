@@ -139,9 +139,23 @@ git push origin v0.1.0
 ```
 
 A `v*.*.*` tag triggers `.github/workflows/release.yml`: builds Windows x64, macOS
-arm64/x64, and Linux x64, then uploads to a **draft** GitHub Release. Code signing /
-notarization and the Tauri updater are not active yet; those are the next steps before a
-public release.
+arm64/x64, and Linux x64, then uploads to a **draft** GitHub Release. The release contains
+installers plus portable artifacts:
+
+- Windows: MSI + NSIS setup + `TitikPOS-<version>-windows-x64-portable.zip`
+- macOS: DMG + zipped `TitikPOS.app`
+- Linux: deb/rpm + AppImage
+
+Local Windows packaging:
+
+```powershell
+pnpm --filter pos-client tauri build --bundles nsis,msi
+# portable zip: copy target/release/pos-client.exe as TitikPOS.exe, then zip it
+```
+
+Portable Windows still requires the WebView2 runtime (normally present on Windows 10/11).
+Code signing/notarization and the Tauri updater are not active yet; those are the next
+steps before a public release.
 
 Mobile (Android/iOS) is not included in this workflow yet; the plan and blockers are in
 `docs/PLANNING.md` Phase 6.

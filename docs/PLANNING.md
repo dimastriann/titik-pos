@@ -651,7 +651,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [ ] T5.1 Printer thermal (USB/serial/network) + cash drawer kick (spool + TCP 9100 network adapter and drawer command implemented; manual hardware test pending; USB/serial pending).
 - [ ] T5.2 Barcode scanner (HID/serial) (HID keyboard-wedge scan-to-cart implemented; serial pending; manual test pending).
 - [ ] T5.3 Customer display (optional) (second-window customer view with live cart updates and paid/payment summary state implemented; manual monitor test pending).
-- [ ] T5.4 Auto-update, code signing, installer MSI/DMG/AppImage.
+- [ ] T5.4 Auto-update, code signing, installer MSI/DMG/AppImage (installer + portable release workflow done; signing/notarization and updater pending).
 
 **Acceptance criteria:** receipt printing & drawer kick on real hardware; updater works.
 
