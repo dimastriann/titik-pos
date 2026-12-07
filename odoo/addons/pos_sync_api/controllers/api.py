@@ -25,6 +25,21 @@ def _json_error(code, message, status=400):
     )
 
 
+def _permissions(device):
+    manager = bool(device.user_id.titikpos_is_pos_manager)
+    return {
+        "can_close_shift": manager,
+        "can_refund": manager,
+        "can_void": manager,
+        "can_settings": manager,
+        "can_reports": manager,
+    }
+
+
+def _is_manager(device):
+    return bool(device.user_id.titikpos_is_pos_manager)
+
+
 class TitikPOSApi(http.Controller):
     @http.route(
         "/api/v1/health",
@@ -120,6 +135,7 @@ class TitikPOSApi(http.Controller):
                     "name": device.user_id.name,
                     "login": device.user_id.login,
                 },
+                "permissions": _permissions(device),
             }
         )
 
@@ -200,6 +216,8 @@ class TitikPOSApi(http.Controller):
         device = self._authenticate_device()
         if not device:
             return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        if not _is_manager(device):
+            return _json_error("FORBIDDEN", "Only POS managers can create refunds.", status=403)
         try:
             body = json.loads(request.httprequest.get_data(as_text=True) or "{}")
         except ValueError:
@@ -272,6 +290,8 @@ class TitikPOSApi(http.Controller):
         device = self._authenticate_device(touch=False)
         if not device:
             return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        if not _is_manager(device):
+            return _json_error("FORBIDDEN", "Only POS managers can close a shift.", status=403)
         try:
             body = json.loads(request.httprequest.get_data(as_text=True) or "{}")
         except ValueError:

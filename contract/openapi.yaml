@@ -483,9 +483,23 @@ components:
           type: string
         login:
           type: string
+    Permissions:
+      type: object
+      required: [can_close_shift, can_refund, can_void, can_settings, can_reports]
+      properties:
+        can_close_shift:
+          type: boolean
+        can_refund:
+          type: boolean
+        can_void:
+          type: boolean
+        can_settings:
+          type: boolean
+        can_reports:
+          type: boolean
     ConfigResponse:
       type: object
-      required: [outlet, pos_config, currency, payment_methods, tax_config, user]
+      required: [outlet, pos_config, currency, payment_methods, tax_config, user, permissions]
       properties:
         outlet:
           $ref: "#/components/schemas/Outlet"
@@ -501,6 +515,8 @@ components:
           $ref: "#/components/schemas/TaxConfig"
         user:
           $ref: "#/components/schemas/UserRef"
+        permissions:
+          $ref: "#/components/schemas/Permissions"
     Product:
       type: object
       required:

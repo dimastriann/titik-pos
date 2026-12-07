@@ -123,6 +123,10 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(config["outlet"]["id"], self.pos_config.id)
         self.assertEqual(config["currency"]["name"], self.currency.name)
         self.assertIn(self.payment_method.id, [item["id"] for item in config["payment_methods"]])
+        self.assertIn("permissions", config)
+        self.assertTrue(config["permissions"]["can_close_shift"])
+        self.assertTrue(config["permissions"]["can_refund"])
+        self.assertTrue(config["permissions"]["can_settings"])
 
         response = self.url_open("/api/v1/auth/pair", json={"pairing_code": self.pairing_code})
         self.assertEqual(response.status_code, 404)
@@ -196,6 +200,29 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(visible_configs, own_config)
         manager_devices = self.env["pos.sync.device"].search([("id", "in", [own_device.id, other_device.id])])
         self.assertEqual(len(manager_devices), 2)
+
+        paired = self.url_open(
+            "/api/v1/auth/pair",
+            json={"pairing_code": own_device.pairing_code},
+        )
+        self.assertEqual(paired.status_code, 200, paired.text)
+        cashier_token = paired.json()["device_token"]
+        cashier_config = self._get("/api/v1/config", cashier_token)
+        self.assertFalse(cashier_config["permissions"]["can_close_shift"])
+        self.assertFalse(cashier_config["permissions"]["can_refund"])
+        self.assertFalse(cashier_config["permissions"]["can_settings"])
+        close = self.url_open(
+            "/api/v1/sync/shifts/close",
+            json={"counted_cash": 0},
+            headers=self._headers(cashier_token),
+        )
+        self.assertEqual(close.status_code, 403)
+        refund = self.url_open(
+            "/api/v1/sync/returns",
+            json={"returns": []},
+            headers=self._headers(cashier_token),
+        )
+        self.assertEqual(refund.status_code, 403)
 
     def test_config_requires_token(self):
         response = self.url_open("/api/v1/config")
