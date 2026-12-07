@@ -77,7 +77,8 @@ pnpm tauri dev    # Tauri desktop application
 ```
 
 The backend status on the start page calls `GET /api/v1/health` via the Rust command
-`backend_health`.
+`backend_health`. The API base URL is configurable on the pairing screen and in
+**Settings → Sync**, stored locally; non-local servers must use HTTPS.
 
 Current client flow:
 

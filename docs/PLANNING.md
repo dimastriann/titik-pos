@@ -657,7 +657,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 ### Phase 6 — Mobile (≈4+ weeks)
 
-- [ ] T6.0 Prerequisites: configurable API base URL + HTTPS, Keychain/Keystore secure storage, network-security config.
+- [ ] T6.0 Prerequisites: configurable API base URL + HTTPS (URL settings done; mobile secure storage/network-security config pending), Keychain/Keystore secure storage, network-security config.
 - [ ] T6.1 Android/iOS builds (Tauri mobile), responsive layout.
 - [ ] T6.2 Bluetooth printer + camera scanner.
 - [ ] T6.3 Dynamic QRIS (gateway) + native EDC bridge.
