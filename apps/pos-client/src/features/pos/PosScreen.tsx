@@ -18,6 +18,7 @@ import {
   listOrders,
   listProducts,
   loadConfig,
+  openCustomerDisplay,
   pendingOrderCount,
   printReceipt,
   resumeHeldOrder,
@@ -46,6 +47,7 @@ import { DataScreen } from "../reports/DataScreen";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { CashDialog } from "../shift/CashDialog";
 import { ShiftDialog } from "../shift/ShiftDialog";
+import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 
 type PosScreenProps = {
   session: DeviceSession;
@@ -83,6 +85,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
   const [cashDialogOpen, setCashDialogOpen] = useState(false);
+  const [actionMenuOpen, setActionMenuOpen] = useState(false);
   const [printNotice, setPrintNotice] = useState<string | null>(null);
   const [activeHoldId, setActiveHoldId] = useState<string | null>(null);
   const [holdWarning, setHoldWarning] = useState<string | null>(null);
@@ -271,6 +274,77 @@ export function PosScreen({ session }: PosScreenProps) {
     }
   }, [screen, permissions.can_settings, permissions.can_reports]);
 
+  const goToScreen = (next: "pos" | "orders" | "review" | "data" | "settings") => {
+    setScreen(next);
+    setOrderDetailId(null);
+    setPaymentOpen(false);
+    setReceipt(null);
+    setShiftDialog(null);
+    setActionMenuOpen(false);
+  };
+
+  const shiftIsOpen = shiftQuery.data?.status === "open";
+  const actionItems: ActionMenuItem[] = [
+    {
+      id: "customer-display",
+      label: strings.pos.displayTitle,
+      icon: "CD",
+      onClick: () => void openCustomerDisplay(),
+    },
+    ...(permissions.can_settings
+      ? [
+          {
+            id: "reload",
+            label: strings.pos.settingsSyncCatalog,
+            icon: "SY",
+            disabled: syncMutation.isPending,
+            onClick: () => syncMutation.mutate(),
+          },
+          {
+            id: "settings",
+            label: strings.pos.settingsNav,
+            icon: "ST",
+            onClick: () => goToScreen("settings"),
+          },
+        ]
+      : []),
+    ...(permissions.can_reports
+      ? [
+          {
+            id: "reports",
+            label: strings.pos.dataNav,
+            icon: "RP",
+            onClick: () => goToScreen("data"),
+          },
+        ]
+      : []),
+    ...(shiftIsOpen && permissions.can_manage_cash
+      ? [
+          {
+            id: "cash",
+            label: strings.pos.cashMovement,
+            icon: "Rp",
+            onClick: () => setCashDialogOpen(true),
+          },
+        ]
+      : []),
+    {
+      id: "shift",
+      label: shiftIsOpen ? strings.pos.closeShift : strings.pos.openShift,
+      icon: "SH",
+      tone: shiftIsOpen ? "danger" : "default",
+      disabled: shiftQuery.isLoading || (shiftIsOpen && !permissions.can_close_shift),
+      onClick: () => setShiftDialog(shiftIsOpen ? "close" : "open"),
+    },
+    {
+      id: "forget",
+      label: strings.pos.logout,
+      icon: "FD",
+      tone: "danger",
+      onClick: () => logoutMutation.mutate(),
+    },
+  ];
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const action = resolveShortcut(event.key, {
@@ -280,6 +354,7 @@ export function PosScreen({ session }: PosScreenProps) {
         paymentOpen,
         customerDialogOpen,
         cashDialogOpen,
+        actionMenuOpen,
         orderDetailOpen: Boolean(orderDetailId),
         cartCount: cartLines.length,
         canPay: Boolean(config) && !taxIncomplete,
@@ -302,6 +377,8 @@ export function PosScreen({ session }: PosScreenProps) {
         setCustomerDialogOpen(false);
       } else if (cashDialogOpen) {
         setCashDialogOpen(false);
+      } else if (actionMenuOpen) {
+        setActionMenuOpen(false);
       } else if (orderDetailId) {
         setOrderDetailId(null);
       } else if (screen !== "pos") {
@@ -317,6 +394,7 @@ export function PosScreen({ session }: PosScreenProps) {
     paymentOpen,
     customerDialogOpen,
     cashDialogOpen,
+    actionMenuOpen,
     orderDetailId,
     cartLines.length,
     config,
@@ -613,36 +691,6 @@ export function PosScreen({ session }: PosScreenProps) {
                   ? ` (${reviewQuery.data.length})`
                   : ""}
               </button>
-              {permissions.can_reports ? (
-                <button
-                  type="button"
-                  className={`screen-nav-button ${screen === "data" ? "active" : ""}`}
-                  onClick={() => {
-                    setScreen("data");
-                    setOrderDetailId(null);
-                    setPaymentOpen(false);
-                    setReceipt(null);
-                    setShiftDialog(null);
-                  }}
-                >
-                  {strings.pos.dataNav}
-                </button>
-              ) : null}
-              {permissions.can_settings ? (
-                <button
-                  type="button"
-                  className={`screen-nav-button ${screen === "settings" ? "active" : ""}`}
-                  onClick={() => {
-                    setScreen("settings");
-                    setOrderDetailId(null);
-                    setPaymentOpen(false);
-                    setReceipt(null);
-                    setShiftDialog(null);
-                  }}
-                >
-                  {strings.pos.settingsNav}
-                </button>
-              ) : null}
             </div>
             <span className={`status-pill ${status}`}>
               <i />
@@ -656,34 +704,13 @@ export function PosScreen({ session }: PosScreenProps) {
             >
               {getLocale().toUpperCase()}
             </button>
-            {shiftQuery.data?.status === "open" && permissions.can_manage_cash ? (
-              <button type="button" className="link-button" onClick={() => setCashDialogOpen(true)}>
-                {strings.pos.cashMovement}
-              </button>
-            ) : null}
             <button
               type="button"
-              className="link-button"
-              onClick={() => setShiftDialog(shiftQuery.data?.status === "open" ? "close" : "open")}
-              disabled={
-                shiftQuery.isLoading ||
-                (shiftQuery.data?.status === "open" && !permissions.can_close_shift)
-              }
-              title={
-                shiftQuery.data?.status === "open" && !permissions.can_close_shift
-                  ? strings.pos.managerOnly
-                  : undefined
-              }
+              className="action-menu-button"
+              aria-label={strings.pos.actions}
+              onClick={() => setActionMenuOpen(true)}
             >
-              {shiftQuery.data?.status === "open" ? strings.pos.closeShift : strings.pos.openShift}
-            </button>
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => logoutMutation.mutate()}
-              disabled={logoutMutation.isPending}
-            >
-              {strings.pos.logout}
+              <span aria-hidden="true">{"\u2630"}</span>
             </button>
           </div>
         )}
@@ -704,6 +731,8 @@ export function PosScreen({ session }: PosScreenProps) {
           onPrint={() => void handlePrint(receipt.order.id)}
           onNewSale={() => setReceipt(null)}
         />
+      ) : actionMenuOpen ? (
+        <ActionMenu actions={actionItems} onClose={() => setActionMenuOpen(false)} />
       ) : customerDialogOpen ? (
         <CustomerDialog
           customers={(customersQuery.data ?? []).filter((customer) => customer.active)}
