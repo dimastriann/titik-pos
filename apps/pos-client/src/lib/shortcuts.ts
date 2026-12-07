@@ -4,6 +4,7 @@ export type ShortcutState = {
   shiftDialogOpen: boolean;
   paymentOpen: boolean;
   customerDialogOpen: boolean;
+  cashDialogOpen: boolean;
   orderDetailOpen: boolean;
   cartCount: number;
   canPay: boolean;
@@ -29,6 +30,7 @@ export function resolveShortcut(key: string, state: ShortcutState): ShortcutActi
       state.shiftDialogOpen ||
       state.paymentOpen ||
       state.customerDialogOpen ||
+      state.cashDialogOpen ||
       state.orderDetailOpen ||
       state.screen !== "pos"
     ) {
@@ -43,6 +45,7 @@ export function resolveShortcut(key: string, state: ShortcutState): ShortcutActi
     !state.shiftDialogOpen &&
     !state.paymentOpen &&
     !state.customerDialogOpen &&
+    !state.cashDialogOpen &&
     !state.orderDetailOpen &&
     state.cartCount > 0 &&
     state.canPay

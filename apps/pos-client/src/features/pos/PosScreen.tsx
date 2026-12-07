@@ -44,6 +44,7 @@ import { ReceiptDialog } from "../payment/ReceiptDialog";
 import { PreOrderScreen } from "../preorder/PreOrderScreen";
 import { DataScreen } from "../reports/DataScreen";
 import { SettingsScreen } from "../settings/SettingsScreen";
+import { CashDialog } from "../shift/CashDialog";
 import { ShiftDialog } from "../shift/ShiftDialog";
 
 type PosScreenProps = {
@@ -81,6 +82,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
+  const [cashDialogOpen, setCashDialogOpen] = useState(false);
   const [printNotice, setPrintNotice] = useState<string | null>(null);
   const [activeHoldId, setActiveHoldId] = useState<string | null>(null);
   const [holdWarning, setHoldWarning] = useState<string | null>(null);
@@ -206,6 +208,7 @@ export function PosScreen({ session }: PosScreenProps) {
       setReceipt(null);
       setShiftDialog(null);
       setCustomerDialogOpen(false);
+      setCashDialogOpen(false);
     },
   });
   const discardMutation = useMutation({
@@ -256,6 +259,7 @@ export function PosScreen({ session }: PosScreenProps) {
     can_void: false,
     can_settings: false,
     can_reports: false,
+    can_manage_cash: false,
   };
 
   useEffect(() => {
@@ -275,6 +279,7 @@ export function PosScreen({ session }: PosScreenProps) {
         shiftDialogOpen: Boolean(shiftDialog),
         paymentOpen,
         customerDialogOpen,
+        cashDialogOpen,
         orderDetailOpen: Boolean(orderDetailId),
         cartCount: cartLines.length,
         canPay: Boolean(config) && !taxIncomplete,
@@ -295,6 +300,8 @@ export function PosScreen({ session }: PosScreenProps) {
         setPaymentOpen(false);
       } else if (customerDialogOpen) {
         setCustomerDialogOpen(false);
+      } else if (cashDialogOpen) {
+        setCashDialogOpen(false);
       } else if (orderDetailId) {
         setOrderDetailId(null);
       } else if (screen !== "pos") {
@@ -309,6 +316,7 @@ export function PosScreen({ session }: PosScreenProps) {
     shiftDialog,
     paymentOpen,
     customerDialogOpen,
+    cashDialogOpen,
     orderDetailId,
     cartLines.length,
     config,
@@ -648,6 +656,11 @@ export function PosScreen({ session }: PosScreenProps) {
             >
               {getLocale().toUpperCase()}
             </button>
+            {shiftQuery.data?.status === "open" && permissions.can_manage_cash ? (
+              <button type="button" className="link-button" onClick={() => setCashDialogOpen(true)}>
+                {strings.pos.cashMovement}
+              </button>
+            ) : null}
             <button
               type="button"
               className="link-button"
@@ -700,6 +713,16 @@ export function PosScreen({ session }: PosScreenProps) {
             setCustomerDialogOpen(false);
           }}
           onClose={() => setCustomerDialogOpen(false)}
+        />
+      ) : cashDialogOpen ? (
+        <CashDialog
+          currency={currency}
+          session={shiftQuery.data?.session ?? null}
+          onClose={() => setCashDialogOpen(false)}
+          onSuccess={() => {
+            setCashDialogOpen(false);
+            void queryClient.invalidateQueries({ queryKey: ["shift"] });
+          }}
         />
       ) : shiftDialog ? (
         <ShiftDialog

@@ -23,6 +23,7 @@ const config: Config = {
     can_void: true,
     can_settings: true,
     can_reports: true,
+    can_manage_cash: true,
   },
 };
 

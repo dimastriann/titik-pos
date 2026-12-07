@@ -38,6 +38,7 @@ export type Permissions = {
   can_void: boolean;
   can_settings: boolean;
   can_reports: boolean;
+  can_manage_cash: boolean;
 };
 
 export type Config = {
@@ -227,6 +228,13 @@ export type ShiftClosingCount = {
   amount: number;
 };
 
+export type CashMovementResult = {
+  status: "ok";
+  type: "in" | "out";
+  amount: number;
+  reason: string;
+};
+
 export type OrderSummary = {
   id: string;
   provisional_number: string;
@@ -340,6 +348,18 @@ export function getShiftStatus(): Promise<ShiftStatus> {
 
 export function openShift(openingBalance: number, notes?: string): Promise<void> {
   return invoke<void>("open_shift", { openingBalance, notes });
+}
+
+export function cashInOut(
+  movementType: "in" | "out",
+  amount: number,
+  reason?: string,
+): Promise<CashMovementResult> {
+  return invoke<CashMovementResult>("cash_in_out", {
+    movementType,
+    amount,
+    reason: reason ?? null,
+  });
 }
 
 export function closeShift(
