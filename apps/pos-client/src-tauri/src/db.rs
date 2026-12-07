@@ -393,7 +393,7 @@ impl Db {
                 "SELECT COUNT(*), COALESCE(SUM(subtotal), 0), COALESCE(SUM(discount), 0),
                     COALESCE(SUM(tax), 0), COALESCE(SUM(total), 0)
              FROM orders
-             WHERE substr(created_at, 1, 10) = ?1 AND status != 'held'",
+             WHERE substr(created_at, 1, 10) = ?1 AND status NOT IN ('held', 'void')",
                 [date],
                 |row| {
                     Ok((
@@ -410,7 +410,7 @@ impl Db {
             "SELECT p.method, COALESCE(SUM(p.amount), 0), COUNT(*)
              FROM order_payments p
              JOIN orders o ON o.id = p.order_id
-             WHERE substr(o.created_at, 1, 10) = ?1 AND o.status != 'held'
+             WHERE substr(o.created_at, 1, 10) = ?1 AND o.status NOT IN ('held', 'void')
              GROUP BY p.method
              ORDER BY p.method",
         )?;
@@ -428,7 +428,7 @@ impl Db {
             "SELECT l.name, COALESCE(SUM(l.qty), 0), COALESCE(SUM(l.total), 0)
              FROM order_lines l
              JOIN orders o ON o.id = l.order_id
-             WHERE substr(o.created_at, 1, 10) = ?1 AND o.status != 'held'
+             WHERE substr(o.created_at, 1, 10) = ?1 AND o.status NOT IN ('held', 'void')
              GROUP BY l.product_id, l.name
              ORDER BY SUM(l.total) DESC
              LIMIT 10",
@@ -443,6 +443,30 @@ impl Db {
             })?
             .collect::<Result<Vec<_>, _>>()?;
 
+        let (void_count, void_total): (i64, i64) = conn.query_row(
+            "SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orders
+             WHERE substr(created_at, 1, 10) = ?1 AND status = 'void'",
+            [date],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        let status_count = |status: &str| -> Result<i64, CommandError> {
+            Ok(conn.query_row(
+                "SELECT COUNT(*) FROM orders
+                 WHERE substr(created_at, 1, 10) = ?1 AND status = ?2",
+                params![date, status],
+                |row| row.get(0),
+            )?)
+        };
+        let needs_review_count = status_count("needs_review")?;
+        let pending_count = status_count("pending")?;
+        let synced_count = status_count("synced")?;
+        let refund_count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM returns
+             WHERE substr(created_at, 1, 10) = ?1 AND status != 'rejected'",
+            [date],
+            |row| row.get(0),
+        )?;
+
         Ok(json!({
             "date": date,
             "order_count": order_count,
@@ -452,6 +476,12 @@ impl Db {
             "total": total,
             "payments": payments,
             "products": products,
+            "refund_count": refund_count,
+            "void_count": void_count,
+            "void_total": void_total,
+            "needs_review_count": needs_review_count,
+            "pending_count": pending_count,
+            "synced_count": synced_count,
         }))
     }
 
@@ -1426,6 +1456,15 @@ mod tests {
         assert_eq!(report["order_count"], 1);
         assert_eq!(report["total"], 2664000);
         assert_eq!(report["payments"][0]["amount"], 2664000);
+        assert_eq!(report["pending_count"], 1);
+        assert_eq!(report["void_count"], 0);
+
+        db.void_order("order-1").expect("void order");
+        let voided = db.daily_report("2026-12-03").expect("void report");
+        assert_eq!(voided["order_count"], 0);
+        assert_eq!(voided["total"], 0);
+        assert_eq!(voided["void_count"], 1);
+        assert_eq!(voided["void_total"], 2664000);
     }
 
     #[test]

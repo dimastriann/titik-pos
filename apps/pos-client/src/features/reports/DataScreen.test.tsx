@@ -28,6 +28,12 @@ const report: DailyReport = {
   total: 2664000,
   payments: [{ method: "cash", amount: 2664000, count: 1 }],
   products: [{ name: "Kopi Susu", qty: 1, total: 2664000 }],
+  refund_count: 0,
+  void_count: 0,
+  void_total: 0,
+  needs_review_count: 0,
+  pending_count: 0,
+  synced_count: 1,
 };
 
 beforeEach(() => {

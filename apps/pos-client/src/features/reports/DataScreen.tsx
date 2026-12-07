@@ -64,6 +64,22 @@ export function DataScreen({ currency }: DataScreenProps) {
               <small>{strings.pos.dataTotal}</small>
               <b>{formatMoney(report.total, currency)}</b>
             </article>
+            <article className="order-stat">
+              <small>{strings.pos.dataRefunds}</small>
+              <b>{report.refund_count}</b>
+            </article>
+            <article className="order-stat">
+              <small>{strings.pos.dataVoids}</small>
+              <b>{report.void_count}</b>
+            </article>
+            <article className="order-stat">
+              <small>{strings.pos.dataNeedsReview}</small>
+              <b>{report.needs_review_count}</b>
+            </article>
+            <article className="order-stat">
+              <small>{strings.pos.dataPending}</small>
+              <b>{report.pending_count}</b>
+            </article>
           </div>
 
           <h2>{strings.pos.dataPayments}</h2>

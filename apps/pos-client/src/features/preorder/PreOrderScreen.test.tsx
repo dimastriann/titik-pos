@@ -21,6 +21,12 @@ const report: DailyReport = {
   total: 10656000,
   payments: [],
   products: [],
+  refund_count: 0,
+  void_count: 0,
+  void_total: 0,
+  needs_review_count: 0,
+  pending_count: 0,
+  synced_count: 4,
 };
 
 beforeEach(() => {

@@ -431,6 +431,12 @@ export type DailyReport = {
   total: number;
   payments: DailyPayment[];
   products: DailyProduct[];
+  refund_count: number;
+  void_count: number;
+  void_total: number;
+  needs_review_count: number;
+  pending_count: number;
+  synced_count: number;
 };
 
 export function printReceipt(orderId: string): Promise<string> {
