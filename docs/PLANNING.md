@@ -625,6 +625,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T2.6 Open/close shift UI + start-register landing with offline continuation.
 - [x] T2.7 Flow parity check vs Odoo POS (payment method/reference passthrough, shortcuts, exact-barcode search, shared qty/discount numpad, category tabs, and cached customer selection).
 - [x] T2.8 Role-based access parity (Odoo `point_of_sale.group_pos_manager`; `/config` exposes `permissions`; cashier UI hides close shift/refund/void/settings/reports; Odoo enforces manager-only close shift/refund).
+- [x] T2.9 Shift cash in/out (manager/accounting permission, Odoo `try_cash_in_out`).
 
 **Acceptance criteria:** fully offline transactions; receipts print; data consistent after restart; core flows equivalent to Odoo POS.
 

@@ -91,7 +91,7 @@ Current client flow:
 5. Checkout computes subtotal/tax/total, saves the order + lines + payments + outbox in a single SQLite transaction, then idempotently pushes to `/sync/orders`.
 6. When the backend is down, the cached config + SQLite catalog + pending orders remain safe; sync is retried when back online.
 7. During an active shift, the device holds a lease on the config; Odoo's `/pos/ui` is blocked for that config until the shift is closed or the lease expires.
-8. The topbar provides open/close shift controls; a banner shows pending orders and a sync button.
+8. The topbar provides open/close shift controls and manager/accounting-only cash in/out; a banner shows pending orders and a sync button.
 9. The **Order** page shows a list of local orders, date/status filters, order search, order details, and sync retry. Orders can be **held as a local draft** (multiple orders), then resumed from the cart panel or the Order page; drafts do not send anything to Odoo until paid.
 10. Odoo provides the **Point of Sale → Configuration → TitikPOS Devices** menu to monitor pairing, last seen, session, and device lease. Pairing success/failure, code generation, and unpair events are written to `pos.sync.audit`.
 11. Desktop shortcuts: **F2** product search, **F3** order search, **F4** payment, **Esc** closes the topmost overlay or returns to POS.
