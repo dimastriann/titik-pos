@@ -109,7 +109,8 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
                     <span className="customer-choice-text">
                       <b>{customer.name}</b>
                       <small>
-                        {[customer.phone, customer.email].filter(Boolean).join(" | ") ||
+                        {customer.phone ||
+                          customer.email ||
                           `${strings.pos.customerIdLabel} #${customer.id}`}
                       </small>
                     </span>

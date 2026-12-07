@@ -431,7 +431,7 @@ p {
   color: var(--muted);
 }
 
-.customer-dialog {
+.modal.customer-dialog {
   width: min(820px, calc(100vw - 40px));
   max-width: 100%;
   max-height: calc(100vh - 40px);
@@ -488,6 +488,15 @@ p {
   color: var(--ink);
 }
 
+.customer-dialog .cust-search input:focus-visible {
+  outline: none;
+  outline-offset: 0;
+}
+
+.cust-search .kbd {
+  flex: none;
+}
+
 .customer-choices {
   display: flex;
   flex: 1;
@@ -507,7 +516,8 @@ p {
 }
 
 .customer-choice {
-  display: flex;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   width: 100%;
@@ -529,10 +539,16 @@ p {
 
 .customer-choice-text {
   display: flex;
-  flex: 1;
   flex-direction: column;
   min-width: 0;
   gap: 2px;
+}
+
+.customer-choice-text b,
+.customer-choice-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .customer-choice-text small {
@@ -549,6 +565,7 @@ p {
   font-weight: 900;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .customer-dialog .avatar {
@@ -669,6 +686,7 @@ p {
 
 .customer-dialog-foot .checkout {
   flex: none;
+  width: auto;
   margin-left: auto;
   font-size: 12px;
 }
