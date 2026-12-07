@@ -199,11 +199,21 @@ export type ShiftStatus = {
   previous_closing_balance: number;
 };
 
+export type ShiftCashMove = {
+  id: number;
+  name: string;
+  amount: number;
+  date: string | null;
+  cashier_name: string | null;
+};
+
 export type ShiftClosingCash = {
   payment_method_id: number;
   name: string;
   sales: number;
   opening: number;
+  moves_total: number;
+  moves: ShiftCashMove[];
   suggested: number;
 };
 

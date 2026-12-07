@@ -250,6 +250,21 @@ export function ShiftDialog({
             </>
           )}
 
+          {!isOpen && closing && closing.cash.moves.length > 0 ? (
+            <div className="shift-cash-moves">
+              <div className="kv">
+                <span>{strings.pos.cashMovement}</span>
+                <b>{formatMoney(closing.cash.moves_total, currency)}</b>
+              </div>
+              {closing.cash.moves.map((move) => (
+                <div className="kv" key={move.id}>
+                  <span>{move.name}</span>
+                  <b>{formatMoney(move.amount, currency)}</b>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
           {!isOpen ? (
             <div className="kv total">
               <span>{strings.pos.shiftDifference}</span>

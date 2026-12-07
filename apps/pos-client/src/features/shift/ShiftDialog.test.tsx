@@ -37,6 +37,8 @@ const closing: ShiftClosingData = {
     name: "Tunai",
     sales: 25530000,
     opening: 57992000,
+    moves_total: 0,
+    moves: [],
     suggested: 83522000,
   },
   methods: [

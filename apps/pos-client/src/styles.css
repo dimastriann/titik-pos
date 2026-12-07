@@ -2190,6 +2190,18 @@ h2 {
   gap: 12px;
 }
 
+.shift-cash-moves {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.shift-cash-moves .kv {
+  padding: 3px 0;
+}
+
 .shift-methods .input-field span {
   white-space: normal;
   text-transform: none;
