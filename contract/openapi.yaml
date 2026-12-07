@@ -1026,7 +1026,7 @@ components:
           description: Suggested counted amount in minor units.
     ShiftClosingCash:
       type: object
-      required: [payment_method_id, name, sales, opening, suggested]
+      required: [payment_method_id, name, sales, opening, moves_total, moves, suggested]
       properties:
         payment_method_id:
           type: integer
@@ -1036,8 +1036,33 @@ components:
           type: integer
         opening:
           type: integer
+        moves_total:
+          type: integer
+          description: Net cash in/out total in integer minor units.
+        moves:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShiftCashMove"
         suggested:
           type: integer
+    ShiftCashMove:
+      type: object
+      required: [id, name, amount]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        amount:
+          type: integer
+        date:
+          type:
+            - string
+            - "null"
+        cashier_name:
+          type:
+            - string
+            - "null"
     ShiftClosingData:
       type: object
       required: [order_count, order_amount, cash, methods]

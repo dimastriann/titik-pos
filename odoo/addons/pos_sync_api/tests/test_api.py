@@ -672,6 +672,19 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(response.json()["status"], "ok")
         self.assertEqual(response.json()["type"], "in")
         self.assertEqual(response.json()["amount"], 50000)
+        status = self._get("/api/v1/sync/shifts/status", token)
+        self.assertEqual(status["closing"]["cash"]["moves_total"], 50000)
+        self.assertEqual(status["closing"]["cash"]["suggested"], 50000)
+
+        out = self.url_open(
+            "/api/v1/sync/shifts/cash",
+            json={"type": "out", "amount": 20000, "reason": "setor kas"},
+            headers=self._headers(token),
+        )
+        self.assertEqual(out.status_code, 200, out.text)
+        status = self._get("/api/v1/sync/shifts/status", token)
+        self.assertEqual(status["closing"]["cash"]["moves_total"], 30000)
+        self.assertEqual(status["closing"]["cash"]["suggested"], 30000)
 
     def test_shift_open_close(self):
         pair = self._pair()

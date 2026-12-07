@@ -72,9 +72,21 @@ def shift_status(device):
     try:
         control = session.with_user(device.user_id.id).get_closing_control_data()
         cash = control.get("default_cash_details") or {}
+        cash_moves = [
+            {
+                "id": move.get("id"),
+                "name": move.get("name"),
+                "amount": _to_minor(move.get("amount"), currency),
+                "date": move.get("date"),
+                "cashier_name": move.get("cashier_name"),
+            }
+            for move in cash.get("moves") or []
+        ]
+        cash_moves_total = sum(move["amount"] for move in cash_moves)
         cash_sales = _to_minor(cash.get("payment_amount"), currency)
-        cash_suggested = payload["opening_balance"] + cash_sales
+        cash_suggested = payload["opening_balance"] + cash_sales + cash_moves_total
         payload["cash_sales"] = cash_sales
+        payload["cash_moves_total"] = cash_moves_total
         payload["suggested_cash"] = cash_suggested
         closing = {
             "order_count": (control.get("orders_details") or {}).get("quantity", 0),
@@ -84,6 +96,8 @@ def shift_status(device):
                 "name": cash.get("name"),
                 "sales": cash_sales,
                 "opening": payload["opening_balance"],
+                "moves_total": cash_moves_total,
+                "moves": cash_moves,
                 "suggested": cash_suggested,
             },
             "methods": [
