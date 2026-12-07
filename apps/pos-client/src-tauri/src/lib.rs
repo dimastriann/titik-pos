@@ -25,6 +25,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::get_api_base_url,
+            commands::set_api_base_url,
             commands::backend_health,
             commands::pair_device,
             commands::get_device_session,

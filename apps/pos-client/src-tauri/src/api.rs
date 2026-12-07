@@ -1,13 +1,37 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::header::{HeaderMap, HeaderValue};
-use reqwest::{Request, Response, StatusCode};
+use reqwest::{Request, Response, StatusCode, Url};
 use serde::Deserialize;
 
 use crate::error::CommandError;
 use crate::models::{CatalogPage, CustomerPage, PairResponse, ShiftStatusResponse, StoredSession};
 
-const DEFAULT_BASE_URL: &str = "http://127.0.0.1:8069";
+pub(crate) const DEFAULT_BASE_URL: &str = "http://127.0.0.1:8069";
+
+pub fn normalize_base_url(value: &str) -> Result<String, CommandError> {
+    let trimmed = value.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return Err(CommandError::new("VALIDATION", "Server URL is required."));
+    }
+    let url = Url::parse(trimmed)
+        .map_err(|_| CommandError::new("VALIDATION", "Server URL is invalid."))?;
+    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+        return Err(CommandError::new(
+            "VALIDATION",
+            "Server URL must use http or https.",
+        ));
+    }
+    let host = url.host_str().unwrap_or("");
+    let local = matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]");
+    if url.scheme() == "http" && !local {
+        return Err(CommandError::new(
+            "VALIDATION",
+            "Use HTTPS for non-local servers.",
+        ));
+    }
+    Ok(trimmed.to_string())
+}
 
 #[derive(Clone)]
 pub struct ApiClient {
@@ -357,5 +381,24 @@ mod tests {
         ));
         assert!(!ApiClient::retryable_status(StatusCode::BAD_REQUEST));
         assert!(!ApiClient::retryable_status(StatusCode::UNAUTHORIZED));
+    }
+
+    #[test]
+    fn normalizes_and_validates_base_url() {
+        assert_eq!(
+            normalize_base_url(" http://127.0.0.1:8069/ ").expect("local"),
+            "http://127.0.0.1:8069"
+        );
+        assert_eq!(
+            normalize_base_url("https://pos.example.test/odoo/").expect("remote"),
+            "https://pos.example.test/odoo"
+        );
+        assert_eq!(
+            normalize_base_url("http://localhost:8069").expect("localhost"),
+            "http://localhost:8069"
+        );
+        assert!(normalize_base_url("http://pos.example.test").is_err());
+        assert!(normalize_base_url("ftp://127.0.0.1").is_err());
+        assert!(normalize_base_url("not-a-url").is_err());
     }
 }

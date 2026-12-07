@@ -6,6 +6,7 @@ use crate::error::CommandError;
 use crate::models::{CatalogSyncResult, ConfigEnvelope, Customer, SyncSummary};
 use crate::task::blocking;
 
+pub(crate) const API_BASE_URL_KEY: &str = "api_base_url";
 pub(crate) const CONFIG_KEY: &str = "config";
 pub(crate) const CURSOR_KEY: &str = "products_cursor";
 pub(crate) const CUSTOMER_KEY: &str = "customers";

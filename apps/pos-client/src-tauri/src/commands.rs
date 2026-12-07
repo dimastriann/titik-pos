@@ -8,7 +8,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
 
-use crate::api::ApiClient;
+use crate::api::{normalize_base_url, ApiClient, DEFAULT_BASE_URL};
 use crate::db::Db;
 use crate::error::CommandError;
 use crate::escpos::{self, ReceiptData};
@@ -40,19 +40,59 @@ fn device_id(session: &StoredSession) -> String {
     session.device_uuid.chars().take(8).collect::<String>()
 }
 
-#[tauri::command]
-pub async fn backend_health() -> Result<Value, CommandError> {
-    ApiClient::default().health().await
+fn stored_api_base_url(db: &Db) -> String {
+    db.get_meta(sync::API_BASE_URL_KEY)
+        .ok()
+        .flatten()
+        .and_then(|value| normalize_base_url(&value).ok())
+        .unwrap_or_else(|| DEFAULT_BASE_URL.to_string())
+}
+
+fn api_client(db: &Db) -> ApiClient {
+    ApiClient::new(stored_api_base_url(db))
 }
 
 #[tauri::command]
-pub async fn pair_device(pairing_code: String) -> Result<DeviceSession, CommandError> {
+pub async fn get_api_base_url(db: State<'_, Db>) -> Result<String, CommandError> {
+    let db_handle = db.inner().clone();
+    blocking(move || Ok(stored_api_base_url(&db_handle))).await
+}
+
+#[tauri::command]
+pub async fn set_api_base_url(url: String, db: State<'_, Db>) -> Result<String, CommandError> {
+    let normalized = normalize_base_url(&url)?;
+    let value = normalized.clone();
+    let db_handle = db.inner().clone();
+    blocking(move || db_handle.set_meta(sync::API_BASE_URL_KEY, &value)).await?;
+    Ok(normalized)
+}
+
+#[tauri::command]
+pub async fn backend_health(db: State<'_, Db>) -> Result<Value, CommandError> {
+    let base_url = blocking({
+        let db_handle = db.inner().clone();
+        move || Ok(stored_api_base_url(&db_handle))
+    })
+    .await?;
+    ApiClient::new(base_url).health().await
+}
+
+#[tauri::command]
+pub async fn pair_device(
+    pairing_code: String,
+    db: State<'_, Db>,
+) -> Result<DeviceSession, CommandError> {
     let code = pairing_code.trim().to_uppercase();
     if code.is_empty() {
         return Err(CommandError::new("VALIDATION", "Kode pairing wajib diisi."));
     }
 
-    let session = ApiClient::default().pair(&code).await?;
+    let base_url = blocking({
+        let db_handle = db.inner().clone();
+        move || Ok(stored_api_base_url(&db_handle))
+    })
+    .await?;
+    let session = ApiClient::new(base_url).pair(&code).await?;
     secrets::save(&session)?;
     Ok(session.public())
 }
@@ -77,19 +117,23 @@ pub async fn clear_device_session(db: State<'_, Db>) -> Result<(), CommandError>
 #[tauri::command]
 pub async fn load_config(db: State<'_, Db>) -> Result<ConfigEnvelope, CommandError> {
     let session = require_session()?;
-    sync::load_config(&ApiClient::default(), db.inner(), &session.device_token).await
+    let client = api_client(db.inner());
+    sync::load_config(&client, db.inner(), &session.device_token).await
 }
 
 #[tauri::command]
-pub async fn heartbeat() -> Result<(), CommandError> {
+pub async fn heartbeat(db: State<'_, Db>) -> Result<(), CommandError> {
     let session = require_session()?;
-    ApiClient::default().heartbeat(&session.device_token).await
+    api_client(db.inner())
+        .heartbeat(&session.device_token)
+        .await
 }
 
 #[tauri::command]
 pub async fn sync_catalog(db: State<'_, Db>) -> Result<CatalogSyncResult, CommandError> {
     let session = require_session()?;
-    sync::sync_catalog(&ApiClient::default(), db.inner(), &session.device_token).await
+    let client = api_client(db.inner());
+    sync::sync_catalog(&client, db.inner(), &session.device_token).await
 }
 
 #[tauri::command]
@@ -101,8 +145,8 @@ pub async fn list_products(db: State<'_, Db>) -> Result<Vec<Product>, CommandErr
 #[tauri::command]
 pub async fn list_customers(db: State<'_, Db>) -> Result<Vec<Customer>, CommandError> {
     let session = require_session()?;
-    let result =
-        sync::sync_customers(&ApiClient::default(), db.inner(), &session.device_token).await;
+    let client = api_client(db.inner());
+    let result = sync::sync_customers(&client, db.inner(), &session.device_token).await;
     if let Err(err) = result {
         if matches!(err.code.as_str(), "UNAUTHORIZED" | "FORBIDDEN") {
             return Err(err);
@@ -188,7 +232,8 @@ pub async fn discard_held_order(order_id: String, db: State<'_, Db>) -> Result<(
 #[tauri::command]
 pub async fn sync_pending_orders(db: State<'_, Db>) -> Result<SyncSummary, CommandError> {
     let session = require_session()?;
-    sync::sync_pending_orders(&ApiClient::default(), db.inner(), &session.device_token).await
+    let client = api_client(db.inner());
+    sync::sync_pending_orders(&client, db.inner(), &session.device_token).await
 }
 
 #[tauri::command]
@@ -258,7 +303,8 @@ pub async fn request_refund(
 #[tauri::command]
 pub async fn sync_pending_returns(db: State<'_, Db>) -> Result<SyncSummary, CommandError> {
     let session = require_session()?;
-    sync::sync_pending_returns(&ApiClient::default(), db.inner(), &session.device_token).await
+    let client = api_client(db.inner());
+    sync::sync_pending_returns(&client, db.inner(), &session.device_token).await
 }
 
 #[tauri::command]
@@ -515,9 +561,9 @@ pub async fn print_receipt(
 }
 
 #[tauri::command]
-pub async fn shift_status() -> Result<ShiftStatusResponse, CommandError> {
+pub async fn shift_status(db: State<'_, Db>) -> Result<ShiftStatusResponse, CommandError> {
     let session = require_session()?;
-    ApiClient::default()
+    api_client(db.inner())
         .shift_status(&session.device_token)
         .await
 }
@@ -526,10 +572,11 @@ pub async fn shift_status() -> Result<ShiftStatusResponse, CommandError> {
 pub async fn open_shift(
     opening_balance: i64,
     notes: Option<String>,
+    db: State<'_, Db>,
 ) -> Result<Value, CommandError> {
     let session = require_session()?;
     let session_uuid = Uuid::now_v7().to_string();
-    ApiClient::default()
+    api_client(db.inner())
         .open_shift(
             &session.device_token,
             opening_balance,
@@ -543,11 +590,12 @@ pub async fn open_shift(
 pub async fn close_shift(
     counted_cash: i64,
     payment_methods: Option<Vec<crate::models::ShiftClosingCount>>,
+    db: State<'_, Db>,
 ) -> Result<Value, CommandError> {
     let session = require_session()?;
     let session_uuid = Uuid::now_v7().to_string();
     let payment_methods = payment_methods.unwrap_or_default();
-    ApiClient::default()
+    api_client(db.inner())
         .close_shift(
             &session.device_token,
             counted_cash,
