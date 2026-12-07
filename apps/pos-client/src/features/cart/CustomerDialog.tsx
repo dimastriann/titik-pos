@@ -84,11 +84,11 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
         <div className="customer-dialog-body">
           <div className="customer-list-pane">
             <div className="cust-search">
-              <span aria-hidden="true">⌕</span>
+              <span aria-hidden="true">{"\u2315"}</span>
               <input
                 ref={searchRef}
                 aria-label={strings.pos.customerSearch}
-                placeholder={`${strings.pos.customerSearch}…`}
+                placeholder={`${strings.pos.customerSearch}...`}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -109,7 +109,7 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
                     <span className="customer-choice-text">
                       <b>{customer.name}</b>
                       <small>
-                        {[customer.phone, customer.email].filter(Boolean).join(" • ") ||
+                        {[customer.phone, customer.email].filter(Boolean).join(" | ") ||
                           `${strings.pos.customerIdLabel} #${customer.id}`}
                       </small>
                     </span>
@@ -122,16 +122,33 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
 
           <div className="customer-detail-pane">
             {selected ? (
-              <div className="member-card">
-                <div className="mc-top">
-                  <span>{strings.pos.customerIdLabel}</span>
-                  <span>#{selected.id}</span>
+              <>
+                <div className="member-card">
+                  <div className="mc-top">
+                    <span>{strings.pos.customerIdLabel}</span>
+                    <span>#{selected.id}</span>
+                  </div>
+                  <span className="avatar large">{initials(selected.name)}</span>
+                  <h3>{selected.name}</h3>
+                  <small>{selected.phone || "-"}</small>
+                  <small>{selected.email || "-"}</small>
                 </div>
-                <span className="avatar large">{initials(selected.name)}</span>
-                <h3>{selected.name}</h3>
-                <small>{selected.phone || "-"}</small>
-                <small>{selected.email || "-"}</small>
-              </div>
+                <div className="customer-info-card">
+                  <div className="dt">{strings.pos.customerDetails}</div>
+                  <div className="customer-info-row">
+                    <span>{strings.pos.customerPhone}</span>
+                    <b>{selected.phone || "-"}</b>
+                  </div>
+                  <div className="customer-info-row">
+                    <span>{strings.pos.customerEmail}</span>
+                    <b>{selected.email || "-"}</b>
+                  </div>
+                  <div className="customer-info-row">
+                    <span>{strings.pos.customerIdLabel}</span>
+                    <b>#{selected.id}</b>
+                  </div>
+                </div>
+              </>
             ) : (
               <div className="customer-empty">{strings.pos.customerNoSelection}</div>
             )}
