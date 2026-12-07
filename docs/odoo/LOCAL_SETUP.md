@@ -67,6 +67,17 @@ Without demo: add `--without-demo=all`.
 
 Open `http://127.0.0.1:8069` (bind to localhost only).
 
+## 5. Demo customers
+
+Seed 10 fake POS customers (`customer_rank > 0`, safe `@example.test` emails):
+
+```powershell
+Get-Content -Raw odoo\scripts\seed_demo_customers.py |
+  & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin shell -c C:\odoo-base\odoo20\odoo.conf -d titikpos --no-http
+```
+
+The script is idempotent: rerunning updates the same 10 records instead of duplicating them.
+
 ## Verified Odoo 20 POS methods
 
 | Need | Method |
