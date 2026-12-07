@@ -330,6 +330,32 @@ impl ApiClient {
             .map_err(CommandError::from)
     }
 
+    pub async fn cash_in_out(
+        &self,
+        device_token: &str,
+        movement_type: &str,
+        amount: i64,
+        reason: Option<&str>,
+    ) -> Result<serde_json::Value, CommandError> {
+        let body = serde_json::json!({
+            "type": movement_type,
+            "amount": amount,
+            "reason": reason,
+        });
+        let request = self
+            .client
+            .post(format!("{}/api/v1/sync/shifts/cash", self.base_url))
+            .bearer_auth(device_token)
+            .json(&body)
+            .build()?;
+        let response = self.send_with_retry(request).await?;
+        let response = self.ensure_success(response).await?;
+        response
+            .json::<serde_json::Value>()
+            .await
+            .map_err(CommandError::from)
+    }
+
     pub async fn close_shift(
         &self,
         device_token: &str,

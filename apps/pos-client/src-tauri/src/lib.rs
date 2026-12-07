@@ -63,6 +63,7 @@ pub fn run() {
             commands::daily_report,
             commands::shift_status,
             commands::open_shift,
+            commands::cash_in_out,
             commands::close_shift,
         ])
         .run(tauri::generate_context!())

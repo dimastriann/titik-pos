@@ -587,6 +587,24 @@ pub async fn open_shift(
 }
 
 #[tauri::command]
+pub async fn cash_in_out(
+    movement_type: String,
+    amount: i64,
+    reason: Option<String>,
+    db: State<'_, Db>,
+) -> Result<Value, CommandError> {
+    let session = require_session()?;
+    api_client(db.inner())
+        .cash_in_out(
+            &session.device_token,
+            &movement_type,
+            amount,
+            reason.as_deref(),
+        )
+        .await
+}
+
+#[tauri::command]
 pub async fn close_shift(
     counted_cash: i64,
     payment_methods: Option<Vec<crate::models::ShiftClosingCount>>,
