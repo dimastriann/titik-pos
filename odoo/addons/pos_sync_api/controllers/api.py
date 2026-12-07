@@ -33,11 +33,16 @@ def _permissions(device):
         "can_void": manager,
         "can_settings": manager,
         "can_reports": manager,
+        "can_manage_cash": bool(device.user_id._has_cash_move_permission()),
     }
 
 
 def _is_manager(device):
     return bool(device.user_id.titikpos_is_pos_manager)
+
+
+def _can_manage_cash(device):
+    return bool(device.user_id._has_cash_move_permission())
 
 
 class TitikPOSApi(http.Controller):
@@ -276,6 +281,39 @@ class TitikPOSApi(http.Controller):
         except Exception:  # noqa: BLE001
             _logger.exception("Shift open failed")
             return _json_error("SERVER_ERROR", "Unexpected error while opening shift.", status=500)
+        return request.make_json_response(data)
+
+    @http.route(
+        "/api/v1/sync/shifts/cash",
+        type="http",
+        auth="none",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+    )
+    def shift_cash(self, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        if not _can_manage_cash(device):
+            return _json_error("FORBIDDEN", "Cash in/out requires POS manager or accounting access.", status=403)
+        try:
+            body = json.loads(request.httprequest.get_data(as_text=True) or "{}")
+        except ValueError:
+            return _json_error("VALIDATION", "Invalid JSON body.")
+        try:
+            data = session_service.cash_move(
+                request.env,
+                device,
+                body.get("type"),
+                body.get("amount"),
+                body.get("reason"),
+            )
+        except (UserError, ValidationError, ValueError) as exc:
+            return _json_error("SHIFT_ERROR", str(exc), status=409)
+        except Exception:  # noqa: BLE001
+            _logger.exception("Cash move failed")
+            return _json_error("SERVER_ERROR", "Unexpected error while recording cash.", status=500)
         return request.make_json_response(data)
 
     @http.route(

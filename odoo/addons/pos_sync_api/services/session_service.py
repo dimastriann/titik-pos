@@ -132,6 +132,31 @@ def open_shift(env, device, opening_balance, notes=None, session_uuid=None):
     return {"status": status, "session_uuid": session_uuid, "session": _session_payload(session)}
 
 
+def cash_move(env, device, movement_type, amount, reason=None):
+    if movement_type not in ("in", "out"):
+        raise ValueError("VALIDATION: type must be 'in' or 'out'.")
+    config = device.pos_config_id
+    session = config.with_user(device.user_id.id).current_session_id
+    if not session or session.state != "opened":
+        raise ValueError("SESSION_CLOSED: no open POS session for this device.")
+    amount_major = _to_major(amount, config.currency_id)
+    if amount_major <= 0:
+        raise ValueError("VALIDATION: amount must be greater than zero.")
+    cashier = device.user_id
+    session.with_user(cashier.id).try_cash_in_out(
+        movement_type,
+        amount_major,
+        reason or "",
+        cashier.partner_id.id,
+    )
+    return {
+        "status": "ok",
+        "type": movement_type,
+        "amount": amount,
+        "reason": reason or "",
+    }
+
+
 def close_shift(env, device, counted_cash=None, payment_methods=None, session_uuid=None):
     user_env = _session_env(env, device)
     config = user_env["pos.config"].browse(device.pos_config_id.id)

@@ -340,6 +340,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/sync/shifts/cash:
+    post:
+      tags: [Sync]
+      operationId: cashMovement
+      summary: Record a cash in/out movement for the current session
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashMovementRequest"
+      responses:
+        "200":
+          description: Cash movement recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashMovementResponse"
+        "400":
+          description: Invalid movement type, amount, or reason.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid device token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: User lacks cash movement permission.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: No open session or cash movement failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/sync/heartbeat:
     post:
       tags: [Sync]
@@ -485,7 +529,7 @@ components:
           type: string
     Permissions:
       type: object
-      required: [can_close_shift, can_refund, can_void, can_settings, can_reports]
+      required: [can_close_shift, can_refund, can_void, can_settings, can_reports, can_manage_cash]
       properties:
         can_close_shift:
           type: boolean
@@ -496,6 +540,8 @@ components:
         can_settings:
           type: boolean
         can_reports:
+          type: boolean
+        can_manage_cash:
           type: boolean
     ConfigResponse:
       type: object
@@ -888,6 +934,32 @@ components:
         previous_closing_balance:
           type: integer
           description: Closing cash of the previous session, in minor units.
+    CashMovementRequest:
+      type: object
+      required: [type, amount]
+      properties:
+        type:
+          type: string
+          enum: [in, out]
+        amount:
+          type: integer
+          description: Cash movement amount in integer minor units.
+        reason:
+          type: string
+    CashMovementResponse:
+      type: object
+      required: [status, type, amount]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        type:
+          type: string
+          enum: [in, out]
+        amount:
+          type: integer
+        reason:
+          type: string
     ShiftOpenRequest:
       type: object
       required: [opening_balance]

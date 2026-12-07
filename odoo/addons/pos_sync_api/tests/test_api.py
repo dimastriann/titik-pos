@@ -127,6 +127,7 @@ class TestPosSyncApi(HttpCase):
         self.assertTrue(config["permissions"]["can_close_shift"])
         self.assertTrue(config["permissions"]["can_refund"])
         self.assertTrue(config["permissions"]["can_settings"])
+        self.assertTrue(config["permissions"]["can_manage_cash"])
 
         response = self.url_open("/api/v1/auth/pair", json={"pairing_code": self.pairing_code})
         self.assertEqual(response.status_code, 404)
@@ -211,6 +212,7 @@ class TestPosSyncApi(HttpCase):
         self.assertFalse(cashier_config["permissions"]["can_close_shift"])
         self.assertFalse(cashier_config["permissions"]["can_refund"])
         self.assertFalse(cashier_config["permissions"]["can_settings"])
+        self.assertFalse(cashier_config["permissions"]["can_manage_cash"])
         close = self.url_open(
             "/api/v1/sync/shifts/close",
             json={"counted_cash": 0},
@@ -223,6 +225,12 @@ class TestPosSyncApi(HttpCase):
             headers=self._headers(cashier_token),
         )
         self.assertEqual(refund.status_code, 403)
+        cash = self.url_open(
+            "/api/v1/sync/shifts/cash",
+            json={"type": "in", "amount": 1000},
+            headers=self._headers(cashier_token),
+        )
+        self.assertEqual(cash.status_code, 403)
 
     def test_config_requires_token(self):
         response = self.url_open("/api/v1/config")
@@ -651,6 +659,19 @@ class TestPosSyncApi(HttpCase):
             self.env["pos.order"].search_count([("uuid", "=", order_uuid)]),
             0,
         )
+
+    def test_cash_movement(self):
+        pair = self._pair()
+        token = pair["device_token"]
+        response = self.url_open(
+            "/api/v1/sync/shifts/cash",
+            json={"type": "in", "amount": 50000, "reason": "tambah modal"},
+            headers=self._headers(token),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["status"], "ok")
+        self.assertEqual(response.json()["type"], "in")
+        self.assertEqual(response.json()["amount"], 50000)
 
     def test_shift_open_close(self):
         pair = self._pair()
