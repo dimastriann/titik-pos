@@ -250,6 +250,22 @@ export function PosScreen({ session }: PosScreenProps) {
   const taxIncomplete = products.some(
     (product) => product.tax_ids.length > 0 && product.taxes.length === 0,
   );
+  const permissions = config?.permissions ?? {
+    can_close_shift: false,
+    can_refund: false,
+    can_void: false,
+    can_settings: false,
+    can_reports: false,
+  };
+
+  useEffect(() => {
+    if (
+      (screen === "settings" && !permissions.can_settings) ||
+      (screen === "data" && !permissions.can_reports)
+    ) {
+      setScreen("pos");
+    }
+  }, [screen, permissions.can_settings, permissions.can_reports]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -589,32 +605,36 @@ export function PosScreen({ session }: PosScreenProps) {
                   ? ` (${reviewQuery.data.length})`
                   : ""}
               </button>
-              <button
-                type="button"
-                className={`screen-nav-button ${screen === "data" ? "active" : ""}`}
-                onClick={() => {
-                  setScreen("data");
-                  setOrderDetailId(null);
-                  setPaymentOpen(false);
-                  setReceipt(null);
-                  setShiftDialog(null);
-                }}
-              >
-                {strings.pos.dataNav}
-              </button>
-              <button
-                type="button"
-                className={`screen-nav-button ${screen === "settings" ? "active" : ""}`}
-                onClick={() => {
-                  setScreen("settings");
-                  setOrderDetailId(null);
-                  setPaymentOpen(false);
-                  setReceipt(null);
-                  setShiftDialog(null);
-                }}
-              >
-                {strings.pos.settingsNav}
-              </button>
+              {permissions.can_reports ? (
+                <button
+                  type="button"
+                  className={`screen-nav-button ${screen === "data" ? "active" : ""}`}
+                  onClick={() => {
+                    setScreen("data");
+                    setOrderDetailId(null);
+                    setPaymentOpen(false);
+                    setReceipt(null);
+                    setShiftDialog(null);
+                  }}
+                >
+                  {strings.pos.dataNav}
+                </button>
+              ) : null}
+              {permissions.can_settings ? (
+                <button
+                  type="button"
+                  className={`screen-nav-button ${screen === "settings" ? "active" : ""}`}
+                  onClick={() => {
+                    setScreen("settings");
+                    setOrderDetailId(null);
+                    setPaymentOpen(false);
+                    setReceipt(null);
+                    setShiftDialog(null);
+                  }}
+                >
+                  {strings.pos.settingsNav}
+                </button>
+              ) : null}
             </div>
             <span className={`status-pill ${status}`}>
               <i />
@@ -632,7 +652,15 @@ export function PosScreen({ session }: PosScreenProps) {
               type="button"
               className="link-button"
               onClick={() => setShiftDialog(shiftQuery.data?.status === "open" ? "close" : "open")}
-              disabled={shiftQuery.isLoading}
+              disabled={
+                shiftQuery.isLoading ||
+                (shiftQuery.data?.status === "open" && !permissions.can_close_shift)
+              }
+              title={
+                shiftQuery.data?.status === "open" && !permissions.can_close_shift
+                  ? strings.pos.managerOnly
+                  : undefined
+              }
             >
               {shiftQuery.data?.status === "open" ? strings.pos.closeShift : strings.pos.openShift}
             </button>
@@ -710,6 +738,7 @@ export function PosScreen({ session }: PosScreenProps) {
           currency={currency}
           outletName={config?.outlet.name ?? "Outlet"}
           cashierName={config?.user.name ?? "-"}
+          permissions={permissions}
           onBack={() => setOrderDetailId(null)}
         />
       ) : screen === "review" ? (

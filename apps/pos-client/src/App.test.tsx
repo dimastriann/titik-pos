@@ -17,6 +17,13 @@ const config: Config = {
   payment_methods: [{ id: 1, name: "Tunai", type: "cash" }],
   tax_config: { price_include: false, display: "none" },
   user: { id: 2, name: "Dimas", login: "dimas" },
+  permissions: {
+    can_close_shift: true,
+    can_refund: true,
+    can_void: true,
+    can_settings: true,
+    can_reports: true,
+  },
 };
 
 const envelope: ConfigEnvelope = { data: config, source: "network" };

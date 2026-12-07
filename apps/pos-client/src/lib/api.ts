@@ -32,6 +32,14 @@ export type TaxConfig = {
   display: "none" | "subtotal" | "total";
 };
 
+export type Permissions = {
+  can_close_shift: boolean;
+  can_refund: boolean;
+  can_void: boolean;
+  can_settings: boolean;
+  can_reports: boolean;
+};
+
 export type Config = {
   outlet: { id: number; name: string };
   pos_config: { id: number; name: string; uuid: string };
@@ -39,6 +47,7 @@ export type Config = {
   payment_methods: PaymentMethod[];
   tax_config: TaxConfig;
   user: { id: number; name: string; login: string };
+  permissions: Permissions;
 };
 
 export type ConfigEnvelope = {

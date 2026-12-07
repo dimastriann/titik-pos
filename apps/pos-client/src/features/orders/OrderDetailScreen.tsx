@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   type Currency,
   getOrderDetail,
+  type Permissions,
   printFiscalCopy,
   printReceipt,
   requestRefund,
@@ -21,6 +22,7 @@ type OrderDetailScreenProps = {
   currency: Currency;
   outletName: string;
   cashierName: string;
+  permissions: Permissions;
   onBack: () => void;
 };
 
@@ -55,6 +57,7 @@ export function OrderDetailScreen({
   currency,
   outletName,
   cashierName,
+  permissions,
   onBack,
 }: OrderDetailScreenProps) {
   const queryClient = useQueryClient();
@@ -131,8 +134,8 @@ export function OrderDetailScreen({
   const detail = detailQuery.data;
   const order = detail.order;
   const canRetry = order.status === "pending" || order.status === "needs_review";
-  const canVoid = order.status === "held" || canRetry;
-  const canRefund = order.status === "synced";
+  const canVoid = (order.status === "held" || canRetry) && permissions.can_void;
+  const canRefund = order.status === "synced" && permissions.can_refund;
   const toggleRefundLine = (lineId: number) => {
     setRefundLineIds((current) =>
       current.includes(lineId) ? current.filter((id) => id !== lineId) : [...current, lineId],
