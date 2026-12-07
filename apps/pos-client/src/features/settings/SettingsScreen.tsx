@@ -1,10 +1,11 @@
-import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 
 import {
-  API_BASE_URL,
   closeCustomerDisplay,
+  getApiBaseUrl,
   openCustomerDisplay,
+  setApiBaseUrl,
   syncCatalog,
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
@@ -30,9 +31,32 @@ const sections: { id: Section; label: string }[] = [
 ];
 
 export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenProps) {
+  const queryClient = useQueryClient();
   const [section, setSection] = useState<Section>("general");
   const syncMutation = useMutation({ mutationFn: syncCatalog });
   const [locale, setLocaleState] = useState<Locale>(() => getLocale());
+  const [serverUrl, setServerUrl] = useState("");
+  const serverInitialized = useRef(false);
+  const serverTouched = useRef(false);
+  const baseUrlQuery = useQuery({
+    queryKey: ["apiBaseUrl"],
+    queryFn: getApiBaseUrl,
+    retry: false,
+  });
+  useEffect(() => {
+    if (baseUrlQuery.data && !serverInitialized.current && !serverTouched.current) {
+      serverInitialized.current = true;
+      setServerUrl(baseUrlQuery.data);
+    }
+  }, [baseUrlQuery.data]);
+  const saveServerMutation = useMutation({
+    mutationFn: setApiBaseUrl,
+    onSuccess: async (value) => {
+      setServerUrl(value);
+      await queryClient.invalidateQueries({ queryKey: ["apiBaseUrl"] });
+      await queryClient.invalidateQueries({ queryKey: ["health"] });
+    },
+  });
 
   const changeLocale = (next: Locale) => {
     setLocaleState(next);
@@ -128,7 +152,38 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
           {section === "sync" ? (
             <article className="card data-card">
               <div className="section-title">{strings.pos.settingsServer}</div>
-              <p className="muted">{API_BASE_URL}</p>
+              <div className="server-row">
+                <input
+                  aria-label={strings.pos.settingsServer}
+                  value={serverUrl}
+                  onChange={(event) => {
+                    serverTouched.current = true;
+                    setServerUrl(event.target.value);
+                  }}
+                  disabled={saveServerMutation.isPending}
+                />
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => saveServerMutation.mutate(serverUrl)}
+                  disabled={saveServerMutation.isPending || !serverUrl.trim()}
+                >
+                  {saveServerMutation.isPending
+                    ? strings.pos.processing
+                    : strings.pos.settingsServerSave}
+                </button>
+              </div>
+              {saveServerMutation.error ? (
+                <p className="error-box" role="alert">
+                  {toApiError(saveServerMutation.error).message}
+                </p>
+              ) : null}
+              {saveServerMutation.isSuccess ? (
+                <p className="banner success" role="status">
+                  {strings.pos.settingsServerSaved}
+                </p>
+              ) : null}
+              <p className="muted">{strings.pos.settingsServerHint}</p>
               <button
                 type="button"
                 className="checkout"

@@ -1160,6 +1160,41 @@ h2 {
   font-size: clamp(28px, 4vw, 38px);
 }
 
+.server-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.server-settings label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.server-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.server-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fffafb;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.server-row .link-button {
+  white-space: nowrap;
+}
+
 .pairing-form {
   margin-top: 22px;
   display: flex;

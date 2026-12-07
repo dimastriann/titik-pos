@@ -1,6 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export const API_BASE_URL = "http://127.0.0.1:8069";
+export const DEFAULT_API_BASE_URL = "http://127.0.0.1:8069";
+
+export function getApiBaseUrl(): Promise<string> {
+  return invoke<string>("get_api_base_url");
+}
+
+export function setApiBaseUrl(url: string): Promise<string> {
+  return invoke<string>("set_api_base_url", { url });
+}
 
 export type DeviceSession = {
   device_uuid: string;

@@ -30,7 +30,15 @@ beforeEach(() => {
 
 describe("PairingScreen", () => {
   it("submits the pairing code", async () => {
-    mockInvoke.mockResolvedValue({ device_uuid: "device-uuid" });
+    mockInvoke.mockImplementation((command: string) => {
+      if (command === "get_api_base_url") {
+        return Promise.resolve("http://127.0.0.1:8069");
+      }
+      if (command === "pair_device") {
+        return Promise.resolve({ device_uuid: "device-uuid" });
+      }
+      return Promise.resolve(null);
+    });
     renderScreen();
 
     fireEvent.change(screen.getByLabelText("Kode pairing"), {
@@ -46,9 +54,14 @@ describe("PairingScreen", () => {
   });
 
   it("shows the backend error", async () => {
-    mockInvoke.mockRejectedValue({
-      code: "INVALID_PAIRING_CODE",
-      message: "Kode pairing tidak valid.",
+    mockInvoke.mockImplementation((command: string) => {
+      if (command === "get_api_base_url") {
+        return Promise.resolve("http://127.0.0.1:8069");
+      }
+      return Promise.reject({
+        code: "INVALID_PAIRING_CODE",
+        message: "Kode pairing tidak valid.",
+      });
     });
     renderScreen();
 
