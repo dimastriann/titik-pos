@@ -58,7 +58,7 @@ export function ShiftDialog({
   const [error, setError] = useState<ApiError | null>(null);
 
   const closeMethods: CloseMethod[] =
-    !isOpen && closing
+    !isOpen && closing?.cash
       ? [
           {
             id: closing.cash.payment_method_id,
@@ -77,6 +77,8 @@ export function ShiftDialog({
         ]
       : [];
   const methodIds = closeMethods.map((method) => method.id).join(",");
+  const cashMoves = closing?.cash?.moves ?? [];
+  const cashMovesTotal = closing?.cash?.moves_total ?? 0;
 
   useEffect(() => {
     if (!isOpen) {
@@ -250,13 +252,13 @@ export function ShiftDialog({
             </>
           )}
 
-          {!isOpen && closing && closing.cash.moves.length > 0 ? (
+          {!isOpen && cashMoves.length > 0 ? (
             <div className="shift-cash-moves">
               <div className="kv">
                 <span>{strings.pos.cashMovement}</span>
-                <b>{formatMoney(closing.cash.moves_total, currency)}</b>
+                <b>{formatMoney(cashMovesTotal, currency)}</b>
               </div>
-              {closing.cash.moves.map((move) => (
+              {cashMoves.map((move) => (
                 <div className="kv" key={move.id}>
                   <span>{move.name}</span>
                   <b>{formatMoney(move.amount, currency)}</b>
