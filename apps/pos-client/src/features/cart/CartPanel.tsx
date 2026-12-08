@@ -76,6 +76,7 @@ export function CartPanel({
   };
 
   const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId) ?? null;
+  const editingLine = lines.find((line) => line.product.id === editing?.productId) ?? null;
 
   return (
     <aside className="cart-panel" aria-label={strings.pos.cartTitle}>
@@ -173,36 +174,77 @@ export function CartPanel({
                   {discount}%
                 </button>
               </div>
-              {editing?.productId === product.id ? (
-                <div className="cart-edit-pad">
-                  <div className="cart-edit-pad-head">
-                    <span>
-                      {editing.field === "qty" ? strings.pos.qtyLabel : strings.pos.itemDiscount}
-                    </span>
-                    <input
-                      aria-label={strings.pos.editValue}
-                      value={editing.value}
-                      onChange={(event) => setEditing({ ...editing, value: event.target.value })}
-                    />
-                  </div>
-                  <Numpad
-                    value={editing.value}
-                    onChange={(value) => setEditing({ ...editing, value })}
-                  />
-                  <div className="cart-edit-pad-actions">
-                    <button type="button" onClick={applyEditor}>
-                      {strings.pos.apply}
-                    </button>
-                    <button type="button" onClick={() => setEditing(null)}>
-                      {strings.pos.cancel}
-                    </button>
-                  </div>
-                </div>
-              ) : null}
             </li>
           ))}
         </ul>
       )}
+
+      {editing && editingLine ? (
+        <div className="cart-numpad">
+          <div className="cart-numpad-head">
+            <div>
+              <b>{editingLine.product.name}</b>
+              <small>
+                {editing.field === "qty" ? strings.pos.qtyLabel : strings.pos.itemDiscount}
+              </small>
+            </div>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={strings.pos.cancel}
+              onClick={() => setEditing(null)}
+            >
+              X
+            </button>
+          </div>
+          <div className="cart-numpad-modes">
+            <button
+              type="button"
+              className={editing.field === "qty" ? "active" : ""}
+              onClick={() =>
+                setEditing({
+                  productId: editing.productId,
+                  field: "qty",
+                  value: editingLine.qty.toString(),
+                })
+              }
+            >
+              {strings.pos.qtyLabel}
+            </button>
+            <button
+              type="button"
+              className={editing.field === "discount" ? "active" : ""}
+              onClick={() =>
+                setEditing({
+                  productId: editing.productId,
+                  field: "discount",
+                  value: editingLine.discount.toString(),
+                })
+              }
+            >
+              {strings.pos.itemDiscount}
+            </button>
+          </div>
+          <div className="cart-numpad-display">
+            <span>{strings.pos.editValue}</span>
+            <input
+              aria-label={strings.pos.editValue}
+              inputMode="numeric"
+              value={editing.value}
+              onChange={(event) => setEditing({ ...editing, value: event.target.value })}
+            />
+          </div>
+          <Numpad value={editing.value} onChange={(value) => setEditing({ ...editing, value })} />
+          <div className="cart-numpad-actions">
+            <button type="button" className="link-button" onClick={() => setEditing(null)}>
+              {strings.pos.cancel}
+            </button>
+            <button type="button" className="checkout" onClick={applyEditor}>
+              {strings.pos.apply}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {holdError ? (
         <p className="error-box" role="alert">
