@@ -323,13 +323,17 @@ p {
 
 .cart-panel {
   display: flex;
-  height: calc(100vh - 32px);
-  max-height: calc(100vh - 32px);
+  height: calc(100vh - 112px);
+  max-height: calc(100vh - 112px);
   flex-direction: column;
   overflow: hidden;
   padding: 20px;
   position: sticky;
   top: 16px;
+}
+
+.cart-panel.editing .held-orders {
+  display: none;
 }
 
 .cart-head-actions {

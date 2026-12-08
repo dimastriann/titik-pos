@@ -79,7 +79,7 @@ export function CartPanel({
   const editingLine = lines.find((line) => line.product.id === editing?.productId) ?? null;
 
   return (
-    <aside className="cart-panel" aria-label={strings.pos.cartTitle}>
+    <aside className={`cart-panel ${editing ? "editing" : ""}`} aria-label={strings.pos.cartTitle}>
       <div className="panel-head">
         <div>
           <h2>{strings.pos.cartTitle}</h2>
@@ -179,65 +179,6 @@ export function CartPanel({
         </ul>
       )}
 
-      {editing && editingLine ? (
-        <div className="cart-numpad">
-          <div className="cart-numpad-head">
-            <div>
-              <b>{editingLine.product.name}</b>
-              <small>
-                {editing.field === "qty" ? strings.pos.qtyLabel : strings.pos.itemDiscount}
-              </small>
-            </div>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={strings.pos.cancel}
-              onClick={() => setEditing(null)}
-            >
-              X
-            </button>
-          </div>
-          <div className="cart-numpad-modes">
-            <button
-              type="button"
-              className={editing.field === "qty" ? "active" : ""}
-              onClick={() =>
-                setEditing({
-                  productId: editing.productId,
-                  field: "qty",
-                  value: editingLine.qty.toString(),
-                })
-              }
-            >
-              {strings.pos.qtyLabel}
-            </button>
-            <button
-              type="button"
-              className={editing.field === "discount" ? "active" : ""}
-              onClick={() =>
-                setEditing({
-                  productId: editing.productId,
-                  field: "discount",
-                  value: editingLine.discount.toString(),
-                })
-              }
-            >
-              {strings.pos.itemDiscount}
-            </button>
-          </div>
-          <div className="cart-numpad-display">
-            <span>{strings.pos.editValue}</span>
-            <input
-              aria-label={strings.pos.editValue}
-              inputMode="numeric"
-              value={editing.value}
-              onChange={(event) => updateEditing(event.target.value)}
-            />
-          </div>
-          <Numpad value={editing.value} onChange={updateEditing} />
-        </div>
-      ) : null}
-
       {holdError ? (
         <p className="error-box" role="alert">
           {holdError}
@@ -318,6 +259,65 @@ export function CartPanel({
           <strong>{formatMoney(totals.total, currency)}</strong>
         </div>
       </div>
+
+      {editing && editingLine ? (
+        <div className="cart-numpad">
+          <div className="cart-numpad-head">
+            <div>
+              <b>{editingLine.product.name}</b>
+              <small>
+                {editing.field === "qty" ? strings.pos.qtyLabel : strings.pos.itemDiscount}
+              </small>
+            </div>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={strings.pos.cancel}
+              onClick={() => setEditing(null)}
+            >
+              X
+            </button>
+          </div>
+          <div className="cart-numpad-modes">
+            <button
+              type="button"
+              className={editing.field === "qty" ? "active" : ""}
+              onClick={() =>
+                setEditing({
+                  productId: editing.productId,
+                  field: "qty",
+                  value: editingLine.qty.toString(),
+                })
+              }
+            >
+              {strings.pos.qtyLabel}
+            </button>
+            <button
+              type="button"
+              className={editing.field === "discount" ? "active" : ""}
+              onClick={() =>
+                setEditing({
+                  productId: editing.productId,
+                  field: "discount",
+                  value: editingLine.discount.toString(),
+                })
+              }
+            >
+              {strings.pos.itemDiscount}
+            </button>
+          </div>
+          <div className="cart-numpad-display">
+            <span>{strings.pos.editValue}</span>
+            <input
+              aria-label={strings.pos.editValue}
+              inputMode="numeric"
+              value={editing.value}
+              onChange={(event) => updateEditing(event.target.value)}
+            />
+          </div>
+          <Numpad value={editing.value} onChange={updateEditing} />
+        </div>
+      ) : null}
 
       <button
         type="button"
