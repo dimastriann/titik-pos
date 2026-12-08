@@ -170,10 +170,12 @@ describe("ShiftDialog", () => {
       />,
     );
 
-    expect((screen.getByLabelText("Kas akhir dihitung Tunai") as HTMLInputElement).value).toBe("0");
+    expect((screen.getByLabelText("Kas akhir dihitung Tunai") as HTMLInputElement).value).toBe(
+      "835220",
+    );
     expect(
       (screen.getByLabelText("Kas akhir dihitung Kartu / QRIS") as HTMLInputElement).value,
-    ).toBe("0");
+    ).toBe("10000");
     fireEvent.change(screen.getByLabelText("Kas akhir dihitung Tunai"), {
       target: { value: "835220" },
     });

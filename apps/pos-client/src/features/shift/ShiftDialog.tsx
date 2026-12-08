@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import {
   type Currency,
@@ -57,25 +57,27 @@ export function ShiftDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
-  const closeMethods: CloseMethod[] =
-    !isOpen && closing?.cash
-      ? [
-          {
-            id: closing.cash.payment_method_id,
-            name: closing.cash.name,
-            type: "cash",
-            sales: closing.cash.sales,
-            suggested: closing.cash.suggested,
-          },
-          ...closing.methods.map((method) => ({
-            id: method.payment_method_id,
-            name: method.name,
-            type: method.type,
-            sales: method.sales,
-            suggested: method.suggested,
-          })),
-        ]
-      : [];
+  const closeMethods = useMemo<CloseMethod[]>(() => {
+    if (isOpen || !closing?.cash) {
+      return [];
+    }
+    return [
+      {
+        id: closing.cash.payment_method_id,
+        name: closing.cash.name,
+        type: "cash",
+        sales: closing.cash.sales,
+        suggested: closing.cash.suggested,
+      },
+      ...closing.methods.map((method) => ({
+        id: method.payment_method_id,
+        name: method.name,
+        type: method.type,
+        sales: method.sales,
+        suggested: method.suggested,
+      })),
+    ];
+  }, [isOpen, closing]);
   const methodIds = closeMethods.map((method) => method.id).join(",");
   const cashMoves = closing?.cash?.moves ?? [];
   const cashMovesTotal = closing?.cash?.moves_total ?? 0;
@@ -93,14 +95,14 @@ export function ShiftDialog({
     }
     setAmounts((current) => {
       const next = { ...current };
-      for (const id of methodIds.split(",")) {
-        if (next[Number(id)] === undefined) {
-          next[Number(id)] = "0";
+      for (const method of closeMethods) {
+        if (next[method.id] === undefined) {
+          next[method.id] = (method.suggested / factor).toString();
         }
       }
       return next;
     });
-  }, [isOpen, methodIds]);
+  }, [isOpen, methodIds, closeMethods, factor]);
 
   const countedFor = (id: number) => Math.round((Number(amounts[id]) || 0) * factor);
   const fallbackCounted = Math.round((Number(amount) || 0) * factor);
@@ -196,32 +198,39 @@ export function ShiftDialog({
             </label>
           ) : closeMethods.length > 0 ? (
             <div className="shift-methods">
-              {closeMethods.map((method) => (
-                <label className="input-field" key={method.id}>
-                  <span>
-                    {method.name} · {strings.pos.shiftSales} {formatMoney(method.sales, currency)} ·{" "}
-                    {strings.pos.shiftSuggested} {formatMoney(method.suggested, currency)}
-                  </span>
-                  <input
-                    aria-label={`${strings.pos.shiftCountedCash} ${method.name}`}
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={amounts[method.id] ?? "0"}
-                    onChange={(event) =>
-                      setAmounts((current) => ({
-                        ...current,
-                        [method.id]: event.target.value,
-                      }))
-                    }
-                    disabled={submitting}
-                  />
-                  <small>
-                    {strings.pos.shiftDifference}:{" "}
-                    {formatMoney(countedFor(method.id) - method.suggested, currency)}
-                  </small>
-                </label>
-              ))}
+              {closeMethods.map((method) => {
+                const methodDifference = countedFor(method.id) - method.suggested;
+                return (
+                  <div className="shift-method" key={method.id}>
+                    <div className="shift-method-head">
+                      <b>{method.name}</b>
+                      <span>
+                        {strings.pos.shiftSales} {formatMoney(method.sales, currency)} |{" "}
+                        {strings.pos.shiftSuggested} {formatMoney(method.suggested, currency)}
+                      </span>
+                    </div>
+                    <div className="shift-method-entry">
+                      <input
+                        aria-label={`${strings.pos.shiftCountedCash} ${method.name}`}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={amounts[method.id] ?? "0"}
+                        onChange={(event) =>
+                          setAmounts((current) => ({
+                            ...current,
+                            [method.id]: event.target.value,
+                          }))
+                        }
+                        disabled={submitting}
+                      />
+                      <small className={methodDifference === 0 ? "ok" : "danger"}>
+                        {strings.pos.shiftDifference}: {formatMoney(methodDifference, currency)}
+                      </small>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <>
