@@ -62,17 +62,17 @@ export function CartPanel({
     setEditing({ productId, field, value: value.toString() });
   };
 
-  const applyEditor = () => {
+  const updateEditing = (value: string) => {
     if (!editing) {
       return;
     }
-    const value = Number(editing.value) || 0;
+    setEditing({ ...editing, value });
+    const numeric = Number(value) || 0;
     if (editing.field === "qty") {
-      setQty(editing.productId, value);
+      setQty(editing.productId, numeric);
     } else {
-      setDiscount(editing.productId, value);
+      setDiscount(editing.productId, numeric);
     }
-    setEditing(null);
   };
 
   const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId) ?? null;
@@ -231,18 +231,10 @@ export function CartPanel({
               aria-label={strings.pos.editValue}
               inputMode="numeric"
               value={editing.value}
-              onChange={(event) => setEditing({ ...editing, value: event.target.value })}
+              onChange={(event) => updateEditing(event.target.value)}
             />
           </div>
-          <Numpad value={editing.value} onChange={(value) => setEditing({ ...editing, value })} />
-          <div className="cart-numpad-actions">
-            <button type="button" className="link-button" onClick={() => setEditing(null)}>
-              {strings.pos.cancel}
-            </button>
-            <button type="button" className="checkout" onClick={applyEditor}>
-              {strings.pos.apply}
-            </button>
-          </div>
+          <Numpad value={editing.value} onChange={updateEditing} />
         </div>
       ) : null}
 

@@ -1207,27 +1207,6 @@ h2 {
   font-size: 13px;
 }
 
-.cart-numpad-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.cart-numpad-actions button {
-  flex: 1;
-  margin-top: 0;
-  padding: 8px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.cart-numpad-actions .link-button {
-  background: #fff;
-  border: 1px solid var(--line);
-  color: var(--ink);
-}
-
 .cart-note {
   display: flex;
   flex-direction: column;
