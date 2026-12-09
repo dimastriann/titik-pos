@@ -120,19 +120,35 @@ export function CartPanel({
         <ul className="cart-lines">
           {lines.map(({ product, qty, discount }) => (
             <li key={product.id} className="cart-line">
-              <div className="cart-line-head">
-                <strong>{product.name}</strong>
+              <div className="cart-line-main">
+                <strong className="cart-line-name" title={product.name}>
+                  {product.name}
+                </strong>
+                <strong className="cart-line-total">
+                  {formatMoney(
+                    calculateLineTotals({ product, qty, discount }, currency.decimal_places).total,
+                    currency,
+                  )}
+                </strong>
                 <button
                   type="button"
-                  className="icon-button"
+                  className="icon-button cart-line-remove"
                   aria-label={strings.pos.remove(product.name)}
                   onClick={() => remove(product.id)}
                 >
                   ×
                 </button>
               </div>
-              <div className="cart-line-meta">
-                <span>{formatMoney(product.price, currency)}</span>
+              <div className="cart-line-detail">
+                <span className="cart-line-unit">{formatMoney(product.price, currency)}</span>
+                <button
+                  type="button"
+                  className="cart-line-discount"
+                  aria-label={`${strings.pos.itemDiscount} ${product.name}`}
+                  onClick={() => openEditor(product.id, "discount", discount)}
+                >
+                  {strings.pos.itemDiscount} {discount}%
+                </button>
                 <div className="qty-control">
                   <button
                     type="button"
@@ -157,22 +173,6 @@ export function CartPanel({
                     +
                   </button>
                 </div>
-                <strong>
-                  {formatMoney(
-                    calculateLineTotals({ product, qty, discount }, currency.decimal_places).total,
-                    currency,
-                  )}
-                </strong>
-              </div>
-              <div className="discount-control">
-                <span>{strings.pos.itemDiscount}</span>
-                <button
-                  type="button"
-                  aria-label={`${strings.pos.itemDiscount} ${product.name}`}
-                  onClick={() => openEditor(product.id, "discount", discount)}
-                >
-                  {discount}%
-                </button>
               </div>
             </li>
           ))}
@@ -234,7 +234,7 @@ export function CartPanel({
           aria-label={strings.pos.orderNote}
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          rows={2}
+          rows={1}
           placeholder={strings.pos.orderNotePlaceholder}
         />
       </label>
@@ -250,10 +250,12 @@ export function CartPanel({
             <strong>-{formatMoney(totals.discount, currency)}</strong>
           </div>
         ) : null}
-        <div>
-          <span>{strings.pos.itemTax}</span>
-          <strong>{formatMoney(totals.tax, currency)}</strong>
-        </div>
+        {totals.tax > 0 ? (
+          <div>
+            <span>{strings.pos.itemTax}</span>
+            <strong>{formatMoney(totals.tax, currency)}</strong>
+          </div>
+        ) : null}
         <div className="cart-total">
           <span>{strings.pos.itemTotal}</span>
           <strong>{formatMoney(totals.total, currency)}</strong>
@@ -278,37 +280,37 @@ export function CartPanel({
               X
             </button>
           </div>
-          <div className="cart-numpad-modes">
-            <button
-              type="button"
-              className={editing.field === "qty" ? "active" : ""}
-              onClick={() =>
-                setEditing({
-                  productId: editing.productId,
-                  field: "qty",
-                  value: editingLine.qty.toString(),
-                })
-              }
-            >
-              {strings.pos.qtyLabel}
-            </button>
-            <button
-              type="button"
-              className={editing.field === "discount" ? "active" : ""}
-              onClick={() =>
-                setEditing({
-                  productId: editing.productId,
-                  field: "discount",
-                  value: editingLine.discount.toString(),
-                })
-              }
-            >
-              {strings.pos.itemDiscount}
-            </button>
-          </div>
-          <div className="cart-numpad-display">
-            <span>{strings.pos.editValue}</span>
+          <div className="cart-numpad-controls">
+            <div className="cart-numpad-modes">
+              <button
+                type="button"
+                className={editing.field === "qty" ? "active" : ""}
+                onClick={() =>
+                  setEditing({
+                    productId: editing.productId,
+                    field: "qty",
+                    value: editingLine.qty.toString(),
+                  })
+                }
+              >
+                {strings.pos.qtyLabel}
+              </button>
+              <button
+                type="button"
+                className={editing.field === "discount" ? "active" : ""}
+                onClick={() =>
+                  setEditing({
+                    productId: editing.productId,
+                    field: "discount",
+                    value: editingLine.discount.toString(),
+                  })
+                }
+              >
+                {strings.pos.itemDiscount}
+              </button>
+            </div>
             <input
+              className="cart-numpad-input"
               aria-label={strings.pos.editValue}
               inputMode="numeric"
               value={editing.value}
