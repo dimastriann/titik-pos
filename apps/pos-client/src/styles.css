@@ -2466,6 +2466,16 @@ h2 {
   max-width: 170px;
 }
 
+.data-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.data-actions .btn {
+  white-space: nowrap;
+}
+
 .data-card .input-field select,
 .data-card .input-field input {
   width: 100%;

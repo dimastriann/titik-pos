@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Currency, DailyReport } from "../../lib/api";
@@ -64,6 +64,9 @@ beforeEach(() => {
         ],
       });
     }
+    if (command === "export_daily_report") {
+      return Promise.resolve("C:\\Users\\test\\Downloads\\titikpos-report.csv");
+    }
     if (command === "get_printer_profile") {
       return Promise.resolve({ kind: "spool", host: "", port: 9100, drawer_kick: false });
     }
@@ -85,5 +88,11 @@ describe("DataScreen", () => {
     expect(await screen.findByText("TitikPOS Dev/00041")).toBeTruthy();
     expect(mockInvoke).toHaveBeenCalledWith("daily_report", { date: expect.any(String) });
     expect(mockInvoke).toHaveBeenCalledWith("shift_history", { limit: 20 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Ekspor CSV" }));
+    expect(await screen.findByText(/Laporan tersimpan/)).toBeTruthy();
+    expect(mockInvoke).toHaveBeenCalledWith("export_daily_report", {
+      date: expect.any(String),
+    });
   });
 });

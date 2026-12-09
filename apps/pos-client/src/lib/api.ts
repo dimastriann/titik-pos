@@ -559,6 +559,10 @@ export function dailyReport(date?: string): Promise<DailyReport> {
   return invoke<DailyReport>("daily_report", { date: date ?? null });
 }
 
+export function exportDailyReport(date: string): Promise<string> {
+  return invoke<string>("export_daily_report", { date });
+}
+
 export function syncCatalog(): Promise<CatalogSyncResult> {
   return invoke<CatalogSyncResult>("sync_catalog");
 }

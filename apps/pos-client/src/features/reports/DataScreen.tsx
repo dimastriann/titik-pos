@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { type Currency, dailyReport, getShiftHistory } from "../../lib/api";
+import { type Currency, dailyReport, exportDailyReport, getShiftHistory } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
@@ -38,6 +38,22 @@ export function DataScreen({ currency }: DataScreenProps) {
   });
   const report = reportQuery.data;
   const history = historyQuery.data?.items ?? [];
+  const [exportPath, setExportPath] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const runExport = async () => {
+    setExporting(true);
+    setExportPath(null);
+    setExportError(null);
+    try {
+      setExportPath(await exportDailyReport(date));
+    } catch (err) {
+      setExportError(toApiError(err).message);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <section className="orders-screen">
@@ -47,14 +63,36 @@ export function DataScreen({ currency }: DataScreenProps) {
           <h1>{strings.pos.dataTitle}</h1>
           <p className="muted">{strings.pos.dataReport}</p>
         </div>
-        <input
-          aria-label={strings.pos.dataDate}
-          type="date"
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
-          disabled={reportQuery.isFetching}
-        />
+        <div className="data-actions">
+          <input
+            aria-label={strings.pos.dataDate}
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+            disabled={reportQuery.isFetching}
+          />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void runExport()}
+            disabled={exporting}
+          >
+            {exporting ? strings.pos.processing : strings.pos.dataExport}
+          </button>
+        </div>
       </div>
+
+      {exportPath ? (
+        <p className="banner success" role="status">
+          {strings.pos.dataExportDone(exportPath)}
+        </p>
+      ) : null}
+
+      {exportError ? (
+        <p className="error-box" role="alert">
+          {exportError}
+        </p>
+      ) : null}
 
       {reportQuery.error ? (
         <p className="error-box" role="alert">

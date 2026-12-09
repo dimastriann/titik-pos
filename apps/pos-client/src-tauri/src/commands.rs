@@ -3,7 +3,7 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::time::Duration;
 
-use chrono::Utc;
+use chrono::{NaiveDate, Utc};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
@@ -486,6 +486,31 @@ pub async fn daily_report(date: Option<String>, db: State<'_, Db>) -> Result<Val
     let date = date.unwrap_or_else(|| Utc::now().format("%Y-%m-%d").to_string());
     let db_handle = db.inner().clone();
     blocking(move || crate::db::Db::daily_report(&db_handle, &date)).await
+}
+
+#[tauri::command]
+pub async fn export_daily_report(
+    date: String,
+    app: AppHandle,
+    db: State<'_, Db>,
+) -> Result<String, CommandError> {
+    let normalized = NaiveDate::parse_from_str(&date, "%Y-%m-%d")
+        .map_err(|_| CommandError::new("VALIDATION", "Invalid report date."))?
+        .format("%Y-%m-%d")
+        .to_string();
+    let db_handle = db.inner().clone();
+    let report_date = normalized.clone();
+    let report = blocking(move || db_handle.daily_report(&report_date)).await?;
+    let csv = crate::report_export::daily_report_csv(&report);
+    let dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().app_data_dir())
+        .map_err(|err| CommandError::new("EXPORT", err.to_string()))?;
+    std::fs::create_dir_all(&dir).map_err(|err| CommandError::new("EXPORT", err.to_string()))?;
+    let path = dir.join(format!("titikpos-report-{normalized}.csv"));
+    std::fs::write(&path, csv).map_err(|err| CommandError::new("EXPORT", err.to_string()))?;
+    Ok(path.to_string_lossy().to_string())
 }
 
 #[tauri::command]

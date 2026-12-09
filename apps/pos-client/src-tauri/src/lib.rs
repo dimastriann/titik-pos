@@ -4,6 +4,7 @@ mod db;
 mod error;
 mod escpos;
 mod models;
+mod report_export;
 mod secrets;
 mod sync;
 mod task;
@@ -61,6 +62,7 @@ pub fn run() {
             commands::list_backups,
             commands::restore_backup,
             commands::daily_report,
+            commands::export_daily_report,
             commands::shift_status,
             commands::shift_history,
             commands::open_shift,
