@@ -360,3 +360,23 @@ pub struct ShiftStatusResponse {
     pub closing: Option<ShiftClosingData>,
     pub previous_closing_balance: i64,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ShiftHistoryItem {
+    pub id: i64,
+    pub name: String,
+    pub state: String,
+    pub cashier_name: String,
+    pub start_at: Option<String>,
+    pub stop_at: Option<String>,
+    pub opening_balance: i64,
+    pub closing_balance: Option<i64>,
+    pub closing_difference: Option<i64>,
+    pub order_count: i64,
+    pub sales: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ShiftHistoryResponse {
+    pub items: Vec<ShiftHistoryItem>,
+}

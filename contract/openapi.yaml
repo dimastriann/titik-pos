@@ -384,6 +384,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/sync/shifts/history:
+    get:
+      tags: [Sync]
+      operationId: getShiftHistory
+      summary: List recent POS sessions for the device (manager only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: Recent sessions for the device POS config.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftHistoryResponse"
+        "400":
+          description: Invalid limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid device token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: User is not a POS manager.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/sync/heartbeat:
     post:
       tags: [Sync]
@@ -916,6 +957,61 @@ components:
             - integer
             - "null"
           description: Suggested counted cash (opening balance plus cash sales), in minor units.
+    ShiftHistoryResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShiftHistoryItem"
+    ShiftHistoryItem:
+      type: object
+      required:
+        - id
+        - name
+        - state
+        - cashier_name
+        - start_at
+        - opening_balance
+        - order_count
+        - sales
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        state:
+          type: string
+          enum: [opening_control, opened, closing_control, closed]
+        cashier_name:
+          type: string
+        start_at:
+          type:
+            - string
+            - "null"
+        stop_at:
+          type:
+            - string
+            - "null"
+        opening_balance:
+          type: integer
+          description: Opening cash in integer minor units.
+        closing_balance:
+          type:
+            - integer
+            - "null"
+          description: Counted closing cash for closed sessions, in minor units.
+        closing_difference:
+          type:
+            - integer
+            - "null"
+          description: Closing balance minus opening balance, in minor units.
+        order_count:
+          type: integer
+        sales:
+          type: integer
+          description: Paid order total for the session, in minor units.
     ShiftStatusResponse:
       type: object
       required: [status]

@@ -199,6 +199,24 @@ export type ShiftStatus = {
   previous_closing_balance: number;
 };
 
+export type ShiftHistoryItem = {
+  id: number;
+  name: string;
+  state: string;
+  cashier_name: string;
+  start_at: string | null;
+  stop_at: string | null;
+  opening_balance: number;
+  closing_balance: number | null;
+  closing_difference: number | null;
+  order_count: number;
+  sales: number;
+};
+
+export type ShiftHistoryResponse = {
+  items: ShiftHistoryItem[];
+};
+
 export type ShiftCashMove = {
   id: number;
   name: string;
@@ -354,6 +372,10 @@ export function pendingOrderCount(): Promise<number> {
 
 export function getShiftStatus(): Promise<ShiftStatus> {
   return invoke<ShiftStatus>("shift_status");
+}
+
+export function getShiftHistory(limit = 20): Promise<ShiftHistoryResponse> {
+  return invoke<ShiftHistoryResponse>("shift_history", { limit });
 }
 
 export function openShift(openingBalance: number, notes?: string): Promise<void> {

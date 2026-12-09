@@ -1,5 +1,7 @@
 import logging
 
+from odoo import fields
+
 _logger = logging.getLogger(__name__)
 
 
@@ -13,17 +15,6 @@ def _to_minor(value, currency):
 
 def _session_env(env, device):
     return env["pos.session"].with_user(device.user_id.id).sudo().env
-
-
-def _session_payload(session):
-    return {
-        "id": session.id,
-        "name": session.name,
-        "state": session.state,
-        "config_id": session.config_id.id,
-        "currency": session.currency_id.name,
-        "opening_balance": int(round(session.opening_balance * 10**session.currency_id.decimal_places)),
-    }
 
 
 def _session_payload(session):
@@ -52,6 +43,52 @@ def _previous_closing_balance(device, config):
     statement = session.bank_statement_id
     value = statement.balance_end_real or statement.balance_end or 0
     return _to_minor(value, config.currency_id)
+
+
+def _datetime_string(value):
+    return fields.Datetime.to_string(value) if value else None
+
+
+def shift_history(device, limit=20):
+    limit = min(max(int(limit), 1), 50)
+    config = device.pos_config_id
+    currency = config.currency_id
+    sessions = (
+        device.env["pos.session"]
+        .sudo()
+        .search(
+            [("config_id", "=", config.id)],
+            order="start_at desc, id desc",
+            limit=limit,
+        )
+    )
+    items = []
+    for session in sessions:
+        orders = session.order_ids.filtered(lambda order: order.state in ("paid", "done", "invoiced"))
+        statement = session.bank_statement_id
+        opening = _to_minor(session.opening_balance, currency)
+        closing = None
+        difference = None
+        if session.state == "closed" and statement:
+            closing = _to_minor(statement.balance_end_real or 0, currency)
+            expected = _to_minor(statement.balance_end or 0, currency)
+            difference = closing - expected
+        items.append(
+            {
+                "id": session.id,
+                "name": session.name,
+                "state": session.state,
+                "cashier_name": session.user_id.name or "",
+                "start_at": _datetime_string(session.start_at),
+                "stop_at": _datetime_string(session.stop_at),
+                "opening_balance": opening,
+                "closing_balance": closing,
+                "closing_difference": difference,
+                "order_count": len(orders),
+                "sales": _to_minor(sum(orders.mapped("amount_total")), currency),
+            }
+        )
+    return {"items": items}
 
 
 def shift_status(device):

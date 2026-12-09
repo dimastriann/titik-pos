@@ -5,7 +5,10 @@ use reqwest::{Request, Response, StatusCode, Url};
 use serde::Deserialize;
 
 use crate::error::CommandError;
-use crate::models::{CatalogPage, CustomerPage, PairResponse, ShiftStatusResponse, StoredSession};
+use crate::models::{
+    CatalogPage, CustomerPage, PairResponse, ShiftHistoryResponse, ShiftStatusResponse,
+    StoredSession,
+};
 
 pub(crate) const DEFAULT_BASE_URL: &str = "http://127.0.0.1:8069";
 
@@ -304,6 +307,25 @@ impl ApiClient {
             .map_err(CommandError::from)
     }
 
+    pub async fn shift_history(
+        &self,
+        device_token: &str,
+        limit: u32,
+    ) -> Result<ShiftHistoryResponse, CommandError> {
+        let request = self
+            .client
+            .get(format!("{}/api/v1/sync/shifts/history", self.base_url))
+            .bearer_auth(device_token)
+            .query(&[("limit", limit.to_string())])
+            .build()?;
+        let response = self.send_with_retry(request).await?;
+        let response = self.ensure_success(response).await?;
+        response
+            .json::<ShiftHistoryResponse>()
+            .await
+            .map_err(CommandError::from)
+    }
+
     pub async fn open_shift(
         &self,
         device_token: &str,
@@ -426,5 +448,27 @@ mod tests {
         assert!(normalize_base_url("http://pos.example.test").is_err());
         assert!(normalize_base_url("ftp://127.0.0.1").is_err());
         assert!(normalize_base_url("not-a-url").is_err());
+    }
+
+    #[test]
+    fn deserializes_shift_history() {
+        let payload: ShiftHistoryResponse = serde_json::from_value(serde_json::json!({
+            "items": [{
+                "id": 41,
+                "name": "TitikPOS Dev/00041",
+                "state": "closed",
+                "cashier_name": "Kasir Pagi",
+                "start_at": "2026-12-03 08:00:00",
+                "stop_at": "2026-12-03 17:00:00",
+                "opening_balance": 50000000,
+                "closing_balance": 51000000,
+                "closing_difference": 1000,
+                "order_count": 3,
+                "sales": 1000000
+            }]
+        }))
+        .expect("shift history");
+        assert_eq!(payload.items[0].id, 41);
+        assert_eq!(payload.items[0].closing_difference, Some(1000));
     }
 }

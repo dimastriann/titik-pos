@@ -62,6 +62,7 @@ pub fn run() {
             commands::restore_backup,
             commands::daily_report,
             commands::shift_status,
+            commands::shift_history,
             commands::open_shift,
             commands::cash_in_out,
             commands::close_shift,

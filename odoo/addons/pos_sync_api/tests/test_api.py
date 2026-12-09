@@ -231,6 +231,11 @@ class TestPosSyncApi(HttpCase):
             headers=self._headers(cashier_token),
         )
         self.assertEqual(cash.status_code, 403)
+        history = self.url_open(
+            "/api/v1/sync/shifts/history",
+            headers=self._headers(cashier_token),
+        )
+        self.assertEqual(history.status_code, 403)
 
     def test_config_requires_token(self):
         response = self.url_open("/api/v1/config")
@@ -710,8 +715,15 @@ class TestPosSyncApi(HttpCase):
         )
         self.assertEqual(closed.status_code, 200, closed.text)
         self.assertEqual(closed.json()["status"], "closed")
+        closed_session_id = closed.json()["session"]["id"]
         self.pos_config.invalidate_recordset()
         self.assertFalse(self.pos_config.sync_lease_until)
+
+        history = self._get("/api/v1/sync/shifts/history", token, params={"limit": 5})
+        closed_item = next(item for item in history["items"] if item["id"] == closed_session_id)
+        self.assertEqual(closed_item["state"], "closed")
+        self.assertEqual(closed_item["closing_balance"], 0)
+        self.assertEqual(closed_item["closing_difference"], 0)
 
         status = self._get("/api/v1/sync/shifts/status", token)
         self.assertEqual(status["status"], "closed")
@@ -724,6 +736,25 @@ class TestPosSyncApi(HttpCase):
         )
         self.assertEqual(reopened.status_code, 200, reopened.text)
         self.assertEqual(reopened.json()["status"], "opened")
+
+    def test_shift_history_lists_device_sessions(self):
+        pair = self._pair()
+        history = self._get(
+            "/api/v1/sync/shifts/history",
+            pair["device_token"],
+            params={"limit": 5},
+        )
+        self.assertTrue(history["items"])
+        current = self.pos_config.current_session_id
+        item = next(entry for entry in history["items"] if entry["id"] == current.id)
+        self.assertEqual(item["name"], current.name)
+        self.assertEqual(item["state"], current.state)
+        self.assertTrue(item["start_at"])
+        self.assertIsNone(item["closing_balance"])
+        self.assertIsNone(item["closing_difference"])
+        self.assertIsInstance(item["opening_balance"], int)
+        self.assertIsInstance(item["sales"], int)
+        self.assertIsInstance(item["order_count"], int)
 
     def test_shift_status_suggests_cash_closing(self):
         pair = self._pair()

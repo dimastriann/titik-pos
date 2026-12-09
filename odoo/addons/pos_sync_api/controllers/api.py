@@ -250,6 +250,26 @@ class TitikPOSApi(http.Controller):
         return request.make_json_response(session_service.shift_status(device))
 
     @http.route(
+        "/api/v1/sync/shifts/history",
+        type="http",
+        auth="none",
+        methods=["GET"],
+        csrf=False,
+        save_session=False,
+    )
+    def shift_history(self, limit=20, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        if not _is_manager(device):
+            return _json_error("FORBIDDEN", "Only POS managers can view shift history.", status=403)
+        try:
+            limit = int(limit)
+        except (TypeError, ValueError):
+            return _json_error("VALIDATION", "limit must be an integer.")
+        return request.make_json_response(session_service.shift_history(device, limit))
+
+    @http.route(
         "/api/v1/sync/shifts/open",
         type="http",
         auth="none",

@@ -45,6 +45,25 @@ beforeEach(() => {
     if (command === "daily_report") {
       return Promise.resolve(report);
     }
+    if (command === "shift_history") {
+      return Promise.resolve({
+        items: [
+          {
+            id: 41,
+            name: "TitikPOS Dev/00041",
+            state: "closed",
+            cashier_name: "Kasir Pagi",
+            start_at: "2026-12-03 08:00:00",
+            stop_at: "2026-12-03 17:00:00",
+            opening_balance: 50000000,
+            closing_balance: 51000000,
+            closing_difference: 1000000,
+            order_count: 3,
+            sales: 1000000,
+          },
+        ],
+      });
+    }
     if (command === "get_printer_profile") {
       return Promise.resolve({ kind: "spool", host: "", port: 9100, drawer_kick: false });
     }
@@ -63,6 +82,8 @@ describe("DataScreen", () => {
 
     expect(await screen.findByText("Backup & laporan")).toBeTruthy();
     expect(await screen.findByText("Kopi Susu")).toBeTruthy();
+    expect(await screen.findByText("TitikPOS Dev/00041")).toBeTruthy();
     expect(mockInvoke).toHaveBeenCalledWith("daily_report", { date: expect.any(String) });
+    expect(mockInvoke).toHaveBeenCalledWith("shift_history", { limit: 20 });
   });
 });

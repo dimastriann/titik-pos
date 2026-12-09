@@ -15,7 +15,8 @@ use crate::escpos::{self, ReceiptData};
 use crate::models::{
     BackupFile, CatalogSyncResult, CheckoutRequest, ConfigEnvelope, Customer,
     CustomerDisplayPayload, DeviceSession, HeldOrder, HoldOrderRequest, LocalOrder, OrderDetail,
-    OrderSummary, PrinterProfile, Product, ShiftStatusResponse, StoredSession, SyncSummary,
+    OrderSummary, PrinterProfile, Product, ShiftHistoryResponse, ShiftStatusResponse,
+    StoredSession, SyncSummary,
 };
 use crate::secrets;
 use crate::sync;
@@ -565,6 +566,17 @@ pub async fn shift_status(db: State<'_, Db>) -> Result<ShiftStatusResponse, Comm
     let session = require_session()?;
     api_client(db.inner())
         .shift_status(&session.device_token)
+        .await
+}
+
+#[tauri::command]
+pub async fn shift_history(
+    limit: Option<u32>,
+    db: State<'_, Db>,
+) -> Result<ShiftHistoryResponse, CommandError> {
+    let session = require_session()?;
+    api_client(db.inner())
+        .shift_history(&session.device_token, limit.unwrap_or(20))
         .await
 }
 

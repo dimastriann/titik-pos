@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { type Currency, dailyReport } from "../../lib/api";
+import { type Currency, dailyReport, getShiftHistory } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
@@ -10,13 +10,34 @@ type DataScreenProps = {
   currency: Currency;
 };
 
+function formatShiftTime(value: string | null): string {
+  if (!value) {
+    return "—";
+  }
+  const parsed = new Date(`${value.replace(" ", "T")}Z`);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(parsed);
+}
+
 export function DataScreen({ currency }: DataScreenProps) {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const reportQuery = useQuery({
     queryKey: ["dailyReport", date],
     queryFn: () => dailyReport(date),
   });
+  const historyQuery = useQuery({
+    queryKey: ["shiftHistory"],
+    queryFn: () => getShiftHistory(20),
+    staleTime: 60_000,
+    retry: false,
+  });
   const report = reportQuery.data;
+  const history = historyQuery.data?.items ?? [];
 
   return (
     <section className="orders-screen">
@@ -137,6 +158,71 @@ export function DataScreen({ currency }: DataScreenProps) {
       ) : (
         <p className="empty">{strings.common.loading}</p>
       )}
+
+      {historyQuery.error ? (
+        <p className="error-box" role="alert">
+          {toApiError(historyQuery.error).message}
+        </p>
+      ) : null}
+
+      <article className="card data-card">
+        <h2>{strings.pos.dataShiftHistory}</h2>
+        {history.length === 0 ? (
+          <p className="empty">{strings.pos.dataShiftHistoryEmpty}</p>
+        ) : (
+          <div className="order-table-wrap">
+            <table className="order-table">
+              <thead>
+                <tr>
+                  <th>{strings.pos.dataShiftSession}</th>
+                  <th>{strings.pos.dataShiftCashier}</th>
+                  <th>{strings.pos.dataShiftPeriod}</th>
+                  <th className="right">{strings.pos.shiftOrders}</th>
+                  <th className="right">{strings.pos.dataSales}</th>
+                  <th className="right">{strings.pos.dataShiftClosing}</th>
+                  <th className="right">{strings.pos.dataShiftDifference}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.map((session) => (
+                  <tr key={session.id}>
+                    <td>
+                      <b>{session.name}</b>
+                      <small className="muted"> {session.state}</small>
+                    </td>
+                    <td>{session.cashier_name}</td>
+                    <td>
+                      {formatShiftTime(session.start_at)}
+                      <br />
+                      <small className="muted">{formatShiftTime(session.stop_at)}</small>
+                    </td>
+                    <td className="right">{session.order_count}</td>
+                    <td className="right">{formatMoney(session.sales, currency)}</td>
+                    <td className="right">
+                      {session.closing_balance == null
+                        ? "—"
+                        : formatMoney(session.closing_balance, currency)}
+                    </td>
+                    <td
+                      className={`right ${
+                        session.closing_difference == null
+                          ? ""
+                          : session.closing_difference === 0
+                            ? "ok"
+                            : "danger"
+                      }`}
+                    >
+                      {session.closing_difference == null
+                        ? "—"
+                        : formatMoney(session.closing_difference, currency)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </article>
     </section>
   );
 }

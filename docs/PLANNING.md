@@ -671,7 +671,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 ### Phase 7 — Reporting, Audit, e-Faktur, Performance (≈3 weeks)
 
-- [ ] T7.1 Sales/shift/audit reports (daily sales/payments/products plus refund/void/review counts done; shift history/export pending).
+- [ ] T7.1 Sales/shift/audit reports (daily sales/payments/products plus refund/void/review counts and manager-only shift history done; CSV export pending).
 - [ ] T7.2 e-Faktur batch.
 - [ ] T7.3 Load test (k6) + catalog/order tuning.
 - [ ] T7.4 Final hardening + operational documentation.
