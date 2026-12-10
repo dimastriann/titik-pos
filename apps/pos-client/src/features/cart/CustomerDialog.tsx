@@ -1,13 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Customer } from "../../lib/api";
+import { toApiError } from "../../lib/errors";
 import { strings } from "../../lib/strings";
+
+type CustomerCreateInput = {
+  name: string;
+  phone: string;
+  email: string;
+};
 
 type CustomerDialogProps = {
   customers: Customer[];
   selectedId: number | null;
   onSelect: (customerId: number | null) => void;
   onClose: () => void;
+  onCreate?: (input: CustomerCreateInput) => Promise<Customer>;
 };
 
 function initials(name: string): string {
@@ -19,11 +27,30 @@ function initials(name: string): string {
     .join("");
 }
 
-export function CustomerDialog({ customers, selectedId, onSelect, onClose }: CustomerDialogProps) {
+export function CustomerDialog({
+  customers,
+  selectedId,
+  onSelect,
+  onClose,
+  onCreate,
+}: CustomerDialogProps) {
   const [query, setQuery] = useState("");
   const [draftId, setDraftId] = useState<number | null>(selectedId);
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newEmail, setNewEmail] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (creating) {
+      nameRef.current?.focus({ preventScroll: true });
+    }
+  }, [creating]);
 
   useEffect(() => {
     if (dialogRef.current) {
@@ -57,6 +84,28 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
   }, [customers, query]);
 
   const selected = customers.find((customer) => customer.id === draftId) ?? null;
+
+  const submitCreate = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!onCreate || !newName.trim()) {
+      return;
+    }
+    setSaving(true);
+    setCreateError(null);
+    try {
+      const created = await onCreate({
+        name: newName.trim(),
+        phone: newPhone.trim(),
+        email: newEmail.trim(),
+      });
+      onSelect(created.id);
+      onClose();
+    } catch (err) {
+      setCreateError(toApiError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="modal-backdrop">
@@ -103,7 +152,10 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
                     key={customer.id}
                     type="button"
                     className={`customer-choice ${draftId === customer.id ? "active" : ""}`}
-                    onClick={() => setDraftId(customer.id)}
+                    onClick={() => {
+                      setDraftId(customer.id);
+                      setCreating(false);
+                    }}
                   >
                     <span className="avatar">{initials(customer.name)}</span>
                     <span className="customer-choice-text">
@@ -122,7 +174,57 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
           </div>
 
           <div className="customer-detail-pane">
-            {selected ? (
+            {creating ? (
+              <form className="customer-create-form" onSubmit={submitCreate}>
+                <div className="dt">{strings.pos.customerCreateTitle}</div>
+                <p className="muted">{strings.pos.customerCreateHint}</p>
+                {createError ? (
+                  <p className="error-box" role="alert">
+                    {createError}
+                  </p>
+                ) : null}
+                <label className="input-field">
+                  <span>{strings.pos.customerName}</span>
+                  <input
+                    ref={nameRef}
+                    required
+                    value={newName}
+                    onChange={(event) => setNewName(event.target.value)}
+                    disabled={saving}
+                  />
+                </label>
+                <label className="input-field">
+                  <span>{strings.pos.customerPhone}</span>
+                  <input
+                    value={newPhone}
+                    onChange={(event) => setNewPhone(event.target.value)}
+                    disabled={saving}
+                  />
+                </label>
+                <label className="input-field">
+                  <span>{strings.pos.customerEmail}</span>
+                  <input
+                    type="email"
+                    value={newEmail}
+                    onChange={(event) => setNewEmail(event.target.value)}
+                    disabled={saving}
+                  />
+                </label>
+                <div className="customer-create-actions">
+                  <button type="submit" className="checkout" disabled={saving}>
+                    {saving ? strings.pos.customerCreating : strings.pos.customerCreateAction}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setCreating(false)}
+                    disabled={saving}
+                  >
+                    {strings.pos.cancel}
+                  </button>
+                </div>
+              </form>
+            ) : selected ? (
               <>
                 <div className="member-card">
                   <div className="mc-top">
@@ -163,8 +265,12 @@ export function CustomerDialog({ customers, selectedId, onSelect, onClose }: Cus
           <button
             type="button"
             className="link-button"
-            disabled
-            title={strings.pos.customerNewSoon}
+            disabled={!onCreate}
+            onClick={() => {
+              setCreating(true);
+              setDraftId(null);
+              setCreateError(null);
+            }}
           >
             + {strings.pos.customerNew}
           </button>

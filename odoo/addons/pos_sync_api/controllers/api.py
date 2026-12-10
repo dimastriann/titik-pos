@@ -188,6 +188,34 @@ class TitikPOSApi(http.Controller):
         return request.make_json_response(data)
 
     @http.route(
+        "/api/v1/customers",
+        type="http",
+        auth="none",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+    )
+    def create_customer(self, **kwargs):
+        device = self._authenticate_device()
+        if not device:
+            return _json_error("UNAUTHORIZED", "Invalid or missing device token.", status=401)
+        try:
+            body = json.loads(request.httprequest.get_data(as_text=True) or "{}")
+        except ValueError:
+            return _json_error("VALIDATION", "Invalid JSON body.")
+        try:
+            data = customer_service.create_customer(
+                request.env,
+                device,
+                body.get("name"),
+                body.get("phone"),
+                body.get("email"),
+            )
+        except ValueError as exc:
+            return _json_error("VALIDATION", str(exc), status=400)
+        return request.make_json_response(data, status=201)
+
+    @http.route(
         "/api/v1/sync/orders",
         type="http",
         auth="none",

@@ -367,6 +367,35 @@ class TestPosSyncApi(HttpCase):
             "0812345678",
         )
 
+    def test_create_customer(self):
+        pair = self._pair()
+        token = pair["device_token"]
+        suffix = secrets.token_hex(3).upper()
+        response = self.url_open(
+            "/api/v1/customers",
+            json={
+                "name": f"TitikPOS New {suffix}",
+                "phone": "0812000000",
+                "email": "new@example.test",
+            },
+            headers=self._headers(token),
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        payload = response.json()
+        self.assertEqual(payload["name"], f"TitikPOS New {suffix}")
+        self.assertEqual(payload["phone"], "0812000000")
+        partner = self.env["res.partner"].browse(payload["id"])
+        self.assertEqual(partner.company_id, self.company)
+        self.assertEqual(partner.customer_rank, 1)
+
+        invalid = self.url_open(
+            "/api/v1/customers",
+            json={"name": "   "},
+            headers=self._headers(token),
+        )
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(invalid.json()["error"]["code"], "VALIDATION")
+
     def test_catalog_invalid_limit(self):
         pair = self._pair()
         response = self.url_open(

@@ -576,6 +576,20 @@ export function listCustomers(): Promise<Customer[]> {
   return invoke<Customer[]>("list_customers");
 }
 
+export type CreateCustomerInput = {
+  name: string;
+  phone: string;
+  email: string;
+};
+
+export function createCustomer(input: CreateCustomerInput): Promise<Customer> {
+  return invoke<Customer>("create_customer", {
+    name: input.name,
+    phone: input.phone || null,
+    email: input.email || null,
+  });
+}
+
 export function backendHealth(): Promise<Health> {
   return invoke<Health>("backend_health");
 }

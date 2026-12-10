@@ -158,6 +158,24 @@ pub async fn list_customers(db: State<'_, Db>) -> Result<Vec<Customer>, CommandE
 }
 
 #[tauri::command]
+pub async fn create_customer(
+    name: String,
+    phone: Option<String>,
+    email: Option<String>,
+    db: State<'_, Db>,
+) -> Result<Customer, CommandError> {
+    let session = require_session()?;
+    api_client(db.inner())
+        .create_customer(
+            &session.device_token,
+            &name,
+            phone.as_deref(),
+            email.as_deref(),
+        )
+        .await
+}
+
+#[tauri::command]
 pub async fn checkout_order(
     request: CheckoutRequest,
     hold_order_id: Option<String>,

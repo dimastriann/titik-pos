@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use crate::error::CommandError;
 use crate::models::{
-    CatalogPage, CustomerPage, PairResponse, ShiftHistoryResponse, ShiftStatusResponse,
+    CatalogPage, Customer, CustomerPage, PairResponse, ShiftHistoryResponse, ShiftStatusResponse,
     StoredSession,
 };
 
@@ -181,6 +181,32 @@ impl ApiClient {
         let response = self.ensure_success(response).await?;
         response
             .json::<serde_json::Value>()
+            .await
+            .map_err(CommandError::from)
+    }
+
+    pub async fn create_customer(
+        &self,
+        device_token: &str,
+        name: &str,
+        phone: Option<&str>,
+        email: Option<&str>,
+    ) -> Result<Customer, CommandError> {
+        let body = serde_json::json!({
+            "name": name,
+            "phone": phone,
+            "email": email,
+        });
+        let request = self
+            .client
+            .post(format!("{}/api/v1/customers", self.base_url))
+            .bearer_auth(device_token)
+            .json(&body)
+            .build()?;
+        let response = self.send_with_retry(request).await?;
+        let response = self.ensure_success(response).await?;
+        response
+            .json::<Customer>()
             .await
             .map_err(CommandError::from)
     }

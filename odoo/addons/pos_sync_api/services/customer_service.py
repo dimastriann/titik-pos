@@ -16,6 +16,26 @@ def _serialize(partner):
     }
 
 
+def create_customer(env, device, name, phone=None, email=None):
+    name = (name or "").strip()
+    if not name:
+        raise ValueError("name is required.")
+    partner = (
+        env["res.partner"]
+        .sudo()
+        .create(
+            {
+                "name": name,
+                "phone": (phone or "").strip() or False,
+                "email": (email or "").strip() or False,
+                "customer_rank": 1,
+                "company_id": device.pos_config_id.company_id.id,
+            }
+        )
+    )
+    return _serialize(partner)
+
+
 def get_customers(env, device, q=None, since=None, limit=100):
     limit = min(max(int(limit), 1), MAX_LIMIT)
     Partner = env["res.partner"].sudo().with_context(active_test=False)

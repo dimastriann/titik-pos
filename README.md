@@ -87,7 +87,7 @@ Current client flow:
    `id.titikpos.pos`, account `device_session`), not in localStorage.
 3. Outlet config is cached; the product catalog is stored in SQLite
    (`%APPDATA%\id.titikpos.pos\titikpos.db` on Windows).
-4. Products can be filtered by POS category and searched (name/SKU/barcode), with exact barcode/SKU matches preferred over partial text, then added to the local cart. Cached 128px product images are shown on product cards when available. Quantity and line discount use the same touch numpad as payment. A customer can be selected from an Odoo POS-style customer dialog backed by the cached customer list and is carried into the order.
+4. Products can be filtered by POS category and searched (name/SKU/barcode), with exact barcode/SKU matches preferred over partial text, then added to the local cart. Cached 128px product images are shown on product cards when available. Quantity and line discount use the same touch numpad as payment. A customer can be selected from an Odoo POS-style customer dialog backed by the cached customer list, or created directly in Odoo from the same dialog, and is carried into the order.
 5. Checkout computes subtotal/tax/total, saves the order + lines + payments + outbox in a single SQLite transaction, then idempotently pushes to `/sync/orders`.
 6. When the backend is down, the cached config + SQLite catalog + pending orders remain safe; sync is retried when back online.
 7. During an active shift, the device holds a lease on the config; Odoo's `/pos/ui` is blocked for that config until the shift is closed or the lease expires.
@@ -114,14 +114,14 @@ Numbers in Odoo 20:
 ## Test
 
 ```powershell
-# React: unit + component + App integration (62 tests)
+# React: unit + component + App integration (63 tests)
 pnpm --filter pos-client test
 
 # Tauri/Rust: SQLite + mock HTTP integration (28 tests, 1 keyring test ignored)
 cd apps/pos-client/src-tauri
 cargo test
 
-# Odoo: HttpCase API suite (23 tests: pair, auth, config, catalog, order, shift, store, returns)
+# Odoo: HttpCase API suite (24 tests: pair, auth, config, catalog, customers, order, shift, returns)
 & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin `
   -c C:\odoo-base\odoo20\odoo.conf -d titikpos `
   --test-tags /pos_sync_api --stop-after-init --http-port=8071

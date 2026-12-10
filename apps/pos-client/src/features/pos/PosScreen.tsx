@@ -3,8 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   backendHealth,
+  type Customer,
   type CustomerDisplayPayload,
   clearDeviceSession,
+  createCustomer,
   type DeviceSession,
   discardHeldOrder,
   getOrderDetail,
@@ -126,6 +128,15 @@ export function PosScreen({ session }: PosScreenProps) {
     queryFn: listCustomers,
     staleTime: 60_000,
     retry: false,
+  });
+  const createCustomerMutation = useMutation({
+    mutationFn: createCustomer,
+    onSuccess: (customer) => {
+      queryClient.setQueryData<Customer[]>(["customers"], (current = []) => [
+        ...current.filter((item) => item.id !== customer.id),
+        customer,
+      ]);
+    },
   });
   const reviewQuery = useQuery({
     queryKey: ["reviewOrders"],
@@ -742,6 +753,7 @@ export function PosScreen({ session }: PosScreenProps) {
             setCustomerDialogOpen(false);
           }}
           onClose={() => setCustomerDialogOpen(false)}
+          onCreate={(input) => createCustomerMutation.mutateAsync(input)}
         />
       ) : cashDialogOpen ? (
         <CashDialog

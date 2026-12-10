@@ -37,6 +37,7 @@ pub fn run() {
             commands::sync_catalog,
             commands::list_products,
             commands::list_customers,
+            commands::create_customer,
             commands::checkout_order,
             commands::hold_order,
             commands::resume_held_order,
