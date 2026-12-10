@@ -8,7 +8,7 @@
 
 - Status: Draft for review
 - Version: 0.2
-- Last updated: 2026-11-30
+- Last updated: 2026-12-10
 
 ---
 
@@ -36,6 +36,7 @@
 20. [Future: Scale-Up Architecture](#20-future-scale-up-architecture-queue--middleware)
 21. [Branding & Rebranding](#21-branding--rebranding)
 22. [Future: AI Assist](#22-future-ai-assist-useful-use-cases)
+23. [Documentation Site & User Guide (Planned)](#23-documentation-site--user-guide-planned)
 
 ---
 
@@ -674,7 +675,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T7.1 Sales/shift/audit reports (daily sales/payments/products plus refund/void/review counts, manager-only shift history, and CSV export).
 - [ ] T7.2 e-Faktur batch.
 - [ ] T7.3 Load test (k6) + catalog/order tuning (health/catalog/order harness added and health smoke passed; full load run and tuning pending).
-- [ ] T7.4 Final hardening + operational documentation.
+- [ ] T7.4 Final hardening + operational documentation (MkDocs/GitHub Pages documentation site and user guide planned; see Section 23).
 
 **Acceptance criteria:** accurate reports; load targets met; complete documentation.
 
@@ -951,3 +952,98 @@ Notes: separate AI service, async queue, cache, and rate limiting. Text-to-SQL o
 - Text-to-SQL with allowlists & query budgets.
 - RAG: internal document chunking + reranking.
 - Observability: latency, token cost, accuracy, audit.
+
+---
+
+## 23. Documentation Site & User Guide (Planned)
+
+> **Status: planned; discussion pending.** No MkDocs/GitHub Pages configuration or workflow is added yet.
+
+### 23.1 Goal
+
+Publish technical documentation and a cashier/admin user guide from this repository using **GitHub Pages**, without running a separate documentation server or buying a domain for the first iteration.
+
+The docs site should cover:
+
+- **User guide:** pairing, open/close shift, selling, qty/discount, customers, payment, hold/resume, refund/void, receipts, reports, troubleshooting.
+- **Admin guide:** outlet/device setup, Odoo roles, printer/server settings, backup/restore, upgrades.
+- **Technical docs:** architecture, canonical API, Odoo sync, offline/outbox, SQLite schema, security, release, load testing.
+- **Reference:** FAQ, keyboard shortcuts, glossary, changelog, known limitations.
+
+### 23.2 Proposed stack
+
+| Area | Proposal |
+|---|---|
+| Generator | **MkDocs + Material for MkDocs** (recommended) |
+| Hosting | GitHub Pages (project site) |
+| Build/deploy | GitHub Actions + `actions/deploy-pages` |
+| Search | Material built-in client-side search |
+| Versioning | Defer; `mike` can be added later for per-release docs |
+| Domain | Use `https://<owner>.github.io/<repo>/` first; custom domain later |
+
+Why MkDocs: the repo already uses Python tooling, static output is simple, Material has built-in search/navigation, and GitHub Pages deployment is low-maintenance. Docusaurus is the alternative if a React-based docs site or stronger versioning becomes necessary; VitePress is an option if the docs site should match a Vue stack.
+
+### 23.3 Proposed repository layout
+
+```text
+mkdocs.yml
+requirements-docs.txt
+.github/workflows/docs.yml
+docs/
+  index.md
+  user-guide/
+    getting-started.md
+    shifts.md
+    selling.md
+    payments.md
+    customers.md
+    refunds.md
+    receipts.md
+    reports.md
+    troubleshooting.md
+  admin-guide/
+    device-pairing.md
+    odoo-configuration.md
+    roles.md
+    backup-restore.md
+    upgrades.md
+  technical/
+    architecture.md
+    api.md
+    odoo-sync.md
+    offline-sync.md
+    database.md
+    security.md
+    release.md
+    load-testing.md
+  reference/
+    faq.md
+    shortcuts.md
+    glossary.md
+    changelog.md
+    known-limitations.md
+```
+
+Existing material such as `docs/PLANNING.md`, `docs/adr/`, `docs/mockups/`, and `docs/odoo/` can remain internal or be selectively published. Use MkDocs `exclude_docs` (or maintain a separate docs source directory) so internal planning and operational details are not published accidentally.
+
+### 23.4 GitHub Pages deployment plan
+
+- Source: **GitHub Actions**, not a published branch.
+- Trigger: push to `main` for docs-related paths, plus manual dispatch.
+- PR validation: `mkdocs build --strict` and link/nav checks.
+- Deploy job permissions: `contents: read`, `pages: write`, `id-token: write`.
+- Use `actions/configure-pages`, `actions/upload-pages-artifact`, and `actions/deploy-pages`.
+- Set `site_url` to the project-page URL (including the repo path) so search/navigation links work under `/<repo>/`.
+- Keep docs builds independent from Odoo/Tauri builds.
+- No secrets/PII, customer data, internal URLs, or credentials in examples or screenshots.
+
+### 23.5 Decisions to discuss later
+
+1. Should the site be public from day one or internal-first?
+2. Indonesian-only, English-only, or bilingual (`id`/`en`) with separate navigation?
+3. Version docs per release using `mike`, or keep a single current version initially?
+4. Which internal docs (ADRs, planning, mockups, Odoo setup) are safe to publish?
+5. Use the existing `docs/` directory as MkDocs source with exclusions, or create a dedicated `site-docs/` source?
+6. Custom domain and branding timeline.
+7. Screenshot policy: reuse mockups first, then replace with real app screenshots.
+8. Ownership/review workflow for keeping the user guide current after feature changes.
