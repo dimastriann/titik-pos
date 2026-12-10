@@ -53,5 +53,8 @@ describe("CartPanel", () => {
 
     expect(useCartStore.getState().lines[0].qty).toBe(2);
     expect(screen.getAllByText(/48\.000/).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Jumlah Kopi Susu" }));
+    expect(document.querySelector(".cart-line.editing")).toBeTruthy();
   });
 });

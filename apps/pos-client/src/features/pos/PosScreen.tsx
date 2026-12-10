@@ -582,7 +582,7 @@ export function PosScreen({ session }: PosScreenProps) {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${screen === "pos" ? "pos-shell" : ""}`}>
       <header className="topbar">
         <div className="brand">
           <div className="logo">T</div>

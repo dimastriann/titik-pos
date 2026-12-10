@@ -119,7 +119,10 @@ export function CartPanel({
       ) : (
         <ul className="cart-lines">
           {lines.map(({ product, qty, discount }) => (
-            <li key={product.id} className="cart-line">
+            <li
+              key={product.id}
+              className={`cart-line ${editing?.productId === product.id ? "editing" : ""}`}
+            >
               <div className="cart-line-main">
                 <strong className="cart-line-name" title={product.name}>
                   {product.name}
