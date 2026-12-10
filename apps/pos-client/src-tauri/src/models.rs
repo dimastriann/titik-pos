@@ -141,6 +141,10 @@ pub struct HoldOrderRequest {
     pub note: String,
     #[serde(default)]
     pub customer_id: Option<i64>,
+    #[serde(default)]
+    pub order_discount: f64,
+    #[serde(default)]
+    pub order_discount_reason: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -148,6 +152,8 @@ pub struct HeldOrder {
     pub order: LocalOrder,
     pub lines: Vec<HeldLine>,
     pub customer_id: Option<i64>,
+    pub order_discount: f64,
+    pub order_discount_reason: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

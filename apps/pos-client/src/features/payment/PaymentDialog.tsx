@@ -11,7 +11,7 @@ import {
 import { type ApiError, toApiError } from "../../lib/errors";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
-import { calculateCartTotals, calculateLineTotals } from "../../lib/tax";
+import { calculateCartTotals, calculateLineTotals, combineDiscountPercent } from "../../lib/tax";
 import type { CartLine } from "../cart/cart-store";
 
 type PaymentDialogProps = {
@@ -21,6 +21,7 @@ type PaymentDialogProps = {
   customerId?: number | null;
   paymentMethods: PaymentMethod[];
   holdOrderId?: string | null;
+  orderDiscount?: number;
   onClose: () => void;
   onPaid: (order: LocalOrder, meta: { methodName: string; change: number }) => void;
 };
@@ -53,11 +54,13 @@ export function PaymentDialog({
   customerId = null,
   paymentMethods,
   holdOrderId = null,
+  orderDiscount = 0,
   onClose,
   onPaid,
 }: PaymentDialogProps) {
   const factor = 10 ** currency.decimal_places;
-  const totals = calculateCartTotals(lines, currency.decimal_places);
+  const baseTotals = calculateCartTotals(lines, currency.decimal_places);
+  const totals = calculateCartTotals(lines, currency.decimal_places, orderDiscount);
   const defaultMethod =
     paymentMethods.find((method) => method.type === "cash") ?? paymentMethods[0];
   const toInput = useCallback((amount: number) => (amount / factor).toString(), [factor]);
@@ -189,14 +192,18 @@ export function PaymentDialog({
 
       const request: CheckoutRequest = {
         lines: lines.map(({ product, qty, discount }) => {
-          const line = calculateLineTotals({ product, qty, discount }, currency.decimal_places);
+          const effectiveDiscount = combineDiscountPercent(discount, orderDiscount);
+          const line = calculateLineTotals(
+            { product, qty, discount: effectiveDiscount },
+            currency.decimal_places,
+          );
           return {
             product_id: product.id,
             name: product.name,
             qty,
             unit_price: product.price,
             tax_ids: product.tax_ids,
-            discount,
+            discount: effectiveDiscount,
             subtotal: line.subtotal,
             tax: line.tax,
             total: line.total,
@@ -301,21 +308,26 @@ export function PaymentDialog({
             <div className="section-title" style={{ marginTop: 18 }}>
               Rincian Pesanan
             </div>
-            {lines.map(({ product, qty, discount }) => (
-              <div key={product.id} className="mini-line">
-                <span>
-                  {product.name} × {qty}
-                  {discount > 0 ? ` (-${discount}%)` : ""}
-                </span>
-                <b>
-                  {formatMoney(
-                    calculateLineTotals({ product, qty, discount }, currency.decimal_places)
-                      .subtotal,
-                    currency,
-                  )}
-                </b>
-              </div>
-            ))}
+            {lines.map(({ product, qty, discount }) => {
+              const effectiveDiscount = combineDiscountPercent(discount, orderDiscount);
+              return (
+                <div key={product.id} className="mini-line">
+                  <span>
+                    {product.name} A- {qty}
+                    {effectiveDiscount > 0 ? ` (-${effectiveDiscount.toFixed(1)}%)` : ""}
+                  </span>
+                  <b>
+                    {formatMoney(
+                      calculateLineTotals(
+                        { product, qty, discount: effectiveDiscount },
+                        currency.decimal_places,
+                      ).subtotal,
+                      currency,
+                    )}
+                  </b>
+                </div>
+              );
+            })}
             <div className="mini-line">
               <span>{strings.pos.itemTax}</span>
               <b>{formatMoney(totals.tax, currency)}</b>
@@ -430,33 +442,47 @@ export function PaymentDialog({
           </button>
         </div>
         <div className="pay-lines">
-          {lines.map(({ product, qty, discount }) => (
-            <div key={product.id} className="pay-line">
-              <span>
-                <b>{product.name}</b>
-                <small>
-                  × {qty}
-                  {discount > 0 ? ` · -${discount}%` : ""}
-                </small>
-              </span>
-              <strong>
-                {formatMoney(
-                  calculateLineTotals({ product, qty, discount }, currency.decimal_places).total,
-                  currency,
-                )}
-              </strong>
-            </div>
-          ))}
+          {lines.map(({ product, qty, discount }) => {
+            const effectiveDiscount = combineDiscountPercent(discount, orderDiscount);
+            return (
+              <div key={product.id} className="pay-line">
+                <span>
+                  <b>{product.name}</b>
+                  <small>
+                    A- {qty}
+                    {effectiveDiscount > 0 ? ` A� -${effectiveDiscount.toFixed(1)}%` : ""}
+                  </small>
+                </span>
+                <strong>
+                  {formatMoney(
+                    calculateLineTotals(
+                      { product, qty, discount: effectiveDiscount },
+                      currency.decimal_places,
+                    ).total,
+                    currency,
+                  )}
+                </strong>
+              </div>
+            );
+          })}
         </div>
         <div className="pay-foot">
           <div className="row">
             <span>{strings.pos.itemSubtotal}</span>
-            <b>{formatMoney(totals.subtotal, currency)}</b>
+            <b>{formatMoney(baseTotals.subtotal + baseTotals.discount, currency)}</b>
           </div>
-          {totals.discount > 0 ? (
+          {baseTotals.discount > 0 ? (
             <div className="row">
               <span>{strings.pos.itemDiscount}</span>
-              <b>-{formatMoney(totals.discount, currency)}</b>
+              <b>-{formatMoney(baseTotals.discount, currency)}</b>
+            </div>
+          ) : null}
+          {orderDiscount > 0 ? (
+            <div className="row">
+              <span>
+                {strings.pos.orderDiscount} {orderDiscount}%
+              </span>
+              <b>-{formatMoney(totals.orderDiscountBase, currency)}</b>
             </div>
           ) : null}
           <div className="row">

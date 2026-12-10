@@ -34,10 +34,11 @@ import { getLocale, otherLocale, setLocale } from "../../lib/i18n";
 import { filterProducts, findExactMatches, productsInCategory } from "../../lib/product-search";
 import { resolveShortcut } from "../../lib/shortcuts";
 import { strings } from "../../lib/strings";
-import { calculateCartTotals, calculateLineTotals } from "../../lib/tax";
+import { calculateCartTotals, calculateLineTotals, combineDiscountPercent } from "../../lib/tax";
 import { CartPanel } from "../cart/CartPanel";
 import { CustomerDialog } from "../cart/CustomerDialog";
 import { type CartLine, cartTotals, useCartStore } from "../cart/cart-store";
+import { OrderDiscountDialog } from "../cart/OrderDiscountDialog";
 import { ProductGrid } from "../catalog/ProductGrid";
 import { NeedsReviewScreen } from "../orders/NeedsReviewScreen";
 import { OrderDetailScreen } from "../orders/OrderDetailScreen";
@@ -70,7 +71,10 @@ export function PosScreen({ session }: PosScreenProps) {
   const cartLines = useCartStore((state) => state.lines);
   const note = useCartStore((state) => state.note);
   const customerId = useCartStore((state) => state.customerId);
+  const orderDiscount = useCartStore((state) => state.orderDiscount);
+  const orderDiscountReason = useCartStore((state) => state.orderDiscountReason);
   const setCustomer = useCartStore((state) => state.setCustomer);
+  const setOrderDiscount = useCartStore((state) => state.setOrderDiscount);
   const clearCart = useCartStore((state) => state.clear);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
@@ -83,6 +87,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const [startInitialized, setStartInitialized] = useState(false);
   const [orderDetailId, setOrderDetailId] = useState<string | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [discountDialogOpen, setDiscountDialogOpen] = useState(false);
   const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
@@ -215,6 +220,7 @@ export function PosScreen({ session }: PosScreenProps) {
         })),
       );
       setCustomer(held.customer_id ?? null);
+      setOrderDiscount(held.order_discount ?? 0, held.order_discount_reason ?? "");
       setActiveHoldId(held.order.id);
       setScreen("pos");
       setOrderDetailId(null);
@@ -274,6 +280,7 @@ export function PosScreen({ session }: PosScreenProps) {
     can_settings: false,
     can_reports: false,
     can_manage_cash: false,
+    can_approve_discount: false,
   };
 
   useEffect(() => {
@@ -363,6 +370,7 @@ export function PosScreen({ session }: PosScreenProps) {
         receiptOpen: Boolean(receipt),
         shiftDialogOpen: Boolean(shiftDialog),
         paymentOpen,
+        discountDialogOpen,
         customerDialogOpen,
         cashDialogOpen,
         actionMenuOpen,
@@ -384,6 +392,8 @@ export function PosScreen({ session }: PosScreenProps) {
         setShiftDialog(null);
       } else if (paymentOpen) {
         setPaymentOpen(false);
+      } else if (discountDialogOpen) {
+        setDiscountDialogOpen(false);
       } else if (customerDialogOpen) {
         setCustomerDialogOpen(false);
       } else if (cashDialogOpen) {
@@ -403,6 +413,7 @@ export function PosScreen({ session }: PosScreenProps) {
     receipt,
     shiftDialog,
     paymentOpen,
+    discountDialogOpen,
     customerDialogOpen,
     cashDialogOpen,
     actionMenuOpen,
@@ -420,10 +431,17 @@ export function PosScreen({ session }: PosScreenProps) {
   };
 
   const displayPayload = useMemo<CustomerDisplayPayload>(() => {
-    const totals = calculateCartTotals(cartLines, currency.decimal_places);
+    const totals = calculateCartTotals(cartLines, currency.decimal_places, orderDiscount);
     return {
-      lines: cartLines.map(({ product, qty }) => {
-        const line = calculateLineTotals({ product, qty }, currency.decimal_places);
+      lines: cartLines.map(({ product, qty, discount }) => {
+        const line = calculateLineTotals(
+          {
+            product,
+            qty,
+            discount: combineDiscountPercent(discount, orderDiscount),
+          },
+          currency.decimal_places,
+        );
         return { name: product.name, qty, total: line.total };
       }),
       item_count: cartTotals(cartLines).itemCount,
@@ -438,7 +456,14 @@ export function PosScreen({ session }: PosScreenProps) {
       outlet: config?.outlet.name ?? "TitikPOS",
       cashier: config?.user.name ?? "-",
     };
-  }, [cartLines, note, currency.decimal_places, config?.outlet.name, config?.user.name]);
+  }, [
+    cartLines,
+    note,
+    orderDiscount,
+    currency.decimal_places,
+    config?.outlet.name,
+    config?.user.name,
+  ]);
 
   useEffect(() => {
     void setCustomerDisplayState(displayPayload).catch(() => undefined);
@@ -492,7 +517,7 @@ export function PosScreen({ session }: PosScreenProps) {
       return;
     }
     setHoldWarning(null);
-    const totals = calculateCartTotals(cartLines, currency.decimal_places);
+    const totals = calculateCartTotals(cartLines, currency.decimal_places, orderDiscount);
     const request: HoldOrderRequest = {
       lines: cartLines.map(({ product, qty, discount }) => {
         const line = calculateLineTotals({ product, qty, discount }, currency.decimal_places);
@@ -511,6 +536,8 @@ export function PosScreen({ session }: PosScreenProps) {
       total: totals.total,
       note,
       customer_id: customerId,
+      order_discount: orderDiscount,
+      order_discount_reason: orderDiscountReason,
     };
     holdMutation.mutate({ request, orderId: activeHoldId });
   };
@@ -755,6 +782,19 @@ export function PosScreen({ session }: PosScreenProps) {
           onClose={() => setCustomerDialogOpen(false)}
           onCreate={(input) => createCustomerMutation.mutateAsync(input)}
         />
+      ) : discountDialogOpen ? (
+        <OrderDiscountDialog
+          currency={currency}
+          lines={cartLines}
+          orderDiscount={orderDiscount}
+          orderDiscountReason={orderDiscountReason}
+          canApprove={permissions.can_approve_discount || permissions.can_void}
+          onApply={(discount, reason) => {
+            setOrderDiscount(discount, reason);
+            setDiscountDialogOpen(false);
+          }}
+          onClose={() => setDiscountDialogOpen(false)}
+        />
       ) : cashDialogOpen ? (
         <CashDialog
           currency={currency}
@@ -793,6 +833,7 @@ export function PosScreen({ session }: PosScreenProps) {
           customerId={customerId}
           paymentMethods={config.payment_methods}
           holdOrderId={activeHoldId}
+          orderDiscount={orderDiscount}
           onClose={() => setPaymentOpen(false)}
           onPaid={handlePaid}
         />
@@ -984,6 +1025,8 @@ export function PosScreen({ session }: PosScreenProps) {
               setActiveHoldId(null);
               setHoldWarning(null);
             }}
+            orderDiscount={orderDiscount}
+            onOpenDiscount={() => setDiscountDialogOpen(true)}
             checkoutDisabled={taxIncomplete}
             checkoutDisabledHint={taxIncomplete ? strings.pos.taxDataIncomplete : undefined}
             onCheckout={() => {

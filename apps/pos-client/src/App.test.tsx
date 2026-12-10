@@ -24,6 +24,7 @@ const config: Config = {
     can_settings: true,
     can_reports: true,
     can_manage_cash: true,
+    can_approve_discount: true,
   },
 };
 

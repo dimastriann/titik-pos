@@ -19,6 +19,8 @@ type CartPanelProps = {
   onResumeHeld?: (orderId: string) => void;
   onDiscardHeld?: (orderId: string) => void;
   onClear?: () => void;
+  orderDiscount?: number;
+  onOpenDiscount?: () => void;
   checkoutDisabled?: boolean;
   checkoutDisabledHint?: string;
   onCheckout?: () => void;
@@ -37,6 +39,8 @@ export function CartPanel({
   onResumeHeld,
   onDiscardHeld,
   onClear,
+  orderDiscount = 0,
+  onOpenDiscount,
   checkoutDisabled = false,
   checkoutDisabledHint,
   onCheckout,
@@ -51,7 +55,9 @@ export function CartPanel({
   const setNote = useCartStore((state) => state.setNote);
   const clear = useCartStore((state) => state.clear);
   const itemCount = cartTotals(lines).itemCount;
-  const totals = calculateCartTotals(lines, currency.decimal_places);
+  const baseTotals = calculateCartTotals(lines, currency.decimal_places);
+  const totals = calculateCartTotals(lines, currency.decimal_places, orderDiscount);
+  const subtotalBeforeDiscounts = baseTotals.subtotal + baseTotals.discount;
   const [editing, setEditing] = useState<{
     productId: number;
     field: "qty" | "discount";
@@ -87,6 +93,13 @@ export function CartPanel({
         </div>
         {lines.length > 0 ? (
           <div className="cart-head-actions">
+            {onOpenDiscount ? (
+              <button type="button" className="link-button" onClick={onOpenDiscount}>
+                {orderDiscount > 0
+                  ? `${strings.pos.orderDiscount} ${orderDiscount}%`
+                  : strings.pos.orderDiscount}
+              </button>
+            ) : null}
             {onHold ? (
               <button type="button" className="link-button" onClick={onHold} disabled={holdPending}>
                 {holdPending ? strings.pos.holdingOrder : strings.pos.holdOrder}
@@ -245,12 +258,20 @@ export function CartPanel({
       <div className="cart-summary">
         <div>
           <span>{strings.pos.itemSubtotal}</span>
-          <strong>{formatMoney(totals.subtotal, currency)}</strong>
+          <strong>{formatMoney(subtotalBeforeDiscounts, currency)}</strong>
         </div>
-        {totals.discount > 0 ? (
+        {baseTotals.discount > 0 ? (
           <div>
             <span>{strings.pos.itemDiscount}</span>
-            <strong>-{formatMoney(totals.discount, currency)}</strong>
+            <strong>-{formatMoney(baseTotals.discount, currency)}</strong>
+          </div>
+        ) : null}
+        {orderDiscount > 0 ? (
+          <div>
+            <span>
+              {strings.pos.orderDiscount} {orderDiscount}%
+            </span>
+            <strong>-{formatMoney(totals.orderDiscountBase, currency)}</strong>
           </div>
         ) : null}
         {totals.tax > 0 ? (

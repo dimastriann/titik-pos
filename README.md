@@ -97,7 +97,7 @@ Current client flow:
 11. Desktop shortcuts: **F2** product search, **F3** order search, **F4** payment, **Esc** closes the topmost overlay or returns to POS.
 12. Access follows the paired Odoo user: cashiers keep selling/payment access, while close shift, refund, void, settings, and reports are manager-only. Odoo independently rejects manager-only close-shift/refund API calls.
 
-Not yet implemented: order-level discounts/coupons with supervisor approval and direct hardware printing. SQLite backup/restore-on-restart, daily sales reports with refund/void/review counts, manager-only shift history with CSV export, connectivity detection, retry with backoff, classified sync errors, and a dedicated `needs_review` screen support offline recovery. Line discounts are supported, applied before tax, and stored in the order payload. Receipts can be generated as ESC/POS byte streams and saved locally for spooling or manual testing; a printer adapter can consume these files later, and synced orders can print a marked fiscal copy using the Odoo legal receipt number. Payments can already be split across multiple methods (cash, bank/card/QRIS, pay-later, online) in a single order, and non-cash rows keep their transaction reference. General order notes are stored locally, shown on the receipt and customer display, and synced to `pos.order.general_customer_note`. Orders that have not reached Odoo can be voided locally (outbox removed); synced orders can be refunded through `/api/v1/sync/returns`, which creates an Odoo `pos.order` refund with negative lines; cashiers can refund the whole order or selected lines. Local drafts/holds do not use Odoo legal numbers; the `HLD-…` number is only a local identifier. A used pairing code can be regenerated via the device record in Odoo or the Odoo shell.
+Not yet implemented: coupons/fixed-amount order discounts and direct hardware printing. Percentage order discounts are supported with a 20% cashier limit; higher discounts require a POS manager. SQLite backup/restore-on-restart, daily sales reports with refund/void/review counts, manager-only shift history with CSV export, connectivity detection, retry with backoff, classified sync errors, and a dedicated `needs_review` screen support offline recovery. Line discounts are supported, applied before tax, and stored in the order payload. Receipts can be generated as ESC/POS byte streams and saved locally for spooling or manual testing; a printer adapter can consume these files later, and synced orders can print a marked fiscal copy using the Odoo legal receipt number. Payments can already be split across multiple methods (cash, bank/card/QRIS, pay-later, online) in a single order, and non-cash rows keep their transaction reference. General order notes are stored locally, shown on the receipt and customer display, and synced to `pos.order.general_customer_note`. Orders that have not reached Odoo can be voided locally (outbox removed); synced orders can be refunded through `/api/v1/sync/returns`, which creates an Odoo `pos.order` refund with negative lines; cashiers can refund the whole order or selected lines. Local drafts/holds do not use Odoo legal numbers; the `HLD-…` number is only a local identifier. A used pairing code can be regenerated via the device record in Odoo or the Odoo shell.
 
 Numbers in Odoo 20:
 - `pos.order.name` = **Order Ref** (e.g. `TitikPOS Dev - 000008`).
@@ -114,10 +114,10 @@ Numbers in Odoo 20:
 ## Test
 
 ```powershell
-# React: unit + component + App integration (63 tests)
+# React: unit + component + App integration (67 tests)
 pnpm --filter pos-client test
 
-# Tauri/Rust: SQLite + mock HTTP integration (28 tests, 1 keyring test ignored)
+# Tauri/Rust: SQLite + mock HTTP integration (29 tests, 1 keyring test ignored)
 cd apps/pos-client/src-tauri
 cargo test
 

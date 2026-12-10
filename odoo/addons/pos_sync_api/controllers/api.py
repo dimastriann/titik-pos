@@ -34,6 +34,7 @@ def _permissions(device):
         "can_settings": manager,
         "can_reports": manager,
         "can_manage_cash": bool(device.user_id._has_cash_move_permission()),
+        "can_approve_discount": manager,
     }
 
 

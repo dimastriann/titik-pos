@@ -619,7 +619,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 ### Phase 2 — Local Transaction Core (≈3–4 weeks)
 
 - [x] T2.1 Catalog & search (barcode/keyword).
-- [x] T2.2 Cart, qty, tax, line discounts (order discounts/coupons to follow).
+- [x] T2.2 Cart, qty, tax, line discounts, and percentage order discounts with manager approval above the cashier threshold (coupons/fixed-amount order discounts to follow).
 - [x] T2.3 Checkout + single-method payment (cash/card/QRIS; split to follow).
 - [x] T2.4 Order/lines/payments tables + outbox (atomic transaction).
 - [x] T2.5 Provisional receipt + ESC/POS template (byte stream + local spool; hardware adapter pending).

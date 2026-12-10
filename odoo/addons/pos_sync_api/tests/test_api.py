@@ -128,6 +128,7 @@ class TestPosSyncApi(HttpCase):
         self.assertTrue(config["permissions"]["can_refund"])
         self.assertTrue(config["permissions"]["can_settings"])
         self.assertTrue(config["permissions"]["can_manage_cash"])
+        self.assertTrue(config["permissions"]["can_approve_discount"])
 
         response = self.url_open("/api/v1/auth/pair", json={"pairing_code": self.pairing_code})
         self.assertEqual(response.status_code, 404)
@@ -213,6 +214,7 @@ class TestPosSyncApi(HttpCase):
         self.assertFalse(cashier_config["permissions"]["can_refund"])
         self.assertFalse(cashier_config["permissions"]["can_settings"])
         self.assertFalse(cashier_config["permissions"]["can_manage_cash"])
+        self.assertFalse(cashier_config["permissions"]["can_approve_discount"])
         close = self.url_open(
             "/api/v1/sync/shifts/close",
             json={"counted_cash": 0},

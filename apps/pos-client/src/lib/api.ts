@@ -39,6 +39,7 @@ export type Permissions = {
   can_settings: boolean;
   can_reports: boolean;
   can_manage_cash: boolean;
+  can_approve_discount: boolean;
 };
 
 export type Config = {
@@ -146,12 +147,16 @@ export type HoldOrderRequest = {
   total: number;
   note: string;
   customer_id?: number | null;
+  order_discount?: number;
+  order_discount_reason?: string;
 };
 
 export type HeldOrder = {
   order: LocalOrder;
   lines: HeldLine[];
   customer_id?: number | null;
+  order_discount?: number;
+  order_discount_reason?: string;
 };
 
 export type LocalOrder = {

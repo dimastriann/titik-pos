@@ -51,7 +51,21 @@ describe("tax totals", () => {
       subtotal: 4200000,
       tax: 264000,
       total: 4464000,
+      orderDiscount: 0,
+      orderDiscountBase: 0,
     });
+  });
+
+  it("combines line and order discounts before tax", () => {
+    const totals = calculateCartTotals(
+      [{ product: { price: 1000000, taxes: [ppn] }, qty: 1, discount: 10 }],
+      2,
+      10,
+    );
+    expect(totals.discount).toBe(190000);
+    expect(totals.orderDiscountBase).toBe(90000);
+    expect(totals.tax).toBe(89100);
+    expect(totals.total).toBe(899100);
   });
 
   it("applies a line discount before tax", () => {

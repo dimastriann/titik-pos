@@ -601,7 +601,14 @@ components:
           type: string
     Permissions:
       type: object
-      required: [can_close_shift, can_refund, can_void, can_settings, can_reports, can_manage_cash]
+      required:
+        - can_close_shift
+        - can_refund
+        - can_void
+        - can_settings
+        - can_reports
+        - can_manage_cash
+        - can_approve_discount
       properties:
         can_close_shift:
           type: boolean
@@ -614,6 +621,8 @@ components:
         can_reports:
           type: boolean
         can_manage_cash:
+          type: boolean
+        can_approve_discount:
           type: boolean
     ConfigResponse:
       type: object
