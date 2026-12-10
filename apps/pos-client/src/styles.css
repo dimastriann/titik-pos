@@ -2500,6 +2500,15 @@ h2 {
   text-align: right;
 }
 
+.shift-formula {
+  display: block;
+  margin: -2px 0 8px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .shift-method-entry {
   display: flex;
   align-items: center;

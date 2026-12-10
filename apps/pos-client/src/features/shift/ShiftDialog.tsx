@@ -81,6 +81,8 @@ export function ShiftDialog({
   const methodIds = closeMethods.map((method) => method.id).join(",");
   const cashMoves = closing?.cash?.moves ?? [];
   const cashMovesTotal = closing?.cash?.moves_total ?? 0;
+  const cashMovesSign = cashMovesTotal < 0 ? "−" : "+";
+  const cashMovesAbsolute = Math.abs(cashMovesTotal);
 
   useEffect(() => {
     if (!isOpen) {
@@ -209,6 +211,14 @@ export function ShiftDialog({
                         {strings.pos.shiftSuggested} {formatMoney(method.suggested, currency)}
                       </span>
                     </div>
+                    {method.type === "cash" ? (
+                      <small className="shift-formula">
+                        {formatMoney(openingBalance, currency)} +{" "}
+                        {formatMoney(method.sales, currency)} {cashMovesSign}{" "}
+                        {formatMoney(cashMovesAbsolute, currency)} ={" "}
+                        {formatMoney(method.suggested, currency)}
+                      </small>
+                    ) : null}
                     <div className="shift-method-entry">
                       <input
                         aria-label={`${strings.pos.shiftCountedCash} ${method.name}`}

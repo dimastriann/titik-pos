@@ -227,10 +227,11 @@ def close_shift(env, device, counted_cash=None, payment_methods=None, session_uu
         closing[str(int(method_id))] = _to_major(item.get("amount"), currency)
 
     closing_data = session.get_closing_control_data()
-    result = session.close_session_from_ui(closing)
-    if not result or not result.get("status"):
-        reason = (result or {}).get("message") or "Unable to close session."
-        raise ValueError(f"SESSION_CLOSE_FAILED: {reason}")
+    with user_env.cr.savepoint():
+        result = session.close_session_from_ui(closing)
+        if not result or not result.get("status"):
+            reason = (result or {}).get("message") or "Unable to close session."
+            raise ValueError(f"SESSION_CLOSE_FAILED: {reason}")
 
     config.write({"sync_lease_until": False})
 

@@ -150,7 +150,7 @@ describe("ShiftDialog", () => {
     );
 
     expect((screen.getByLabelText("Kas akhir dihitung") as HTMLInputElement).value).toBe("0");
-    expect(screen.getByText("Saran kas akhir")).toBeTruthy();
+    expect(screen.getByText("Kas akhir seharusnya")).toBeTruthy();
     expect(screen.getByText("Penjualan tunai")).toBeTruthy();
   });
 
