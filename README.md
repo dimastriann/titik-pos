@@ -127,9 +127,18 @@ cargo test
   --test-tags /pos_sync_api --stop-after-init --http-port=8071
 ```
 
+```powershell
+# k6: read-only API smoke
+$env:VUS = "5"
+$env:DURATION = "20s"
+k6 run loadtest/pos-api.js
+```
+
 Odoo tests use the dev DB; stop the server on port 8069 first (or use a separate DB).
 Playwright E2E is deliberately postponed. CI (`.github/workflows/ci.yml`) runs client,
 Rust, and Odoo lint; the Odoo suite is run locally because it needs the Odoo 20 runtime.
+Load-test scenarios and staging-only order-push usage are documented in
+[`loadtest/README.md`](loadtest/README.md).
 
 ## Release
 

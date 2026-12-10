@@ -673,7 +673,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 - [x] T7.1 Sales/shift/audit reports (daily sales/payments/products plus refund/void/review counts, manager-only shift history, and CSV export).
 - [ ] T7.2 e-Faktur batch.
-- [ ] T7.3 Load test (k6) + catalog/order tuning.
+- [ ] T7.3 Load test (k6) + catalog/order tuning (health/catalog/order harness added and health smoke passed; full load run and tuning pending).
 - [ ] T7.4 Final hardening + operational documentation.
 
 **Acceptance criteria:** accurate reports; load targets met; complete documentation.
