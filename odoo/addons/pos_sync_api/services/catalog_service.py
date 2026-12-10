@@ -31,6 +31,13 @@ def decode_cursor(cursor):
     return fields.Datetime.to_datetime(payload["write_date"]), int(payload["id"])
 
 
+def _image_data(product):
+    image = product.image_128
+    if not image or not image.size:
+        return ""
+    return f"data:{image.mimetype};base64,{image.to_base64()}"
+
+
 def _serialize(product, currency):
     factor = 10**currency.decimal_places
     return {
@@ -38,6 +45,7 @@ def _serialize(product, currency):
         "name": product.display_name,
         "default_code": product.default_code or "",
         "barcode": product.barcode or "",
+        "image": _image_data(product),
         "price": int(round(product.lst_price * factor)),
         "currency": currency.name,
         "tax_ids": product.taxes_id.ids,

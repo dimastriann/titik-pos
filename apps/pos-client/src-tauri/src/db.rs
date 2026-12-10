@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS products (
     category_names TEXT NOT NULL DEFAULT '[]',
     active INTEGER NOT NULL DEFAULT 1,
     available_in_pos INTEGER NOT NULL DEFAULT 1,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    image TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS app_meta (
     key TEXT PRIMARY KEY,
@@ -222,6 +223,18 @@ impl Db {
                 [],
             )?;
         }
+        let has_product_image: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('products') WHERE name = 'image'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_product_image == 0 {
+            conn.execute(
+                "ALTER TABLE products ADD COLUMN image TEXT NOT NULL DEFAULT ''",
+                [],
+            )?;
+            conn.execute("DELETE FROM app_meta WHERE key = 'products_cursor'", [])?;
+        }
         let has_order_customer: i64 = conn.query_row(
             "SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'customer_id'",
             [],
@@ -269,8 +282,8 @@ impl Db {
             let mut stmt = tx.prepare(
                 "INSERT INTO products (
                     id, name, default_code, barcode, price, currency,
-                    tax_ids, taxes, category_ids, category_names, active, available_in_pos, updated_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                    tax_ids, taxes, category_ids, category_names, active, available_in_pos, updated_at, image
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
                 ON CONFLICT(id) DO UPDATE SET
                     name = excluded.name,
                     default_code = excluded.default_code,
@@ -283,7 +296,8 @@ impl Db {
                     category_names = excluded.category_names,
                     active = excluded.active,
                     available_in_pos = excluded.available_in_pos,
-                    updated_at = excluded.updated_at",
+                    updated_at = excluded.updated_at,
+                    image = excluded.image",
             )?;
 
             for product in products {
@@ -305,6 +319,7 @@ impl Db {
                     if product.active { 1 } else { 0 },
                     if product.available_in_pos { 1 } else { 0 },
                     product.updated_at,
+                    product.image,
                 ])?;
             }
         }
@@ -316,7 +331,8 @@ impl Db {
         let conn = self.lock()?;
         let mut stmt = conn.prepare(
             "SELECT id, name, default_code, barcode, price, currency,
-                    tax_ids, taxes, category_ids, category_names, active, available_in_pos, updated_at
+                    tax_ids, taxes, category_ids, category_names, active, available_in_pos,
+                    updated_at, image
              FROM products
              WHERE active = 1 AND available_in_pos = 1
              ORDER BY name COLLATE NOCASE",
@@ -341,6 +357,7 @@ impl Db {
                 active: row.get::<_, i64>(10)? != 0,
                 available_in_pos: row.get::<_, i64>(11)? != 0,
                 updated_at: row.get(12)?,
+                image: row.get(13)?,
             })
         })?;
 
@@ -1318,6 +1335,7 @@ mod tests {
             name: name.to_string(),
             default_code: format!("SKU-{id}"),
             barcode: String::new(),
+            image: String::new(),
             price,
             currency: "IDR".to_string(),
             tax_ids: vec![5],
@@ -1393,6 +1411,17 @@ mod tests {
         let products = db.list_products().expect("list");
         assert_eq!(products.len(), 2);
         assert_eq!(products[0].price, 2600000);
+    }
+
+    #[test]
+    fn product_image_roundtrip() {
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        let mut item = product(1, "Kopi Susu", 2400000);
+        item.image = "data:image/png;base64,abc".to_string();
+        db.upsert_products(&[item]).expect("insert");
+
+        let products = db.list_products().expect("list");
+        assert_eq!(products[0].image, "data:image/png;base64,abc");
     }
 
     #[test]

@@ -19,6 +19,11 @@ export function ProductGrid({ products, currency, onAdd }: ProductGridProps) {
           onClick={() => onAdd(product)}
           aria-label={strings.pos.addProduct(product.name)}
         >
+          {product.image ? (
+            <span className="product-image">
+              <img src={product.image} alt="" loading="lazy" />
+            </span>
+          ) : null}
           <span className="product-name">{product.name}</span>
           <span className="product-code">
             {product.default_code || product.barcode || `#${product.id}`}

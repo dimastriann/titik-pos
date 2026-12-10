@@ -41,6 +41,8 @@ pub struct Product {
     pub name: String,
     pub default_code: String,
     pub barcode: String,
+    #[serde(default)]
+    pub image: String,
     pub price: i64,
     pub currency: String,
     pub tax_ids: Vec<i64>,

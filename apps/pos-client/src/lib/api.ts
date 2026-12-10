@@ -70,6 +70,7 @@ export type Product = {
   name: string;
   default_code: string;
   barcode: string;
+  image?: string;
   price: number;
   currency: string;
   tax_ids: number[];

@@ -320,7 +320,14 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(len(seen), len(set(seen)))
         self.assertTrue(first_cursor)
 
-        self.product.write({"list_price": 12500.0})
+        self.product.write(
+            {
+                "list_price": 12500.0,
+                "image_1920": (
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+                ),
+            }
+        )
         self.env.flush_all()
         delta = self._get(
             "/api/v1/catalog/products",
@@ -336,6 +343,8 @@ class TestPosSyncApi(HttpCase):
         self.assertIn("taxes", changed[0])
         self.assertEqual(changed[0]["category_ids"], [self.pos_category.id])
         self.assertEqual(changed[0]["category_names"], [self.pos_category.name])
+        self.assertTrue(changed[0]["image"].startswith("data:image/"))
+        self.assertIn("base64,", changed[0]["image"])
         expected_price = int(round(12500.0 * 10**self.currency.decimal_places))
         self.assertEqual(changed[0]["price"], expected_price)
 

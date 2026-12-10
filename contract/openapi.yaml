@@ -629,6 +629,10 @@ components:
           type: string
         barcode:
           type: string
+        image:
+          type: string
+          description: Optional 128px product image data URL, or an empty string.
+          example: data:image/png;base64,iVBORw0KGgo=
         price:
           type: integer
           description: Unit price in integer minor units.

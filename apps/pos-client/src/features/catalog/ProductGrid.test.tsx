@@ -37,4 +37,13 @@ describe("ProductGrid", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tambah Kopi Susu ke pesanan" }));
     expect(onAdd).toHaveBeenCalledWith(product);
   });
+
+  it("renders the cached product image when present", () => {
+    const image = "data:image/png;base64,abc";
+    const { container } = render(
+      <ProductGrid products={[{ ...product, image }]} currency={currency} onAdd={vi.fn()} />,
+    );
+
+    expect(container.querySelector(".product-image img")?.getAttribute("src")).toBe(image);
+  });
 });
