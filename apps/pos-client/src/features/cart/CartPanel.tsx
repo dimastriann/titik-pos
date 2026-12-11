@@ -22,6 +22,8 @@ type CartPanelProps = {
   orderDiscountType?: "percent" | "amount";
   orderDiscountValue?: number;
   onOpenDiscount?: () => void;
+  couponCode?: string | null;
+  onOpenCoupons?: () => void;
   checkoutDisabled?: boolean;
   checkoutDisabledHint?: string;
   onCheckout?: () => void;
@@ -43,6 +45,8 @@ export function CartPanel({
   orderDiscountType = "percent",
   orderDiscountValue = 0,
   onOpenDiscount,
+  couponCode = null,
+  onOpenCoupons,
   checkoutDisabled = false,
   checkoutDisabledHint,
   onCheckout,
@@ -101,6 +105,11 @@ export function CartPanel({
         </div>
         {lines.length > 0 ? (
           <div className="cart-head-actions">
+            {onOpenCoupons ? (
+              <button type="button" className="link-button" onClick={onOpenCoupons}>
+                {couponCode ? `${strings.pos.couponTitle} ${couponCode}` : strings.pos.couponTitle}
+              </button>
+            ) : null}
             {onOpenDiscount ? (
               <button type="button" className="link-button" onClick={onOpenDiscount}>
                 {orderDiscount

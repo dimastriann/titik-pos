@@ -135,6 +135,39 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["error"]["code"], "INVALID_PAIRING_CODE")
 
+    def test_config_includes_active_coupons(self):
+        coupon = self.env["pos.sync.coupon"].create(
+            {
+                "code": f"promo{secrets.token_hex(2)}",
+                "name": "Diskon 10%",
+                "discount_type": "percent",
+                "discount_value": 10.0,
+                "min_subtotal": 50000.0,
+                "company_id": self.company.id,
+            }
+        )
+        expired = self.env["pos.sync.coupon"].create(
+            {
+                "code": f"old{secrets.token_hex(2)}",
+                "name": "Expired",
+                "discount_type": "amount",
+                "discount_value": 5000.0,
+                "valid_until": "2020-01-01",
+                "company_id": self.company.id,
+            }
+        )
+        pair = self._pair()
+        config = self._get("/api/v1/config", pair["device_token"])
+        coupons = {item["id"]: item for item in config["coupons"]}
+        self.assertIn(coupon.id, coupons)
+        self.assertNotIn(expired.id, coupons)
+        self.assertEqual(coupons[coupon.id]["discount_type"], "percent")
+        self.assertEqual(coupons[coupon.id]["discount_value"], 10.0)
+        self.assertEqual(
+            coupons[coupon.id]["min_subtotal"],
+            int(round(50000.0 * 10**self.currency.decimal_places)),
+        )
+
     def test_pairing_writes_audit_log(self):
         self._pair()
         success = self.env["pos.sync.audit"].search(
@@ -694,6 +727,16 @@ class TestPosSyncApi(HttpCase):
             "order_discount": {"type": "amount", "value": 250000},
         }
         self.assertAlmostEqual(_order_discount_percent(amount_order, self.currency), 25.0)
+
+        coupon_order = {
+            "lines": [{"unit_price": 1000000, "qty": 1}],
+            "order_discount": {
+                "type": "percent",
+                "value": 25,
+                "reason": "coupon:PROMO25",
+            },
+        }
+        _assert_order_discount_allowed(cashier, coupon_order, self.currency)
 
     def test_order_total_mismatch_is_rejected_without_creating_order(self):
         pair = self._pair()

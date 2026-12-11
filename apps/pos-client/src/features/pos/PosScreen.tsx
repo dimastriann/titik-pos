@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   backendHealth,
+  type Coupon,
   type Customer,
   type CustomerDisplayPayload,
   clearDeviceSession,
@@ -36,6 +37,7 @@ import { resolveShortcut } from "../../lib/shortcuts";
 import { strings } from "../../lib/strings";
 import { applyOrderDiscount, calculateCartTotals, calculateLineTotals } from "../../lib/tax";
 import { CartPanel } from "../cart/CartPanel";
+import { CouponDialog } from "../cart/CouponDialog";
 import { CustomerDialog } from "../cart/CustomerDialog";
 import { type CartLine, cartTotals, useCartStore } from "../cart/cart-store";
 import { OrderDiscountDialog } from "../cart/OrderDiscountDialog";
@@ -89,6 +91,7 @@ export function PosScreen({ session }: PosScreenProps) {
   const [orderDetailId, setOrderDetailId] = useState<string | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [discountDialogOpen, setDiscountDialogOpen] = useState(false);
+  const [couponDialogOpen, setCouponDialogOpen] = useState(false);
   const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   const [shiftDialog, setShiftDialog] = useState<"open" | "close" | null>(null);
@@ -375,7 +378,7 @@ export function PosScreen({ session }: PosScreenProps) {
         receiptOpen: Boolean(receipt),
         shiftDialogOpen: Boolean(shiftDialog),
         paymentOpen,
-        discountDialogOpen,
+        discountDialogOpen: discountDialogOpen || couponDialogOpen,
         customerDialogOpen,
         cashDialogOpen,
         actionMenuOpen,
@@ -397,6 +400,8 @@ export function PosScreen({ session }: PosScreenProps) {
         setShiftDialog(null);
       } else if (paymentOpen) {
         setPaymentOpen(false);
+      } else if (couponDialogOpen) {
+        setCouponDialogOpen(false);
       } else if (discountDialogOpen) {
         setDiscountDialogOpen(false);
       } else if (customerDialogOpen) {
@@ -419,6 +424,7 @@ export function PosScreen({ session }: PosScreenProps) {
     shiftDialog,
     paymentOpen,
     discountDialogOpen,
+    couponDialogOpen,
     customerDialogOpen,
     cashDialogOpen,
     actionMenuOpen,
@@ -436,6 +442,10 @@ export function PosScreen({ session }: PosScreenProps) {
   };
   const orderDiscount =
     orderDiscountValue > 0 ? { type: orderDiscountType, value: orderDiscountValue } : null;
+  const couponCode = orderDiscountReason.startsWith("coupon:")
+    ? orderDiscountReason.slice("coupon:".length)
+    : null;
+  const couponSubtotal = calculateCartTotals(cartLines, currency.decimal_places).subtotal;
 
   const displayPayload = useMemo<CustomerDisplayPayload>(() => {
     const totals = calculateCartTotals(cartLines, currency.decimal_places, orderDiscount);
@@ -783,6 +793,22 @@ export function PosScreen({ session }: PosScreenProps) {
           onClose={() => setCustomerDialogOpen(false)}
           onCreate={(input) => createCustomerMutation.mutateAsync(input)}
         />
+      ) : couponDialogOpen ? (
+        <CouponDialog
+          coupons={config?.coupons ?? []}
+          currency={currency}
+          subtotal={couponSubtotal}
+          currentCode={couponCode}
+          onApply={(coupon: Coupon) => {
+            setOrderDiscount(coupon.discount_type, coupon.discount_value, `coupon:${coupon.code}`);
+            setCouponDialogOpen(false);
+          }}
+          onRemove={() => {
+            setOrderDiscount("percent", 0, "");
+            setCouponDialogOpen(false);
+          }}
+          onClose={() => setCouponDialogOpen(false)}
+        />
       ) : discountDialogOpen ? (
         <OrderDiscountDialog
           currency={currency}
@@ -1031,6 +1057,10 @@ export function PosScreen({ session }: PosScreenProps) {
             orderDiscountType={orderDiscountType}
             orderDiscountValue={orderDiscountValue}
             onOpenDiscount={() => setDiscountDialogOpen(true)}
+            couponCode={couponCode}
+            onOpenCoupons={
+              (config?.coupons?.length ?? 0) > 0 ? () => setCouponDialogOpen(true) : undefined
+            }
             checkoutDisabled={taxIncomplete}
             checkoutDisabledHint={taxIncomplete ? strings.pos.taxDataIncomplete : undefined}
             onCheckout={() => {

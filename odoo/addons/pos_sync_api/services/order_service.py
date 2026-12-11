@@ -30,6 +30,9 @@ def _order_discount_percent(order, currency):
 def _assert_order_discount_allowed(device, order, currency):
     if device.user_id.titikpos_is_pos_manager:
         return
+    reason = ((order.get("order_discount") or {}).get("reason") or "").lower()
+    if reason.startswith("coupon:"):
+        return
     percent = _order_discount_percent(order, currency)
     if percent > MAX_CASHIER_ORDER_DISCOUNT:
         raise ValueError(f"DISCOUNT_APPROVAL_REQUIRED: order discount {percent:.2f}% exceeds the cashier limit.")

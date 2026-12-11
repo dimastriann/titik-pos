@@ -624,9 +624,46 @@ components:
           type: boolean
         can_approve_discount:
           type: boolean
+    Coupon:
+      type: object
+      required: [id, code, name, discount_type, discount_value, min_subtotal]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+        discount_type:
+          type: string
+          enum: [percent, amount]
+        discount_value:
+          type: number
+          description: Percentage, or amount in integer minor units.
+        min_subtotal:
+          type: integer
+          description: Minimum subtotal in integer minor units.
+        valid_from:
+          type:
+            - string
+            - "null"
+          format: date
+        valid_until:
+          type:
+            - string
+            - "null"
+          format: date
     ConfigResponse:
       type: object
-      required: [outlet, pos_config, currency, payment_methods, tax_config, user, permissions]
+      required:
+        - outlet
+        - pos_config
+        - currency
+        - payment_methods
+        - tax_config
+        - user
+        - permissions
+        - coupons
       properties:
         outlet:
           $ref: "#/components/schemas/Outlet"
@@ -644,6 +681,10 @@ components:
           $ref: "#/components/schemas/UserRef"
         permissions:
           $ref: "#/components/schemas/Permissions"
+        coupons:
+          type: array
+          items:
+            $ref: "#/components/schemas/Coupon"
     Product:
       type: object
       required:

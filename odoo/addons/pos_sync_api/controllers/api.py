@@ -42,6 +42,22 @@ def _is_manager(device):
     return bool(device.user_id.titikpos_is_pos_manager)
 
 
+def _coupon_payload(coupon, currency):
+    factor = 10**currency.decimal_places
+    return {
+        "id": coupon.id,
+        "code": coupon.code,
+        "name": coupon.name,
+        "discount_type": coupon.discount_type,
+        "discount_value": (
+            coupon.discount_value if coupon.discount_type == "percent" else int(round(coupon.discount_value * factor))
+        ),
+        "min_subtotal": int(round(coupon.min_subtotal * factor)),
+        "valid_from": fields.Date.to_string(coupon.valid_from) if coupon.valid_from else None,
+        "valid_until": fields.Date.to_string(coupon.valid_until) if coupon.valid_until else None,
+    }
+
+
 def _can_manage_cash(device):
     return bool(device.user_id._has_cash_move_permission())
 
@@ -60,7 +76,7 @@ class TitikPOSApi(http.Controller):
             {
                 "status": "ok",
                 "service": "pos_sync_api",
-                "version": "20.0.1.2.0",
+                "version": "20.0.1.3.0",
             }
         )
 
@@ -119,6 +135,26 @@ class TitikPOSApi(http.Controller):
 
         config = device.pos_config_id
         currency = config.currency_id
+        today = fields.Date.context_today(config)
+        coupons = (
+            request.env["pos.sync.coupon"]
+            .sudo()
+            .search(
+                [
+                    ("active", "=", True),
+                    "|",
+                    ("company_id", "=", False),
+                    ("company_id", "=", config.company_id.id),
+                    "|",
+                    ("valid_from", "=", False),
+                    ("valid_from", "<=", today),
+                    "|",
+                    ("valid_until", "=", False),
+                    ("valid_until", ">=", today),
+                ],
+                order="code",
+            )
+        )
         return request.make_json_response(
             {
                 "outlet": {"id": config.id, "name": config.name},
@@ -142,6 +178,7 @@ class TitikPOSApi(http.Controller):
                     "login": device.user_id.login,
                 },
                 "permissions": _permissions(device),
+                "coupons": [_coupon_payload(coupon, currency) for coupon in coupons],
             }
         )
 

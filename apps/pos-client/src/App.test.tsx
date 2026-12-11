@@ -26,6 +26,7 @@ const config: Config = {
     can_manage_cash: true,
     can_approve_discount: true,
   },
+  coupons: [],
 };
 
 const envelope: ConfigEnvelope = { data: config, source: "network" };

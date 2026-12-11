@@ -42,6 +42,17 @@ export type Permissions = {
   can_approve_discount: boolean;
 };
 
+export type Coupon = {
+  id: number;
+  code: string;
+  name: string;
+  discount_type: "percent" | "amount";
+  discount_value: number;
+  min_subtotal: number;
+  valid_from?: string | null;
+  valid_until?: string | null;
+};
+
 export type Config = {
   outlet: { id: number; name: string };
   pos_config: { id: number; name: string; uuid: string };
@@ -50,6 +61,7 @@ export type Config = {
   tax_config: TaxConfig;
   user: { id: number; name: string; login: string };
   permissions: Permissions;
+  coupons: Coupon[];
 };
 
 export type ConfigEnvelope = {
