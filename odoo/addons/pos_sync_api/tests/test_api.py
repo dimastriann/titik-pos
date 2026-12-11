@@ -1,5 +1,6 @@
 import secrets
 import uuid
+from types import SimpleNamespace
 
 from odoo import Command
 from odoo.exceptions import UserError, ValidationError
@@ -666,6 +667,33 @@ class TestPosSyncApi(HttpCase):
         self.assertIn("TitikPOS order discount: 10% (promo)", saved.internal_note)
         self.assertEqual(saved.lines[0].discount, 10.0)
         self.assertEqual(saved.general_customer_note, "Less sugar")
+
+    def test_order_discount_approval_guard(self):
+        from odoo.addons.pos_sync_api.services.order_service import (
+            _assert_order_discount_allowed,
+            _order_discount_percent,
+        )
+
+        order = {
+            "lines": [{"unit_price": 1000000, "qty": 1}],
+            "order_discount": {"type": "percent", "value": 25},
+        }
+        self.assertAlmostEqual(_order_discount_percent(order, self.currency), 25.0)
+        cashier = SimpleNamespace(
+            user_id=SimpleNamespace(titikpos_is_pos_manager=False),
+        )
+        manager = SimpleNamespace(
+            user_id=SimpleNamespace(titikpos_is_pos_manager=True),
+        )
+        with self.assertRaises(ValueError):
+            _assert_order_discount_allowed(cashier, order, self.currency)
+        _assert_order_discount_allowed(manager, order, self.currency)
+
+        amount_order = {
+            "lines": [{"unit_price": 1000000, "qty": 1}],
+            "order_discount": {"type": "amount", "value": 250000},
+        }
+        self.assertAlmostEqual(_order_discount_percent(amount_order, self.currency), 25.0)
 
     def test_order_total_mismatch_is_rejected_without_creating_order(self):
         pair = self._pair()

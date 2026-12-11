@@ -5,6 +5,35 @@ from odoo.exceptions import UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
+MAX_CASHIER_ORDER_DISCOUNT = 20.0
+
+
+def _order_discount_percent(order, currency):
+    discount = order.get("order_discount") or {}
+    value = float(discount.get("value") or 0)
+    if value <= 0:
+        return 0.0
+    discount_type = discount.get("type")
+    if discount_type == "percent":
+        return value
+    if discount_type == "amount":
+        gross = sum(
+            _to_major(line.get("unit_price"), currency) * float(line.get("qty") or 0)
+            for line in order.get("lines") or []
+        )
+        if gross <= 0:
+            return 0.0
+        return (_to_major(value, currency) / gross) * 100
+    return 0.0
+
+
+def _assert_order_discount_allowed(device, order, currency):
+    if device.user_id.titikpos_is_pos_manager:
+        return
+    percent = _order_discount_percent(order, currency)
+    if percent > MAX_CASHIER_ORDER_DISCOUNT:
+        raise ValueError(f"DISCOUNT_APPROVAL_REQUIRED: order discount {percent:.2f}% exceeds the cashier limit.")
+
 
 def _to_major(value, currency):
     return float(value or 0) / (10**currency.decimal_places)
@@ -103,6 +132,7 @@ def _build_order(env, device, order):
         raise ValueError("SESSION_CLOSED: no open POS session for this device.")
 
     currency = config.currency_id
+    _assert_order_discount_allowed(device, order, currency)
     totals = order.get("totals") or {}
     payments = order.get("payments") or []
     if not payments:
@@ -163,6 +193,8 @@ def _build_order(env, device, order):
 
 def _rejection_code(message):
     text = str(message).upper()
+    if "DISCOUNT_APPROVAL_REQUIRED" in text:
+        return "DISCOUNT_APPROVAL_REQUIRED"
     if "PRICE_MISMATCH" in text or "TOTAL MISMATCH" in text:
         return "PRICE_MISMATCH"
     if "STOCK" in text:
