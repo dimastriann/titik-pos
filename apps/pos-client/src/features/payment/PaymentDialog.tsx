@@ -11,7 +11,12 @@ import {
 import { type ApiError, toApiError } from "../../lib/errors";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
-import { calculateCartTotals, calculateLineTotals, combineDiscountPercent } from "../../lib/tax";
+import {
+  applyOrderDiscount,
+  calculateCartTotals,
+  calculateLineTotals,
+  type OrderDiscount,
+} from "../../lib/tax";
 import type { CartLine } from "../cart/cart-store";
 
 type PaymentDialogProps = {
@@ -21,7 +26,7 @@ type PaymentDialogProps = {
   customerId?: number | null;
   paymentMethods: PaymentMethod[];
   holdOrderId?: string | null;
-  orderDiscount?: number;
+  orderDiscount?: OrderDiscount | null;
   onClose: () => void;
   onPaid: (order: LocalOrder, meta: { methodName: string; change: number }) => void;
 };
@@ -54,11 +59,12 @@ export function PaymentDialog({
   customerId = null,
   paymentMethods,
   holdOrderId = null,
-  orderDiscount = 0,
+  orderDiscount = null,
   onClose,
   onPaid,
 }: PaymentDialogProps) {
   const factor = 10 ** currency.decimal_places;
+  const discountedLines = applyOrderDiscount(lines, orderDiscount);
   const baseTotals = calculateCartTotals(lines, currency.decimal_places);
   const totals = calculateCartTotals(lines, currency.decimal_places, orderDiscount);
   const defaultMethod =
@@ -191,8 +197,8 @@ export function PaymentDialog({
         .filter((payment) => payment.amount > 0);
 
       const request: CheckoutRequest = {
-        lines: lines.map(({ product, qty, discount }) => {
-          const effectiveDiscount = combineDiscountPercent(discount, orderDiscount);
+        lines: discountedLines.map(({ product, qty, discount }) => {
+          const effectiveDiscount = discount ?? 0;
           const line = calculateLineTotals(
             { product, qty, discount: effectiveDiscount },
             currency.decimal_places,
@@ -308,8 +314,8 @@ export function PaymentDialog({
             <div className="section-title" style={{ marginTop: 18 }}>
               Rincian Pesanan
             </div>
-            {lines.map(({ product, qty, discount }) => {
-              const effectiveDiscount = combineDiscountPercent(discount, orderDiscount);
+            {discountedLines.map(({ product, qty, discount }) => {
+              const effectiveDiscount = discount ?? 0;
               return (
                 <div key={product.id} className="mini-line">
                   <span>
@@ -442,15 +448,15 @@ export function PaymentDialog({
           </button>
         </div>
         <div className="pay-lines">
-          {lines.map(({ product, qty, discount }) => {
-            const effectiveDiscount = combineDiscountPercent(discount, orderDiscount);
+          {discountedLines.map(({ product, qty, discount }) => {
+            const effectiveDiscount = discount ?? 0;
             return (
               <div key={product.id} className="pay-line">
                 <span>
                   <b>{product.name}</b>
                   <small>
                     A- {qty}
-                    {effectiveDiscount > 0 ? ` A� -${effectiveDiscount.toFixed(1)}%` : ""}
+                    {effectiveDiscount > 0 ? ` A? -${effectiveDiscount.toFixed(1)}%` : ""}
                   </small>
                 </span>
                 <strong>
@@ -477,10 +483,13 @@ export function PaymentDialog({
               <b>-{formatMoney(baseTotals.discount, currency)}</b>
             </div>
           ) : null}
-          {orderDiscount > 0 ? (
+          {orderDiscount ? (
             <div className="row">
               <span>
-                {strings.pos.orderDiscount} {orderDiscount}%
+                {strings.pos.orderDiscount}{" "}
+                {orderDiscount.type === "percent"
+                  ? `${orderDiscount.value}%`
+                  : formatMoney(orderDiscount.value, currency)}
               </span>
               <b>-{formatMoney(totals.orderDiscountBase, currency)}</b>
             </div>

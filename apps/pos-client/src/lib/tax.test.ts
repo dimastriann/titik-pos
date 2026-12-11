@@ -60,12 +60,27 @@ describe("tax totals", () => {
     const totals = calculateCartTotals(
       [{ product: { price: 1000000, taxes: [ppn] }, qty: 1, discount: 10 }],
       2,
-      10,
+      { type: "percent", value: 10 },
     );
     expect(totals.discount).toBe(190000);
     expect(totals.orderDiscountBase).toBe(90000);
     expect(totals.tax).toBe(89100);
     expect(totals.total).toBe(899100);
+  });
+
+  it("distributes a fixed order discount across cart lines", () => {
+    const totals = calculateCartTotals(
+      [
+        { product: { price: 1000000, taxes: [ppn] }, qty: 1 },
+        { product: { price: 500000, taxes: [] }, qty: 1 },
+      ],
+      2,
+      { type: "amount", value: 150000 },
+    );
+    expect(totals.orderDiscountBase).toBe(150000);
+    expect(totals.subtotal).toBe(1350000);
+    expect(totals.tax).toBe(99000);
+    expect(totals.total).toBe(1449000);
   });
 
   it("applies a line discount before tax", () => {

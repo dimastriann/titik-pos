@@ -143,8 +143,14 @@ pub struct HoldOrderRequest {
     pub customer_id: Option<i64>,
     #[serde(default)]
     pub order_discount: f64,
+    #[serde(default = "default_discount_type")]
+    pub order_discount_type: String,
     #[serde(default)]
     pub order_discount_reason: String,
+}
+
+fn default_discount_type() -> String {
+    "percent".to_string()
 }
 
 #[derive(Debug, Serialize)]
@@ -153,6 +159,7 @@ pub struct HeldOrder {
     pub lines: Vec<HeldLine>,
     pub customer_id: Option<i64>,
     pub order_discount: f64,
+    pub order_discount_type: String,
     pub order_discount_reason: String,
 }
 

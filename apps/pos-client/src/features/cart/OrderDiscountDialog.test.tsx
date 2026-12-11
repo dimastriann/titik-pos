@@ -35,7 +35,8 @@ describe("OrderDiscountDialog", () => {
       <OrderDiscountDialog
         currency={currency}
         lines={lines}
-        orderDiscount={0}
+        orderDiscountType="percent"
+        orderDiscountValue={0}
         orderDiscountReason=""
         canApprove
         onApply={onApply}
@@ -46,7 +47,31 @@ describe("OrderDiscountDialog", () => {
     fireEvent.change(screen.getByLabelText("Diskon (%)"), { target: { value: "25" } });
     fireEvent.click(screen.getByRole("button", { name: "Terapkan diskon" }));
 
-    expect(onApply).toHaveBeenCalledWith(25, "promo");
+    expect(onApply).toHaveBeenCalledWith("percent", 25, "promo");
+  });
+
+  it("applies a fixed amount discount", () => {
+    const onApply = vi.fn();
+    render(
+      <OrderDiscountDialog
+        currency={currency}
+        lines={lines}
+        orderDiscountType="percent"
+        orderDiscountValue={0}
+        orderDiscountReason=""
+        canApprove
+        onApply={onApply}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Nominal" }));
+    fireEvent.change(screen.getByLabelText("Diskon (nominal)"), {
+      target: { value: "5000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Terapkan diskon" }));
+
+    expect(onApply).toHaveBeenCalledWith("amount", 500000, "promo");
   });
 
   it("blocks a cashier above the approval threshold", () => {
@@ -54,7 +79,8 @@ describe("OrderDiscountDialog", () => {
       <OrderDiscountDialog
         currency={currency}
         lines={lines}
-        orderDiscount={0}
+        orderDiscountType="percent"
+        orderDiscountValue={0}
         orderDiscountReason=""
         canApprove={false}
         onApply={vi.fn()}

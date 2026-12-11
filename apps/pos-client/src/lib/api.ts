@@ -148,6 +148,7 @@ export type HoldOrderRequest = {
   note: string;
   customer_id?: number | null;
   order_discount?: number;
+  order_discount_type?: "percent" | "amount";
   order_discount_reason?: string;
 };
 
@@ -156,6 +157,7 @@ export type HeldOrder = {
   lines: HeldLine[];
   customer_id?: number | null;
   order_discount?: number;
+  order_discount_type?: "percent" | "amount";
   order_discount_reason?: string;
 };
 

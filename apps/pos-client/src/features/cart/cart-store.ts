@@ -12,7 +12,8 @@ type CartState = {
   lines: CartLine[];
   note: string;
   customerId: number | null;
-  orderDiscount: number;
+  orderDiscountType: "percent" | "amount";
+  orderDiscountValue: number;
   orderDiscountReason: string;
   add: (product: Product) => void;
   increment: (productId: number) => void;
@@ -22,7 +23,7 @@ type CartState = {
   setDiscount: (productId: number, discount: number) => void;
   setNote: (note: string) => void;
   setCustomer: (customerId: number | null) => void;
-  setOrderDiscount: (discount: number, reason: string) => void;
+  setOrderDiscount: (type: "percent" | "amount", value: number, reason: string) => void;
   setLines: (lines: CartLine[]) => void;
   clear: () => void;
 };
@@ -31,7 +32,8 @@ export const useCartStore = create<CartState>((set) => ({
   lines: [],
   note: "",
   customerId: null,
-  orderDiscount: 0,
+  orderDiscountType: "percent",
+  orderDiscountValue: 0,
   orderDiscountReason: "",
   add: (product) =>
     set((state) => {
@@ -80,14 +82,22 @@ export const useCartStore = create<CartState>((set) => ({
     })),
   setNote: (note) => set({ note }),
   setCustomer: (customerId) => set({ customerId }),
-  setOrderDiscount: (discount, reason) =>
+  setOrderDiscount: (type, value, reason) =>
     set({
-      orderDiscount: Math.min(Math.max(Number(discount) || 0, 0), 100),
+      orderDiscountType: type,
+      orderDiscountValue: Math.max(Number(value) || 0, 0),
       orderDiscountReason: reason,
     }),
   setLines: (lines) => set({ lines }),
   clear: () =>
-    set({ lines: [], note: "", customerId: null, orderDiscount: 0, orderDiscountReason: "" }),
+    set({
+      lines: [],
+      note: "",
+      customerId: null,
+      orderDiscountType: "percent",
+      orderDiscountValue: 0,
+      orderDiscountReason: "",
+    }),
 }));
 
 export type CartTotals = {

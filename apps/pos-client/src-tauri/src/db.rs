@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS orders (
     note TEXT NOT NULL DEFAULT '',
     customer_id INTEGER,
     order_discount REAL NOT NULL DEFAULT 0,
+    order_discount_type TEXT NOT NULL DEFAULT 'percent',
     order_discount_reason TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS order_lines (
@@ -253,6 +254,17 @@ impl Db {
         if has_order_discount_percent == 0 {
             conn.execute(
                 "ALTER TABLE orders ADD COLUMN order_discount REAL NOT NULL DEFAULT 0",
+                [],
+            )?;
+        }
+        let has_order_discount_type: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('orders') WHERE name = 'order_discount_type'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_order_discount_type == 0 {
+            conn.execute(
+                "ALTER TABLE orders ADD COLUMN order_discount_type TEXT NOT NULL DEFAULT 'percent'",
                 [],
             )?;
         }
@@ -732,7 +744,8 @@ impl Db {
                 "UPDATE orders
                     SET subtotal = ?2, discount = ?3, tax = ?4, total = ?5,
                         cart_snapshot = ?6, note = ?7, customer_id = ?8,
-                        order_discount = ?9, order_discount_reason = ?10,
+                        order_discount = ?9, order_discount_type = ?10,
+                        order_discount_reason = ?11,
                         tendered = 0, change = 0, sync_error = NULL
                     WHERE id = ?1 AND status = 'held'",
                 params![
@@ -745,6 +758,7 @@ impl Db {
                     request.note,
                     request.customer_id,
                     request.order_discount,
+                    request.order_discount_type,
                     request.order_discount_reason,
                 ],
             )?;
@@ -771,8 +785,8 @@ impl Db {
                 "INSERT INTO orders (
                         id, provisional_number, status, subtotal, discount, tax, total,
                         tendered, change, created_at, cart_snapshot, note, customer_id,
-                        order_discount, order_discount_reason
-                    ) VALUES (?1, ?2, 'held', ?3, ?4, ?5, ?6, 0, 0, ?7, ?8, ?9, ?10, ?11, ?12)",
+                        order_discount, order_discount_type, order_discount_reason
+                    ) VALUES (?1, ?2, 'held', ?3, ?4, ?5, ?6, 0, 0, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     id,
                     provisional_number,
@@ -785,6 +799,7 @@ impl Db {
                     request.note,
                     request.customer_id,
                     request.order_discount,
+                    request.order_discount_type,
                     request.order_discount_reason,
                 ],
             )?;
@@ -836,12 +851,19 @@ impl Db {
 
     pub fn get_held_order(&self, id: &str) -> Result<HeldOrder, CommandError> {
         let conn = self.lock()?;
-        let (order, snapshot, customer_id, order_discount, order_discount_reason) = conn
+        let (
+            order,
+            snapshot,
+            customer_id,
+            order_discount,
+            order_discount_type,
+            order_discount_reason,
+        ) = conn
             .query_row(
                 "SELECT
                     id, provisional_number, status, subtotal, discount, tax, total,
                     tendered, change, created_at, cart_snapshot, note, customer_id,
-                    order_discount, order_discount_reason
+                    order_discount, order_discount_type, order_discount_reason
                  FROM orders WHERE id = ?1 AND status = 'held'",
                 [id],
                 |row| {
@@ -863,6 +885,7 @@ impl Db {
                         row.get::<_, Option<i64>>(12)?,
                         row.get::<_, f64>(13)?,
                         row.get::<_, String>(14)?,
+                        row.get::<_, String>(15)?,
                     ))
                 },
             )
@@ -878,6 +901,7 @@ impl Db {
             lines,
             customer_id,
             order_discount,
+            order_discount_type,
             order_discount_reason,
         })
     }
@@ -1429,6 +1453,7 @@ mod tests {
             note: String::new(),
             customer_id: None,
             order_discount: 0.0,
+            order_discount_type: "percent".to_string(),
             order_discount_reason: String::new(),
         }
     }
@@ -1728,7 +1753,8 @@ mod tests {
     fn persists_order_discount_in_held_order() {
         let db = Db::open(Path::new(":memory:")).expect("open db");
         let mut hold = hold_request();
-        hold.order_discount = 15.0;
+        hold.order_discount = 15000.0;
+        hold.order_discount_type = "amount".to_string();
         hold.order_discount_reason = "promo".to_string();
         db.hold_order(
             &hold,
@@ -1741,7 +1767,8 @@ mod tests {
         .expect("hold order");
 
         let resumed = db.get_held_order("hold-discount").expect("resume");
-        assert_eq!(resumed.order_discount, 15.0);
+        assert_eq!(resumed.order_discount, 15000.0);
+        assert_eq!(resumed.order_discount_type, "amount");
         assert_eq!(resumed.order_discount_reason, "promo");
     }
 

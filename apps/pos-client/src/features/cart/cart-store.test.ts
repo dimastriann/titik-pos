@@ -87,11 +87,12 @@ describe("cart store", () => {
 
   it("stores and clears an order discount", () => {
     const { setOrderDiscount, clear } = useCartStore.getState();
-    setOrderDiscount(15, "promo");
-    expect(useCartStore.getState().orderDiscount).toBe(15);
+    setOrderDiscount("percent", 15, "promo");
+    expect(useCartStore.getState().orderDiscountType).toBe("percent");
+    expect(useCartStore.getState().orderDiscountValue).toBe(15);
     expect(useCartStore.getState().orderDiscountReason).toBe("promo");
     clear();
-    expect(useCartStore.getState().orderDiscount).toBe(0);
+    expect(useCartStore.getState().orderDiscountValue).toBe(0);
   });
 
   it("sets a line quantity with a minimum of one", () => {

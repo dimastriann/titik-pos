@@ -19,7 +19,8 @@ type CartPanelProps = {
   onResumeHeld?: (orderId: string) => void;
   onDiscardHeld?: (orderId: string) => void;
   onClear?: () => void;
-  orderDiscount?: number;
+  orderDiscountType?: "percent" | "amount";
+  orderDiscountValue?: number;
   onOpenDiscount?: () => void;
   checkoutDisabled?: boolean;
   checkoutDisabledHint?: string;
@@ -39,7 +40,8 @@ export function CartPanel({
   onResumeHeld,
   onDiscardHeld,
   onClear,
-  orderDiscount = 0,
+  orderDiscountType = "percent",
+  orderDiscountValue = 0,
   onOpenDiscount,
   checkoutDisabled = false,
   checkoutDisabledHint,
@@ -55,9 +57,15 @@ export function CartPanel({
   const setNote = useCartStore((state) => state.setNote);
   const clear = useCartStore((state) => state.clear);
   const itemCount = cartTotals(lines).itemCount;
+  const orderDiscount =
+    orderDiscountValue > 0 ? { type: orderDiscountType, value: orderDiscountValue } : null;
   const baseTotals = calculateCartTotals(lines, currency.decimal_places);
   const totals = calculateCartTotals(lines, currency.decimal_places, orderDiscount);
   const subtotalBeforeDiscounts = baseTotals.subtotal + baseTotals.discount;
+  const orderDiscountLabel =
+    orderDiscountType === "percent"
+      ? `${orderDiscountValue}%`
+      : formatMoney(orderDiscountValue, currency);
   const [editing, setEditing] = useState<{
     productId: number;
     field: "qty" | "discount";
@@ -95,8 +103,8 @@ export function CartPanel({
           <div className="cart-head-actions">
             {onOpenDiscount ? (
               <button type="button" className="link-button" onClick={onOpenDiscount}>
-                {orderDiscount > 0
-                  ? `${strings.pos.orderDiscount} ${orderDiscount}%`
+                {orderDiscount
+                  ? `${strings.pos.orderDiscount} ${orderDiscountLabel}`
                   : strings.pos.orderDiscount}
               </button>
             ) : null}
@@ -266,10 +274,10 @@ export function CartPanel({
             <strong>-{formatMoney(baseTotals.discount, currency)}</strong>
           </div>
         ) : null}
-        {orderDiscount > 0 ? (
+        {orderDiscount ? (
           <div>
             <span>
-              {strings.pos.orderDiscount} {orderDiscount}%
+              {strings.pos.orderDiscount} {orderDiscountLabel}
             </span>
             <strong>-{formatMoney(totals.orderDiscountBase, currency)}</strong>
           </div>

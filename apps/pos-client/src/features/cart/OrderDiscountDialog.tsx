@@ -3,16 +3,17 @@ import { useState } from "react";
 import type { Currency } from "../../lib/api";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
-import { calculateCartTotals, MAX_CASHIER_ORDER_DISCOUNT } from "../../lib/tax";
+import { calculateCartTotals, MAX_CASHIER_ORDER_DISCOUNT, type OrderDiscount } from "../../lib/tax";
 import type { CartLine } from "./cart-store";
 
 type OrderDiscountDialogProps = {
   currency: Currency;
   lines: CartLine[];
-  orderDiscount: number;
+  orderDiscountType: "percent" | "amount";
+  orderDiscountValue: number;
   orderDiscountReason: string;
   canApprove: boolean;
-  onApply: (discount: number, reason: string) => void;
+  onApply: (type: "percent" | "amount", value: number, reason: string) => void;
   onClose: () => void;
 };
 
@@ -34,18 +35,50 @@ function reasonLabel(reason: string): string {
 export function OrderDiscountDialog({
   currency,
   lines,
-  orderDiscount,
+  orderDiscountType,
+  orderDiscountValue,
   orderDiscountReason,
   canApprove,
   onApply,
   onClose,
 }: OrderDiscountDialogProps) {
-  const [value, setValue] = useState(orderDiscount > 0 ? orderDiscount.toString() : "0");
+  const factor = 10 ** currency.decimal_places;
+  const initialValue =
+    orderDiscountType === "amount"
+      ? (orderDiscountValue / factor).toString()
+      : orderDiscountValue.toString();
+  const [type, setType] = useState<"percent" | "amount">(orderDiscountType);
+  const [value, setValue] = useState(orderDiscountValue > 0 ? initialValue : "0");
   const [reason, setReason] = useState(orderDiscountReason || "promo");
-  const discount = Math.min(Math.max(Number(value) || 0, 0), 100);
-  const needsApproval = discount > MAX_CASHIER_ORDER_DISCOUNT && !canApprove;
+
+  const numericValue = Math.max(Number(value) || 0, 0);
+  const discount: OrderDiscount = {
+    type,
+    value: type === "percent" ? Math.min(numericValue, 100) : Math.round(numericValue * factor),
+  };
+  const baseTotals = calculateCartTotals(lines, currency.decimal_places);
   const totals = calculateCartTotals(lines, currency.decimal_places, discount);
-  const subtotalBeforeOrderDiscount = totals.subtotal + totals.orderDiscountBase;
+  const subtotalBeforeDiscounts = baseTotals.subtotal + baseTotals.discount;
+  const effectivePercent =
+    type === "percent"
+      ? discount.value
+      : subtotalBeforeDiscounts > 0
+        ? (totals.orderDiscountBase / subtotalBeforeDiscounts) * 100
+        : 0;
+  const needsApproval = effectivePercent > MAX_CASHIER_ORDER_DISCOUNT && !canApprove;
+  const amountTooHigh = type === "amount" && discount.value > subtotalBeforeDiscounts;
+  const quickValues =
+    type === "percent"
+      ? [5, 10, 15, 20].map((amount) => ({ amount, label: `${amount}%` }))
+      : [5000, 10000, 20000, 50000].map((amount) => ({
+          amount,
+          label: formatMoney(amount * factor, currency),
+        }));
+
+  const switchType = (nextType: "percent" | "amount") => {
+    setType(nextType);
+    setValue("0");
+  };
 
   return (
     <div className="modal-backdrop">
@@ -71,27 +104,48 @@ export function OrderDiscountDialog({
 
         <div className="discount-body">
           <div className="discount-main">
+            <div className="discount-type-tabs">
+              <button
+                type="button"
+                className={type === "percent" ? "active" : ""}
+                onClick={() => switchType("percent")}
+              >
+                {strings.pos.orderDiscountPercent}
+              </button>
+              <button
+                type="button"
+                className={type === "amount" ? "active" : ""}
+                onClick={() => switchType("amount")}
+              >
+                {strings.pos.orderDiscountAmount}
+              </button>
+            </div>
+
             <div className="discount-input-row">
               <label className="input-field">
-                <span>{strings.pos.orderDiscountValue}</span>
+                <span>
+                  {type === "percent"
+                    ? strings.pos.orderDiscountValue
+                    : strings.pos.orderDiscountAmountValue}
+                </span>
                 <input
                   type="number"
                   min="0"
-                  max="100"
-                  step="0.1"
+                  max={type === "percent" ? "100" : undefined}
+                  step={type === "percent" ? "0.1" : "1"}
                   value={value}
                   onChange={(event) => setValue(event.target.value)}
                 />
               </label>
               <div className="discount-quick">
-                {[5, 10, 15, 20].map((quick) => (
+                {quickValues.map((quick) => (
                   <button
-                    key={quick}
+                    key={quick.amount}
                     type="button"
-                    className={discount === quick ? "active" : ""}
-                    onClick={() => setValue(String(quick))}
+                    className={numericValue === quick.amount ? "active" : ""}
+                    onClick={() => setValue(String(quick.amount))}
                   >
-                    {quick}%
+                    {quick.label}
                   </button>
                 ))}
               </div>
@@ -111,12 +165,14 @@ export function OrderDiscountDialog({
               ))}
             </div>
 
-            <p className={needsApproval ? "discount-warning" : "discount-note"}>
-              {needsApproval
-                ? strings.pos.orderDiscountMax
-                : canApprove
-                  ? strings.pos.orderDiscountManager
-                  : strings.pos.orderDiscountApproval(MAX_CASHIER_ORDER_DISCOUNT)}
+            <p className={needsApproval || amountTooHigh ? "discount-warning" : "discount-note"}>
+              {amountTooHigh
+                ? strings.pos.orderDiscountAmountTooHigh
+                : needsApproval
+                  ? strings.pos.orderDiscountMax
+                  : canApprove
+                    ? strings.pos.orderDiscountManager
+                    : strings.pos.orderDiscountApproval(MAX_CASHIER_ORDER_DISCOUNT)}
             </p>
           </div>
 
@@ -124,12 +180,15 @@ export function OrderDiscountDialog({
             <div className="section-title">{strings.pos.orderDiscountSummary}</div>
             <div className="row">
               <span>{strings.pos.itemSubtotal}</span>
-              <b>{formatMoney(subtotalBeforeOrderDiscount, currency)}</b>
+              <b>{formatMoney(subtotalBeforeDiscounts, currency)}</b>
             </div>
-            {discount > 0 ? (
+            {discount.value > 0 ? (
               <div className="row">
                 <span>
-                  {strings.pos.orderDiscount} {discount}%
+                  {strings.pos.orderDiscount}{" "}
+                  {type === "percent"
+                    ? `${discount.value}%`
+                    : formatMoney(discount.value, currency)}
                 </span>
                 <b className="danger">-{formatMoney(totals.orderDiscountBase, currency)}</b>
               </div>
@@ -146,8 +205,12 @@ export function OrderDiscountDialog({
         </div>
 
         <div className="modal-foot discount-foot">
-          {orderDiscount > 0 ? (
-            <button type="button" className="link-button danger" onClick={() => onApply(0, "")}>
+          {orderDiscountValue > 0 ? (
+            <button
+              type="button"
+              className="link-button danger"
+              onClick={() => onApply("percent", 0, "")}
+            >
               {strings.pos.orderDiscountRemove}
             </button>
           ) : null}
@@ -158,8 +221,8 @@ export function OrderDiscountDialog({
           <button
             type="button"
             className="checkout"
-            disabled={needsApproval}
-            onClick={() => onApply(discount, reason)}
+            disabled={needsApproval || amountTooHigh}
+            onClick={() => onApply(type, discount.value, reason)}
           >
             {strings.pos.orderDiscountApply}
           </button>

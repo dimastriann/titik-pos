@@ -9,6 +9,11 @@ export type TaxableLine = {
   discount?: number;
 };
 
+export type OrderDiscount = {
+  type: "percent" | "amount";
+  value: number;
+};
+
 export type LineTotals = {
   discount: number;
   subtotal: number;
@@ -23,14 +28,67 @@ export type CartTotals = LineTotals & {
 
 export const MAX_CASHIER_ORDER_DISCOUNT = 20;
 
+function clampPercent(value: number): number {
+  return Math.min(Math.max(Number(value) || 0, 0), 100);
+}
+
 export function combineDiscountPercent(lineDiscount: number, orderDiscount: number): number {
-  const lineRate = Math.min(Math.max(lineDiscount ?? 0, 0), 100) / 100;
-  const orderRate = Math.min(Math.max(orderDiscount ?? 0, 0), 100) / 100;
+  const lineRate = clampPercent(lineDiscount) / 100;
+  const orderRate = clampPercent(orderDiscount) / 100;
   return (1 - (1 - lineRate) * (1 - orderRate)) * 100;
 }
 
+function grossAfterLineDiscount(line: TaxableLine): number {
+  const gross = line.product.price * line.qty;
+  return Math.round(gross * (1 - clampPercent(line.discount ?? 0) / 100));
+}
+
+export function applyOrderDiscount<T extends TaxableLine>(
+  lines: T[],
+  orderDiscount?: OrderDiscount | null,
+): T[] {
+  if (!orderDiscount || orderDiscount.value <= 0) {
+    return lines;
+  }
+  if (orderDiscount.type === "percent") {
+    return lines.map((line) => ({
+      ...line,
+      discount: combineDiscountPercent(line.discount ?? 0, orderDiscount.value),
+    }));
+  }
+
+  const bases = lines.map(grossAfterLineDiscount);
+  const totalBase = bases.reduce((sum, value) => sum + value, 0);
+  if (totalBase <= 0) {
+    return lines;
+  }
+  const target = Math.min(Math.round(orderDiscount.value), totalBase);
+  const rawShares = bases.map((base) => (target * base) / totalBase);
+  const shares = rawShares.map(Math.floor);
+  let remainder = target - shares.reduce((sum, value) => sum + value, 0);
+  const order = rawShares
+    .map((raw, index) => ({ index, fraction: raw - Math.floor(raw) }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (let index = 0; remainder > 0; index += 1) {
+    shares[order[index % order.length].index] += 1;
+    remainder -= 1;
+  }
+
+  return lines.map((line, index) => {
+    const gross = line.product.price * line.qty;
+    if (gross <= 0) {
+      return { ...line, discount: 0 };
+    }
+    const adjustedBase = Math.max(bases[index] - shares[index], 0);
+    return {
+      ...line,
+      discount: clampPercent((1 - adjustedBase / gross) * 100),
+    };
+  });
+}
+
 export function calculateLineTotals(line: TaxableLine, decimalPlaces: number): LineTotals {
-  const rate = Math.min(Math.max(line.discount ?? 0, 0), 100) / 100;
+  const rate = clampPercent(line.discount ?? 0) / 100;
   const gross = line.product.price * line.qty;
   const subtotalBeforeTax = Math.round(gross * (1 - rate));
   const discount = gross - subtotalBeforeTax;
@@ -61,16 +119,10 @@ export function calculateLineTotals(line: TaxableLine, decimalPlaces: number): L
   return { discount, subtotal, tax, total: subtotal + tax };
 }
 
-function sumLines(lines: TaxableLine[], decimalPlaces: number, orderDiscount: number): LineTotals {
+function sumLines(lines: TaxableLine[], decimalPlaces: number): LineTotals {
   return lines.reduce<LineTotals>(
     (totals, line) => {
-      const lineTotals = calculateLineTotals(
-        {
-          ...line,
-          discount: combineDiscountPercent(line.discount ?? 0, orderDiscount),
-        },
-        decimalPlaces,
-      );
+      const lineTotals = calculateLineTotals(line, decimalPlaces);
       return {
         discount: totals.discount + lineTotals.discount,
         subtotal: totals.subtotal + lineTotals.subtotal,
@@ -85,13 +137,13 @@ function sumLines(lines: TaxableLine[], decimalPlaces: number, orderDiscount: nu
 export function calculateCartTotals(
   lines: TaxableLine[],
   decimalPlaces: number,
-  orderDiscount = 0,
+  orderDiscount?: OrderDiscount | null,
 ): CartTotals {
-  const totals = sumLines(lines, decimalPlaces, orderDiscount);
-  if (orderDiscount <= 0) {
+  const base = sumLines(lines, decimalPlaces);
+  const totals = sumLines(applyOrderDiscount(lines, orderDiscount), decimalPlaces);
+  if (!orderDiscount || orderDiscount.value <= 0) {
     return { ...totals, orderDiscount: 0, orderDiscountBase: 0 };
   }
-  const base = sumLines(lines, decimalPlaces, 0);
   return {
     ...totals,
     orderDiscount: Math.max(base.total - totals.total, 0),
