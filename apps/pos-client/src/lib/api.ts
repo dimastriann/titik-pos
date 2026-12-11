@@ -118,6 +118,12 @@ export type CheckoutPayment = {
   reference: string | null;
 };
 
+export type CheckoutOrderDiscount = {
+  type: "percent" | "amount";
+  value: number;
+  reason: string;
+};
+
 export type CheckoutRequest = {
   lines: CheckoutLine[];
   payments: CheckoutPayment[];
@@ -128,6 +134,7 @@ export type CheckoutRequest = {
   tendered: number;
   note: string;
   customer_id?: number | null;
+  order_discount?: CheckoutOrderDiscount | null;
 };
 
 export type HeldLine = {

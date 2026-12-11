@@ -330,6 +330,7 @@ mod tests {
             tendered: 3000000,
             note: String::new(),
             customer_id: None,
+            order_discount: None,
         }
     }
 

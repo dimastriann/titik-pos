@@ -644,6 +644,11 @@ class TestPosSyncApi(HttpCase):
                         "total": discounted,
                     },
                     "note": "Less sugar",
+                    "order_discount": {
+                        "type": "percent",
+                        "value": 10,
+                        "reason": "promo",
+                    },
                 }
             ]
         }
@@ -658,6 +663,7 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(result["status"], "accepted")
         saved = self.env["pos.order"].search([("uuid", "=", payload["orders"][0]["id"])], limit=1)
         self.assertEqual(saved.amount_total, 9000.0)
+        self.assertIn("TitikPOS order discount: 10% (promo)", saved.internal_note)
         self.assertEqual(saved.lines[0].discount, 10.0)
         self.assertEqual(saved.general_customer_note, "Less sugar")
 

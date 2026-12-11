@@ -104,6 +104,14 @@ pub struct CheckoutPayment {
     pub reference: Option<String>,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct CheckoutOrderDiscount {
+    pub r#type: String,
+    pub value: f64,
+    #[serde(default)]
+    pub reason: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct CheckoutRequest {
     pub lines: Vec<CheckoutLine>,
@@ -118,6 +126,8 @@ pub struct CheckoutRequest {
     pub note: String,
     #[serde(default)]
     pub customer_id: Option<i64>,
+    #[serde(default)]
+    pub order_discount: Option<CheckoutOrderDiscount>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

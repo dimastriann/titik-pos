@@ -681,6 +681,11 @@ impl Db {
                 "total": request.total,
             },
             "note": request.note,
+            "order_discount": request.order_discount.as_ref().map(|discount| json!({
+                "type": discount.r#type,
+                "value": discount.value,
+                "reason": discount.reason,
+            })),
         });
         tx.execute(
             "INSERT INTO outbox (order_id, payload) VALUES (?1, ?2)",
@@ -1386,7 +1391,9 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{CheckoutLine, CheckoutPayment, HeldLine, HoldOrderRequest, Tax};
+    use crate::models::{
+        CheckoutLine, CheckoutOrderDiscount, CheckoutPayment, HeldLine, HoldOrderRequest, Tax,
+    };
 
     fn product(id: i64, name: &str, price: i64) -> Product {
         Product {
@@ -1433,6 +1440,7 @@ mod tests {
             tendered: 3000000,
             note: String::new(),
             customer_id: None,
+            order_discount: None,
         }
     }
 
@@ -1677,6 +1685,33 @@ mod tests {
             Some("pending".to_string())
         );
         assert_eq!(db.pending_orders().expect("pending").len(), 2);
+    }
+
+    #[test]
+    fn outbox_includes_order_discount_metadata() {
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        let mut request = checkout_request();
+        request.order_discount = Some(CheckoutOrderDiscount {
+            r#type: "percent".to_string(),
+            value: 10.0,
+            reason: "promo".to_string(),
+        });
+        db.create_order(
+            &request,
+            "order-discount",
+            "1",
+            "device-a",
+            "2026-12-01 08:00:00",
+            None,
+        )
+        .expect("create order");
+
+        let pending = db.pending_orders().expect("pending");
+        let payload: serde_json::Value =
+            serde_json::from_str(&pending[0].payload).expect("payload");
+        assert_eq!(payload["order_discount"]["type"], "percent");
+        assert_eq!(payload["order_discount"]["value"], 10.0);
+        assert_eq!(payload["order_discount"]["reason"], "promo");
     }
 
     #[test]

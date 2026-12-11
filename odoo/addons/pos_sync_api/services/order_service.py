@@ -33,6 +33,23 @@ def _resolve_payment_method(config, payment):
     return methods[:1]
 
 
+def _order_discount_note(order, currency):
+    discount = order.get("order_discount") or {}
+    value = discount.get("value")
+    if not value:
+        return False
+    discount_type = discount.get("type")
+    if discount_type == "percent":
+        label = f"{float(value):g}%"
+    elif discount_type == "amount":
+        label = currency.format(_to_major(value, currency))
+    else:
+        return False
+    reason = (discount.get("reason") or "").strip()
+    suffix = f" ({reason})" if reason else ""
+    return f"TitikPOS order discount: {label}{suffix}"
+
+
 def _build_lines(env, order, currency):
     lines = []
     total = 0.0
@@ -138,6 +155,7 @@ def _build_order(env, device, order):
         "state": "paid",
         "to_invoice": bool(order.get("to_invoice", False)),
         "general_customer_note": order.get("note") or False,
+        "internal_note": _order_discount_note(order, currency),
         "lines": lines,
         "payment_ids": payment_commands,
     }

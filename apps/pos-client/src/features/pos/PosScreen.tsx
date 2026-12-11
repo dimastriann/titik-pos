@@ -836,6 +836,7 @@ export function PosScreen({ session }: PosScreenProps) {
           paymentMethods={config.payment_methods}
           holdOrderId={activeHoldId}
           orderDiscount={orderDiscount}
+          orderDiscountReason={orderDiscountReason}
           onClose={() => setPaymentOpen(false)}
           onPaid={handlePaid}
         />

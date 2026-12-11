@@ -27,6 +27,7 @@ type PaymentDialogProps = {
   paymentMethods: PaymentMethod[];
   holdOrderId?: string | null;
   orderDiscount?: OrderDiscount | null;
+  orderDiscountReason?: string;
   onClose: () => void;
   onPaid: (order: LocalOrder, meta: { methodName: string; change: number }) => void;
 };
@@ -60,6 +61,7 @@ export function PaymentDialog({
   paymentMethods,
   holdOrderId = null,
   orderDiscount = null,
+  orderDiscountReason = "",
   onClose,
   onPaid,
 }: PaymentDialogProps) {
@@ -223,6 +225,13 @@ export function PaymentDialog({
         tendered: paidTotal,
         note,
         customer_id: customerId,
+        order_discount: orderDiscount
+          ? {
+              type: orderDiscount.type,
+              value: orderDiscount.value,
+              reason: orderDiscountReason,
+            }
+          : null,
       };
       const methodName = rows
         .map((row) => methodFor(row)?.name)

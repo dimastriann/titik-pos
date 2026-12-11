@@ -818,6 +818,18 @@ components:
           type: integer
           description: Integer minor units.
           example: 2664000
+    OrderDiscount:
+      type: object
+      required: [type, value]
+      properties:
+        type:
+          type: string
+          enum: [percent, amount]
+        value:
+          type: number
+          description: Percentage, or amount in integer minor units.
+        reason:
+          type: string
     Payment:
       type: object
       required: [amount]
@@ -870,6 +882,10 @@ components:
             $ref: "#/components/schemas/Payment"
         note:
           type: string
+        order_discount:
+          oneOf:
+            - $ref: "#/components/schemas/OrderDiscount"
+            - type: "null"
         to_invoice:
           type: boolean
           default: false
