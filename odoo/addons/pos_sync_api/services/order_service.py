@@ -1,4 +1,7 @@
 import logging
+import time
+
+from psycopg2.errors import LockNotAvailable, SerializationFailure
 
 from odoo import Command, fields
 from odoo.exceptions import UserError, ValidationError
@@ -311,6 +314,10 @@ def _rejection_code(message):
 
 def sync_orders(env, device, orders):
     results = []
+    env.cr.execute(
+        "SELECT pg_advisory_xact_lock(%s, %s)",
+        (0x544954, device.pos_config_id.id),
+    )
     user_env = env["pos.order"].with_user(device.user_id.id).sudo().env
     PosOrder = user_env["pos.order"]
     for order in orders:
@@ -327,32 +334,55 @@ def sync_orders(env, device, orders):
             continue
 
         before = PosOrder.search([("uuid", "=", order_uuid)], limit=1)
-        try:
-            with user_env.cr.savepoint():
-                odoo_order = _build_order(user_env, device, order)
-                PosOrder.sync_from_ui([odoo_order])
-                saved_for_coupon = PosOrder.search([("uuid", "=", order_uuid)], limit=1)
-                _redeem_coupon(user_env, device, order, saved_for_coupon)
-        except (UserError, ValidationError, ValueError) as exc:
-            results.append(
-                {
-                    "id": order_uuid,
-                    "status": "rejected",
-                    "code": _rejection_code(exc),
-                    "message": str(exc),
-                }
-            )
-            continue
-        except Exception:  # noqa: BLE001
-            _logger.exception("Order sync failed for %s", order_uuid)
-            results.append(
-                {
-                    "id": order_uuid,
-                    "status": "rejected",
-                    "code": "SERVER_ERROR",
-                    "message": "Unexpected error while syncing order.",
-                }
-            )
+        attempt = 0
+        rejected = False
+        while True:
+            try:
+                with user_env.cr.savepoint():
+                    odoo_order = _build_order(user_env, device, order)
+                    PosOrder.sync_from_ui([odoo_order])
+                    saved_for_coupon = PosOrder.search([("uuid", "=", order_uuid)], limit=1)
+                    _redeem_coupon(user_env, device, order, saved_for_coupon)
+                break
+            except (LockNotAvailable, SerializationFailure):
+                if attempt < 4:
+                    attempt += 1
+                    time.sleep(0.05 * attempt)
+                    continue
+                results.append(
+                    {
+                        "id": order_uuid,
+                        "status": "rejected",
+                        "code": "SERVER_BUSY",
+                        "message": "Odoo order sequence is busy; retry the order.",
+                    }
+                )
+                rejected = True
+                break
+            except (UserError, ValidationError, ValueError) as exc:
+                results.append(
+                    {
+                        "id": order_uuid,
+                        "status": "rejected",
+                        "code": _rejection_code(exc),
+                        "message": str(exc),
+                    }
+                )
+                rejected = True
+                break
+            except Exception:  # noqa: BLE001
+                _logger.exception("Order sync failed for %s", order_uuid)
+                results.append(
+                    {
+                        "id": order_uuid,
+                        "status": "rejected",
+                        "code": "SERVER_ERROR",
+                        "message": "Unexpected error while syncing order.",
+                    }
+                )
+                rejected = True
+                break
+        if rejected:
             continue
 
         saved = PosOrder.search([("uuid", "=", order_uuid)], limit=1)

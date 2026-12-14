@@ -674,7 +674,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 - [x] T7.1 Sales/shift/audit reports (daily sales/payments/products plus refund/void/review counts, manager-only shift history, and CSV export).
 - [ ] T7.2 e-Faktur batch.
-- [ ] T7.3 Load test (k6) + catalog/order tuning (health/catalog/order harness; catalog baseline 1 VU p95 ~105 ms and 5 VUs p95 ~1.14 s with 0 failures; order-push staging run pending).
+- [ ] T7.3 Load test (k6) + catalog/order tuning (health/catalog/order harness; catalog 1 VU p95 ~105 ms, catalog 5 VUs p95 ~1.14 s, order push 1 VU p95 ~320 ms; per-device lease throttling and per-config order serialization added; production multi-config load run pending).
 - [ ] T7.4 Final hardening + operational documentation (MkDocs/GitHub Pages documentation site and user guide planned; see Section 23).
 
 **Acceptance criteria:** accurate reports; load targets met; complete documentation.

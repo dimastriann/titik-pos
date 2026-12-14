@@ -83,3 +83,11 @@ Read-only catalog test against local Odoo dev:
 The 5-VU run initially exposed per-request lease writes; device authentication now throttles `last_seen` / lease touches to once per 30 seconds to avoid config row contention.
 
 The p95 < 800 ms threshold still applies to the 5-VU run on local Odoo dev; production sizing should use a worker-enabled Odoo deployment.
+
+Order push against the disposable load-test database:
+
+| Test | Iterations | Failed | p95 |
+|---|---:|---:|---:|
+| 1 VU × 10s | 23 | 0 | ~320 ms |
+
+Order push uses one VU per device/config. Concurrent VUs against the same POS config contend on Odoo's gap-less legal numbering sequence, which is not the production 1-device/1-config model. The API serializes order creation per config and retries sequence contention, but staging throughput tests should use separate configs for separate VUs.
