@@ -168,8 +168,10 @@ class PosSyncDevice(models.Model):
             limit=1,
         )
         if device and touch:
-            device.write({"last_seen": fields.Datetime.now()})
-            device.touch_lease()
+            now = fields.Datetime.now()
+            if not device.last_seen or device.last_seen < now - timedelta(seconds=30):
+                device.write({"last_seen": now})
+                device.touch_lease()
         return device
 
     def touch_lease(self):

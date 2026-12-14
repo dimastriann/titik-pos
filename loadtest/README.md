@@ -70,3 +70,16 @@ k6 run loadtest/pos-api.js
 | `PAYMENT_METHOD_ID` | `0` | Defaults to the cash method |
 
 Thresholds are `checks > 99%`, `http_req_failed < 1%`, and request p95 < 800 ms.
+
+## Local baseline
+
+Read-only catalog test against local Odoo dev:
+
+| Test | Requests | Failed | p95 |
+|---|---:|---:|---:|
+| 1 VU × 10s | 10 | 0 | ~105 ms |
+| 5 VUs × 10s | 36 | 0 | ~1.14 s |
+
+The 5-VU run initially exposed per-request lease writes; device authentication now throttles `last_seen` / lease touches to once per 30 seconds to avoid config row contention.
+
+The p95 < 800 ms threshold still applies to the 5-VU run on local Odoo dev; production sizing should use a worker-enabled Odoo deployment.
