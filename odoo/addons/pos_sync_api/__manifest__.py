@@ -1,6 +1,6 @@
 {
     "name": "TitikPOS Sync API",
-    "version": "20.0.1.3.0",
+    "version": "20.0.1.4.0",
     "author": "TitikPOS",
     "category": "Point of Sale",
     "summary": "Canonical /api/v1 for the TitikPOS client",

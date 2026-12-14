@@ -43,7 +43,10 @@ export function CouponDialog({
     );
   }, [coupons, query]);
   const selected = coupons.find((coupon) => coupon.id === selectedId) ?? null;
+  const isAvailable = (coupon: Coupon) =>
+    coupon.usage_limit === 0 || coupon.used_count < coupon.usage_limit;
   const meetsMinimum = Boolean(selected && subtotal >= selected.min_subtotal);
+  const canUse = Boolean(selected && meetsMinimum && isAvailable(selected));
 
   return (
     <div className="modal-backdrop">
@@ -81,7 +84,8 @@ export function CouponDialog({
           ) : (
             <div className="coupon-list">
               {filtered.map((coupon) => {
-                const eligible = subtotal >= coupon.min_subtotal;
+                const available = isAvailable(coupon);
+                const eligible = available && subtotal >= coupon.min_subtotal;
                 return (
                   <button
                     key={coupon.id}
@@ -102,7 +106,11 @@ export function CouponDialog({
                       </small>
                     </span>
                     <span className={`coupon-eligibility ${eligible ? "ok" : "danger"}`}>
-                      {eligible ? "OK" : "MIN"}
+                      {!available
+                        ? strings.pos.couponStatusUsed
+                        : eligible
+                          ? strings.pos.couponStatusOk
+                          : strings.pos.couponStatusMin}
                     </span>
                   </button>
                 );
@@ -111,7 +119,7 @@ export function CouponDialog({
           )}
 
           {selected ? (
-            <div className={`coupon-selected ${meetsMinimum ? "" : "invalid"}`}>
+            <div className={`coupon-selected ${canUse ? "" : "invalid"}`}>
               <div>
                 <b>{selected.name}</b>
                 <small>
@@ -121,7 +129,9 @@ export function CouponDialog({
                     : ""}
                 </small>
               </div>
-              {!meetsMinimum ? (
+              {!isAvailable(selected) ? (
+                <p>{strings.pos.couponRequirementUsed}</p>
+              ) : !meetsMinimum ? (
                 <p>{strings.pos.couponRequirement(formatMoney(selected.min_subtotal, currency))}</p>
               ) : null}
             </div>
@@ -141,8 +151,8 @@ export function CouponDialog({
           <button
             type="button"
             className="checkout"
-            disabled={!selected || !meetsMinimum}
-            onClick={() => selected && onApply(selected)}
+            disabled={!canUse}
+            onClick={() => selected && canUse && onApply(selected)}
           >
             {strings.pos.couponApply}
           </button>

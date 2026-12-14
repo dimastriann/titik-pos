@@ -19,6 +19,8 @@ const coupons: Coupon[] = [
     discount_type: "percent",
     discount_value: 10,
     min_subtotal: 0,
+    usage_limit: 10,
+    used_count: 0,
   },
   {
     id: 2,
@@ -27,6 +29,18 @@ const coupons: Coupon[] = [
     discount_type: "amount",
     discount_value: 5000000,
     min_subtotal: 10000000,
+    usage_limit: 1,
+    used_count: 0,
+  },
+  {
+    id: 3,
+    code: "USED",
+    name: "Sudah dipakai",
+    discount_type: "percent",
+    discount_value: 10,
+    min_subtotal: 0,
+    usage_limit: 1,
+    used_count: 1,
   },
 ];
 
@@ -65,6 +79,26 @@ describe("CouponDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: /HEMAT50/ }));
 
     expect(screen.getByText(/Minimal belanja/)).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Gunakan kupon" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("blocks a coupon that reached its usage limit", () => {
+    render(
+      <CouponDialog
+        coupons={coupons}
+        currency={currency}
+        subtotal={2000000}
+        onApply={vi.fn()}
+        onRemove={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /USED/ }));
+
+    expect(screen.getByText("Kupon sudah mencapai batas pemakaian.")).toBeTruthy();
     expect(
       (screen.getByRole("button", { name: "Gunakan kupon" }) as HTMLButtonElement).disabled,
     ).toBe(true);

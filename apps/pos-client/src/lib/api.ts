@@ -49,6 +49,8 @@ export type Coupon = {
   discount_type: "percent" | "amount";
   discount_value: number;
   min_subtotal: number;
+  usage_limit: number;
+  used_count: number;
   valid_from?: string | null;
   valid_until?: string | null;
 };
@@ -134,6 +136,7 @@ export type CheckoutOrderDiscount = {
   type: "percent" | "amount";
   value: number;
   reason: string;
+  coupon_code?: string | null;
 };
 
 export type CheckoutRequest = {

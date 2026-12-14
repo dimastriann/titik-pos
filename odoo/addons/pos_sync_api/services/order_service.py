@@ -30,8 +30,7 @@ def _order_discount_percent(order, currency):
 def _assert_order_discount_allowed(device, order, currency):
     if device.user_id.titikpos_is_pos_manager:
         return
-    reason = ((order.get("order_discount") or {}).get("reason") or "").lower()
-    if reason.startswith("coupon:"):
+    if _coupon_code(order):
         return
     percent = _order_discount_percent(order, currency)
     if percent > MAX_CASHIER_ORDER_DISCOUNT:
@@ -40,6 +39,101 @@ def _assert_order_discount_allowed(device, order, currency):
 
 def _to_major(value, currency):
     return float(value or 0) / (10**currency.decimal_places)
+
+
+def _coupon_code(order):
+    discount = order.get("order_discount") or {}
+    code = (discount.get("coupon_code") or "").strip()
+    if code:
+        return code
+    reason = (discount.get("reason") or "").strip()
+    if reason.lower().startswith("coupon:"):
+        return reason.split(":", 1)[1].strip()
+    return ""
+
+
+def _subtotal_before_order_discount(order, currency):
+    total = 0.0
+    for line in order.get("lines") or []:
+        price = _to_major(line.get("unit_price"), currency)
+        qty = float(line.get("qty") or 0)
+        discount = float(line.get("discount") or 0)
+        total += price * qty * (1 - discount / 100.0)
+    return total
+
+
+def _coupon_for_order(env, device, order):
+    code = _coupon_code(order)
+    if not code:
+        return env["pos.sync.coupon"]
+    Coupon = env["pos.sync.coupon"].sudo()
+    company = device.pos_config_id.company_id
+    coupon = Coupon.search(
+        [
+            ("code", "=ilike", code),
+            ("company_id", "in", [False, company.id]),
+        ],
+        limit=1,
+    )
+    if not coupon:
+        raise ValueError(f"COUPON_INVALID: coupon {code} is not available.")
+    env.cr.execute("SELECT id FROM pos_sync_coupon WHERE id = %s FOR UPDATE", (coupon.id,))
+
+    today = fields.Date.context_today(coupon)
+    if coupon.valid_from and coupon.valid_from > today:
+        raise ValueError(f"COUPON_INVALID: coupon {code} is not active yet.")
+    if coupon.valid_until and coupon.valid_until < today:
+        raise ValueError(f"COUPON_INVALID: coupon {code} has expired.")
+
+    subtotal = _subtotal_before_order_discount(order, coupon.currency_id)
+    if subtotal < coupon.min_subtotal:
+        raise ValueError(f"COUPON_MIN_SUBTOTAL: coupon {code} requires minimum spend.")
+
+    discount = order.get("order_discount") or {}
+    discount_type = discount.get("type")
+    value = discount.get("value")
+    if discount_type != coupon.discount_type:
+        raise ValueError(f"COUPON_MISMATCH: coupon {code} discount type mismatch.")
+    if coupon.discount_type == "percent":
+        if float(value or 0) != coupon.discount_value:
+            raise ValueError(f"COUPON_MISMATCH: coupon {code} discount value mismatch.")
+    elif int(round(float(value or 0))) != int(round(coupon.discount_value * 10**coupon.currency_id.decimal_places)):
+        raise ValueError(f"COUPON_MISMATCH: coupon {code} discount value mismatch.")
+
+    if coupon.usage_limit:
+        used = (
+            env["pos.sync.coupon.redemption"]
+            .sudo()
+            .search_count(
+                [
+                    ("coupon_id", "=", coupon.id),
+                    ("order_uuid", "!=", order.get("id")),
+                ]
+            )
+        )
+        if used >= coupon.usage_limit:
+            raise ValueError(f"COUPON_USED: coupon {code} has reached its usage limit.")
+    return coupon
+
+
+def _redeem_coupon(env, device, order, saved_order):
+    coupon = _coupon_for_order(env, device, order)
+    if not coupon:
+        return
+    Redemption = env["pos.sync.coupon.redemption"].sudo()
+    if Redemption.search_count([("order_uuid", "=", order.get("id"))]):
+        return
+    Redemption.create(
+        {
+            "coupon_id": coupon.id,
+            "order_uuid": order.get("id"),
+            "order_id": saved_order.id if saved_order else False,
+            "device_id": device.id,
+            "company_id": coupon.company_id.id,
+            "discount_type": coupon.discount_type,
+            "discount_value": coupon.discount_value,
+        }
+    )
 
 
 def _resolve_payment_method(config, payment):
@@ -136,6 +230,7 @@ def _build_order(env, device, order):
 
     currency = config.currency_id
     _assert_order_discount_allowed(device, order, currency)
+    _coupon_for_order(env, device, order)
     totals = order.get("totals") or {}
     payments = order.get("payments") or []
     if not payments:
@@ -196,8 +291,15 @@ def _build_order(env, device, order):
 
 def _rejection_code(message):
     text = str(message).upper()
-    if "DISCOUNT_APPROVAL_REQUIRED" in text:
-        return "DISCOUNT_APPROVAL_REQUIRED"
+    for code in (
+        "DISCOUNT_APPROVAL_REQUIRED",
+        "COUPON_INVALID",
+        "COUPON_MIN_SUBTOTAL",
+        "COUPON_MISMATCH",
+        "COUPON_USED",
+    ):
+        if code in text:
+            return code
     if "PRICE_MISMATCH" in text or "TOTAL MISMATCH" in text:
         return "PRICE_MISMATCH"
     if "STOCK" in text:
@@ -229,6 +331,8 @@ def sync_orders(env, device, orders):
             with user_env.cr.savepoint():
                 odoo_order = _build_order(user_env, device, order)
                 PosOrder.sync_from_ui([odoo_order])
+                saved_for_coupon = PosOrder.search([("uuid", "=", order_uuid)], limit=1)
+                _redeem_coupon(user_env, device, order, saved_for_coupon)
         except (UserError, ValidationError, ValueError) as exc:
             results.append(
                 {

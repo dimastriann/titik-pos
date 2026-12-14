@@ -701,6 +701,86 @@ class TestPosSyncApi(HttpCase):
         self.assertEqual(saved.lines[0].discount, 10.0)
         self.assertEqual(saved.general_customer_note, "Less sugar")
 
+    def test_coupon_redemption_is_idempotent_and_limited(self):
+        pair = self._pair()
+        token = pair["device_token"]
+        suffix = secrets.token_hex(3).upper()
+        coupon = self.env["pos.sync.coupon"].create(
+            {
+                "code": f"COUPON{suffix}",
+                "name": "Coupon Test",
+                "discount_type": "percent",
+                "discount_value": 10.0,
+                "usage_limit": 1,
+                "company_id": self.company.id,
+            }
+        )
+        amount = int(round(10000.0 * 10**self.currency.decimal_places))
+        discounted = int(round(9000.0 * 10**self.currency.decimal_places))
+
+        def payload(order_uuid):
+            return {
+                "orders": [
+                    {
+                        "id": order_uuid,
+                        "lines": [
+                            {
+                                "product_id": self.product.id,
+                                "qty": 1,
+                                "unit_price": amount,
+                                "tax_ids": [],
+                                "discount": 10,
+                            }
+                        ],
+                        "payments": [
+                            {
+                                "payment_method_id": self.payment_method.id,
+                                "amount": discounted,
+                                "method": "cash",
+                            }
+                        ],
+                        "totals": {
+                            "subtotal": discounted,
+                            "discount": amount - discounted,
+                            "tax": 0,
+                            "total": discounted,
+                        },
+                        "order_discount": {
+                            "type": "percent",
+                            "value": 10,
+                            "reason": f"coupon:{coupon.code}",
+                            "coupon_code": coupon.code,
+                        },
+                    }
+                ]
+            }
+
+        first_uuid = str(uuid.uuid4())
+        first = self.url_open(
+            "/api/v1/sync/orders",
+            json=payload(first_uuid),
+            headers=self._headers(token),
+        )
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(first.json()["results"][0]["status"], "accepted")
+        self.assertEqual(coupon.used_count, 1)
+
+        duplicate = self.url_open(
+            "/api/v1/sync/orders",
+            json=payload(first_uuid),
+            headers=self._headers(token),
+        )
+        self.assertEqual(duplicate.json()["results"][0]["status"], "duplicate")
+        self.assertEqual(coupon.used_count, 1)
+
+        second = self.url_open(
+            "/api/v1/sync/orders",
+            json=payload(str(uuid.uuid4())),
+            headers=self._headers(token),
+        )
+        self.assertEqual(second.json()["results"][0]["status"], "rejected")
+        self.assertEqual(second.json()["results"][0]["code"], "COUPON_USED")
+
     def test_order_discount_approval_guard(self):
         from odoo.addons.pos_sync_api.services.order_service import (
             _assert_order_discount_allowed,

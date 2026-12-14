@@ -110,6 +110,8 @@ pub struct CheckoutOrderDiscount {
     pub value: f64,
     #[serde(default)]
     pub reason: String,
+    #[serde(default)]
+    pub coupon_code: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -13,6 +13,8 @@
                 <field name="min_subtotal" widget="monetary" />
                 <field name="valid_from" />
                 <field name="valid_until" />
+                <field name="usage_limit" />
+                <field name="used_count" />
                 <field name="active" widget="boolean_toggle" />
             </list>
         </field>
@@ -40,6 +42,8 @@
                         <group>
                             <field name="valid_from" />
                             <field name="valid_until" />
+                            <field name="usage_limit" />
+                            <field name="used_count" readonly="1" />
                             <field name="company_id" groups="base.group_multi_company" />
                             <field name="active" />
                         </group>

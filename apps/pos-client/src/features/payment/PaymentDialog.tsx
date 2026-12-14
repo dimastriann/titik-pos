@@ -230,6 +230,9 @@ export function PaymentDialog({
               type: orderDiscount.type,
               value: orderDiscount.value,
               reason: orderDiscountReason,
+              coupon_code: orderDiscountReason.startsWith("coupon:")
+                ? orderDiscountReason.slice("coupon:".length)
+                : null,
             }
           : null,
       };

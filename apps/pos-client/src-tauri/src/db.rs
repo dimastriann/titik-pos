@@ -685,6 +685,7 @@ impl Db {
                 "type": discount.r#type,
                 "value": discount.value,
                 "reason": discount.reason,
+                "coupon_code": discount.coupon_code,
             })),
         });
         tx.execute(
@@ -1695,6 +1696,7 @@ mod tests {
             r#type: "percent".to_string(),
             value: 10.0,
             reason: "promo".to_string(),
+            coupon_code: None,
         });
         db.create_order(
             &request,

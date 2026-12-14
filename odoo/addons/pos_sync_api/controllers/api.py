@@ -53,6 +53,8 @@ def _coupon_payload(coupon, currency):
             coupon.discount_value if coupon.discount_type == "percent" else int(round(coupon.discount_value * factor))
         ),
         "min_subtotal": int(round(coupon.min_subtotal * factor)),
+        "usage_limit": coupon.usage_limit,
+        "used_count": coupon.used_count,
         "valid_from": fields.Date.to_string(coupon.valid_from) if coupon.valid_from else None,
         "valid_until": fields.Date.to_string(coupon.valid_until) if coupon.valid_until else None,
     }
@@ -76,7 +78,7 @@ class TitikPOSApi(http.Controller):
             {
                 "status": "ok",
                 "service": "pos_sync_api",
-                "version": "20.0.1.3.0",
+                "version": "20.0.1.4.0",
             }
         )
 

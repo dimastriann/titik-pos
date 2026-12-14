@@ -626,7 +626,15 @@ components:
           type: boolean
     Coupon:
       type: object
-      required: [id, code, name, discount_type, discount_value, min_subtotal]
+      required:
+        - id
+        - code
+        - name
+        - discount_type
+        - discount_value
+        - min_subtotal
+        - usage_limit
+        - used_count
       properties:
         id:
           type: integer
@@ -643,6 +651,11 @@ components:
         min_subtotal:
           type: integer
           description: Minimum subtotal in integer minor units.
+        usage_limit:
+          type: integer
+          description: Maximum redemptions; 0 means unlimited.
+        used_count:
+          type: integer
         valid_from:
           type:
             - string
@@ -871,6 +884,10 @@ components:
           description: Percentage, or amount in integer minor units.
         reason:
           type: string
+        coupon_code:
+          type:
+            - string
+            - "null"
     Payment:
       type: object
       required: [amount]
