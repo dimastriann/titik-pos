@@ -60,3 +60,7 @@ Thumbs.db
 *.zip
 *.msi
 *.exe
+
+# MkDocs
+site/
+.cache/

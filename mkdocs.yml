@@ -1,0 +1,98 @@
+site_name: TitikPOS
+site_description: Offline-first Point of Sale for desktop and mobile, powered by Tauri 2 and Odoo 20.
+site_url: https://dimastriann.github.io/titik-pos/
+repo_url: https://github.com/dimastriann/titik-pos
+repo_name: dimastriann/titik-pos
+edit_uri: edit/main/docs/
+
+docs_dir: docs
+
+exclude_docs: |
+  PLANNING.md
+  adr/
+  mockups/
+  odoo/
+
+theme:
+  name: material
+  language: en
+  logo: assets/logo.png
+  favicon: assets/logo.png
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+nav:
+  - Home: index.md
+  - User Guide:
+      - Getting Started: user-guide/getting-started.md
+      - Opening & Closing Shifts: user-guide/shifts.md
+      - Selling, Discounts & Coupons: user-guide/selling.md
+      - Payments: user-guide/payments.md
+      - Refunds & Voids: user-guide/refunds.md
+      - Reports & Backup: user-guide/reports.md
+      - Troubleshooting: user-guide/troubleshooting.md
+  - Admin Guide:
+      - Device Pairing: admin-guide/device-pairing.md
+      - Odoo Configuration: admin-guide/odoo-configuration.md
+      - Roles & Permissions: admin-guide/roles.md
+      - Backup & Restore: admin-guide/backup-restore.md
+      - Upgrades: admin-guide/upgrades.md
+  - Technical:
+      - Architecture: technical/architecture.md
+      - Canonical API: technical/api.md
+      - Odoo Sync: technical/odoo-sync.md
+      - Offline & Outbox: technical/offline-sync.md
+      - Security: technical/security.md
+      - Load Testing: technical/load-testing.md
+      - Release Process: technical/release.md
+  - Reference:
+      - Keyboard Shortcuts: reference/shortcuts.md
+      - FAQ: reference/faq.md
+      - Known Limitations: reference/known-limitations.md
+      - Glossary: reference/glossary.md
+
+extra_css:
+  - stylesheets/extra.css
+
+extra:
+  generator: false
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+copyright: Copyright &copy; 2026 TitikPOS

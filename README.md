@@ -39,11 +39,29 @@ scripts/                  # helper scripts
 
 ## Documentation
 
+Public docs site: <https://dimastriann.github.io/titik-pos/>
+
+- [User Guide](docs/user-guide/getting-started.md)
+- [Admin Guide](docs/admin-guide/device-pairing.md)
+- [Technical Docs](docs/technical/architecture.md)
+- [Reference](docs/reference/shortcuts.md)
+- [Canonical API (OpenAPI)](contract/openapi.yaml)
+
+Internal/reference material (excluded from the published site):
+
 - [Planning & System Design](docs/PLANNING.md)
 - [Architecture Decision Records](docs/adr/README.md)
-- [Canonical API (OpenAPI)](contract/openapi.yaml)
 - [UI Mockups](docs/mockups/index.html)
 - [Odoo Local Setup](docs/odoo/LOCAL_SETUP.md)
+
+### Preview docs locally
+
+```bash
+pip install -r requirements-docs.txt
+mkdocs serve
+```
+
+Build with strict validation using `mkdocs build --strict`.
 
 ## Quick start
 

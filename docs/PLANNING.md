@@ -675,7 +675,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T7.1 Sales/shift/audit reports (daily sales/payments/products plus refund/void/review counts, manager-only shift history, and CSV export).
 - [ ] T7.2 e-Faktur batch.
 - [ ] T7.3 Load test (k6) + catalog/order tuning (health/catalog/order harness; catalog 1 VU p95 ~105 ms, catalog 5 VUs p95 ~1.14 s, order push 1 VU p95 ~320 ms; per-device lease throttling and per-config order serialization added; production multi-config load run pending).
-- [ ] T7.4 Final hardening + operational documentation (MkDocs/GitHub Pages documentation site and user guide planned; see Section 23).
+- [ ] T7.4 Final hardening + operational documentation (initial MkDocs/GitHub Pages docs site and user/admin/technical/reference guide implemented; see Section 23; release hardening/E2E remain).
 
 **Acceptance criteria:** accurate reports; load targets met; complete documentation.
 
@@ -955,9 +955,9 @@ Notes: separate AI service, async queue, cache, and rate limiting. Text-to-SQL o
 
 ---
 
-## 23. Documentation Site & User Guide (Planned)
+## 23. Documentation Site & User Guide (Implemented — initial version)
 
-> **Status: planned; discussion pending.** No MkDocs/GitHub Pages configuration or workflow is added yet.
+> **Status: initial docs site implemented.** `mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`, custom maroon/white light-dark theme, and the first public guide set are in place. GitHub Pages must be set to **Source: GitHub Actions** in repository settings before the first publish. Content still needs screenshots, changelog/database pages, and ongoing maintenance.
 
 ### 23.1 Goal
 
@@ -991,14 +991,14 @@ requirements-docs.txt
 .github/workflows/docs.yml
 docs/
   index.md
+  assets/logo.png
+  stylesheets/extra.css
   user-guide/
     getting-started.md
     shifts.md
     selling.md
     payments.md
-    customers.md
     refunds.md
-    receipts.md
     reports.md
     troubleshooting.md
   admin-guide/
@@ -1012,17 +1012,17 @@ docs/
     api.md
     odoo-sync.md
     offline-sync.md
-    database.md
     security.md
-    release.md
     load-testing.md
+    release.md
   reference/
     faq.md
     shortcuts.md
     glossary.md
-    changelog.md
     known-limitations.md
 ```
+
+Documented changes from the proposal: customer creation is covered in `selling.md`; receipts under `payments.md`; database/changelog pages remain future additions. The existing `docs/` directory is the source with `exclude_docs` for internal material.
 
 Existing material such as `docs/PLANNING.md`, `docs/adr/`, `docs/mockups/`, and `docs/odoo/` can remain internal or be selectively published. Use MkDocs `exclude_docs` (or maintain a separate docs source directory) so internal planning and operational details are not published accidentally.
 
@@ -1037,13 +1037,22 @@ Existing material such as `docs/PLANNING.md`, `docs/adr/`, `docs/mockups/`, and 
 - Keep docs builds independent from Odoo/Tauri builds.
 - No secrets/PII, customer data, internal URLs, or credentials in examples or screenshots.
 
-### 23.5 Decisions to discuss later
+#### 23.5 Decisions
 
-1. Should the site be public from day one or internal-first?
-2. Indonesian-only, English-only, or bilingual (`id`/`en`) with separate navigation?
-3. Version docs per release using `mike`, or keep a single current version initially?
-4. Which internal docs (ADRs, planning, mockups, Odoo setup) are safe to publish?
-5. Use the existing `docs/` directory as MkDocs source with exclusions, or create a dedicated `site-docs/` source?
-6. Custom domain and branding timeline.
-7. Screenshot policy: reuse mockups first, then replace with real app screenshots.
-8. Ownership/review workflow for keeping the user guide current after feature changes.
+Implemented defaults:
+
+- Public GitHub Pages project site from day one; enable **Settings → Pages → Source: GitHub Actions**.
+- Docs in **English** initially, matching the repository; Indonesian UI strings remain in the app.
+- Single current version; `mike` versioning deferred.
+- Existing `docs/` used as source with `exclude_docs`: `PLANNING.md`, `adr/`, `mockups/`, `odoo/`.
+- Theme uses TitikPOS maroon/white tokens for light and dark modes, with the 128px app icon as logo/favicon.
+- No custom domain yet; `site_url` uses the project-page URL including the repo path.
+- Deploy only from `main` (plus manual dispatch); pull requests run `mkdocs build --strict` only.
+
+Still open:
+
+1. Custom domain and branding timeline.
+2. Screenshot policy: reuse mockups first, then replace with real app screenshots.
+3. Bilingual navigation or English-only long term.
+4. Ownership/review workflow for keeping the user guide current after feature changes.
+5. Material for MkDocs reaches end of life on May 5, 2027; evaluate migration to Zensical or another maintained generator before then.
