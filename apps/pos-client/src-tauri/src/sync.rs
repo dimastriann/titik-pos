@@ -665,4 +665,183 @@ mod tests {
         assert!(db.pending_orders().expect("pending").is_empty());
         sync.assert();
     }
+
+    #[tokio::test]
+    async fn smoke_pair_shift_checkout_refund_close() {
+        let server = MockServer::start();
+        let pair = server.mock(|when, then| {
+            when.method(POST).path("/api/v1/auth/pair");
+            then.status(200).json_body(json!({
+                "device_uuid": "device-smoke",
+                "device_token": "token-smoke"
+            }));
+        });
+        let config = server.mock(|when, then| {
+            when.method(GET)
+                .path("/api/v1/config")
+                .header("authorization", "Bearer token-smoke");
+            then.status(200).json_body(json!({
+                "outlet": {"id": 1, "name": "Smoke Outlet"},
+                "permissions": {"can_close_shift": true}
+            }));
+        });
+        let catalog = server.mock(|when, then| {
+            when.method(GET)
+                .path("/api/v1/catalog/products")
+                .query_param("limit", "100")
+                .header("authorization", "Bearer token-smoke");
+            then.status(200).json_body(json!({
+                "items": [{
+                    "id": 1,
+                    "name": "Kopi Susu",
+                    "default_code": "SKU-1",
+                    "barcode": "",
+                    "price": 2400000,
+                    "currency": "IDR",
+                    "tax_ids": [5],
+                    "taxes": [{
+                        "id": 5,
+                        "name": "PPN 11%",
+                        "amount": 11,
+                        "amount_type": "percent",
+                        "price_include": false,
+                        "include_base_amount": false
+                    }],
+                    "category_ids": [],
+                    "category_names": [],
+                    "active": true,
+                    "available_in_pos": true,
+                    "updated_at": "2026-12-01 08:00:00"
+                }],
+                "next_cursor": "cursor-smoke",
+                "has_more": false
+            }));
+        });
+        let open_shift = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/v1/sync/shifts/open")
+                .header("authorization", "Bearer token-smoke");
+            then.status(200).json_body(json!({"status": "open"}));
+        });
+        let order_push = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/v1/sync/orders")
+                .header("authorization", "Bearer token-smoke");
+            then.status(200).json_body(json!({
+                "results": [{
+                    "id": "order-smoke",
+                    "status": "accepted",
+                    "server_order_id": 42,
+                    "server_name": "POS/0042",
+                    "server_reference": "260-1-000042",
+                    "line_ids": [501],
+                    "state": "paid"
+                }]
+            }));
+        });
+        let return_push = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/v1/sync/returns")
+                .header("authorization", "Bearer token-smoke");
+            then.status(200).json_body(json!({
+                "results": [{
+                    "id": "return-smoke",
+                    "status": "accepted",
+                    "server_order_id": 43,
+                    "server_name": "POS/REF/0043",
+                    "server_reference": "260-1-000043"
+                }]
+            }));
+        });
+        let close_shift = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/v1/sync/shifts/close")
+                .header("authorization", "Bearer token-smoke");
+            then.status(200).json_body(json!({"status": "closed"}));
+        });
+
+        let client = ApiClient::new(server.base_url());
+        let session = client.pair("PAIR-SMOKE").await.expect("pair");
+        let token = session.device_token.as_str();
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+
+        let config_envelope = load_config(&client, &db, token).await.expect("config");
+        assert_eq!(config_envelope.source, "network");
+        let catalog_result = sync_catalog(&client, &db, token).await.expect("catalog");
+        assert_eq!(catalog_result.upserted, 1);
+        assert_eq!(catalog_result.total, 1);
+        assert!(!db.has_missing_tax_details().expect("tax details"));
+
+        let shift = client
+            .open_shift(token, 500_000, Some("smoke"), "session-open-smoke")
+            .await
+            .expect("open shift");
+        assert_eq!(shift["status"], "open");
+
+        let created = db
+            .create_order(
+                &checkout_request(),
+                "order-smoke",
+                "1",
+                "device-smoke",
+                "2026-12-01 08:00:00",
+                None,
+            )
+            .expect("checkout");
+        assert_eq!(created.status, "pending");
+        assert_eq!(db.pending_order_count().expect("pending"), 1);
+
+        let synced = sync_pending_orders(&client, &db, token)
+            .await
+            .expect("sync orders");
+        assert_eq!(synced.synced, 1);
+        assert_eq!(synced.pending, 0);
+        assert_eq!(
+            db.order_status("order-smoke").expect("status").as_deref(),
+            Some("synced")
+        );
+
+        let detail = db.get_order_detail("order-smoke").expect("detail");
+        assert_eq!(detail.server_name.as_deref(), Some("POS/0042"));
+        assert_eq!(detail.lines[0].server_line_id, Some(501));
+
+        let refund = db
+            .create_return(
+                "return-smoke",
+                "order-smoke",
+                "Wrong item",
+                &[501],
+                "2026-12-01 08:05:00",
+            )
+            .expect("refund request");
+        assert_eq!(refund.status, "pending");
+        let refunded = sync_pending_returns(&client, &db, token)
+            .await
+            .expect("sync returns");
+        assert_eq!(refunded.synced, 1);
+        assert_eq!(refunded.pending, 0);
+        assert!(db.pending_returns().expect("pending returns").is_empty());
+
+        let closed = client
+            .close_shift(
+                token,
+                500_000,
+                &[crate::models::ShiftClosingCount {
+                    payment_method_id: 1,
+                    amount: 500_000,
+                }],
+                "session-close-smoke",
+            )
+            .await
+            .expect("close shift");
+        assert_eq!(closed["status"], "closed");
+
+        pair.assert();
+        config.assert();
+        catalog.assert();
+        open_shift.assert();
+        order_push.assert();
+        return_push.assert();
+        close_shift.assert();
+    }
 }

@@ -135,7 +135,7 @@ Numbers in Odoo 20:
 # React: unit + component + App integration (72 tests)
 pnpm --filter pos-client test
 
-# Tauri/Rust: SQLite + mock HTTP integration (30 tests, 1 keyring test ignored)
+# Tauri/Rust: SQLite + mock HTTP integration (31 tests, 1 keyring test ignored)
 cd apps/pos-client/src-tauri
 cargo test
 
@@ -153,7 +153,9 @@ k6 run loadtest/pos-api.js
 ```
 
 Odoo tests use the dev DB; stop the server on port 8069 first (or use a separate DB).
-Playwright E2E is deliberately postponed. CI (`.github/workflows/ci.yml`) runs client,
+The Rust suite includes a core smoke test for the full lifecycle: pair, config/catalog, open
+shift, offline checkout, order sync, refund, and close shift against SQLite + mock Odoo HTTP.
+Desktop Playwright + `tauri-driver` UI E2E is still postponed. CI (`.github/workflows/ci.yml`) runs client,
 Rust, and Odoo lint; the Odoo suite is run locally because it needs the Odoo 20 runtime.
 Load-test scenarios and staging-only order-push usage are documented in
 [`loadtest/README.md`](loadtest/README.md).
