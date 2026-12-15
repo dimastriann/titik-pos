@@ -58,10 +58,10 @@ Internal/reference material (excluded from the published site):
 
 ```bash
 pip install -r requirements-docs.txt
-mkdocs serve
+zensical serve
 ```
 
-Build with strict validation using `mkdocs build --strict`.
+Build with strict validation using `zensical build --strict`.
 
 ## Quick start
 

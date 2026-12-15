@@ -61,6 +61,6 @@ Thumbs.db
 *.msi
 *.exe
 
-# MkDocs
+# Docs build output
 site/
 .cache/

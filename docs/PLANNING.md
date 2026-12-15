@@ -675,7 +675,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T7.1 Sales/shift/audit reports (daily sales/payments/products plus refund/void/review counts, manager-only shift history, and CSV export).
 - [ ] T7.2 e-Faktur batch.
 - [ ] T7.3 Load test (k6) + catalog/order tuning (health/catalog/order harness; catalog 1 VU p95 ~105 ms, catalog 5 VUs p95 ~1.14 s, order push 1 VU p95 ~320 ms; per-device lease throttling and per-config order serialization added; production multi-config load run pending).
-- [ ] T7.4 Final hardening + operational documentation (initial MkDocs/GitHub Pages docs site and user/admin/technical/reference guide implemented; see Section 23; release hardening/E2E remain).
+- [ ] T7.4 Final hardening + operational documentation (initial Zensical/GitHub Pages docs site and user/admin/technical/reference guide implemented; see Section 23; release hardening/E2E remain).
 
 **Acceptance criteria:** accurate reports; load targets met; complete documentation.
 
@@ -957,7 +957,7 @@ Notes: separate AI service, async queue, cache, and rate limiting. Text-to-SQL o
 
 ## 23. Documentation Site & User Guide (Implemented — initial version)
 
-> **Status: initial docs site implemented.** `mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`, custom maroon/white light-dark theme, and the first public guide set are in place. GitHub Pages must be set to **Source: GitHub Actions** in repository settings before the first publish. Content still needs screenshots, changelog/database pages, and ongoing maintenance.
+> **Status: docs site implemented and deployed.** `mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`, custom maroon/white light-dark theme, and the first public guide set are in place. GitHub Pages is configured with **Source: GitHub Actions**. The build migrated from Material for MkDocs to **Zensical 0.1.6** on 15 Dec 2026 using the Material-compatible `classic` theme variant. Content still needs screenshots, changelog/database pages, and ongoing maintenance.
 
 ### 23.1 Goal
 
@@ -970,20 +970,21 @@ The docs site should cover:
 - **Technical docs:** architecture, canonical API, Odoo sync, offline/outbox, SQLite schema, security, release, load testing.
 - **Reference:** FAQ, keyboard shortcuts, glossary, changelog, known limitations.
 
-### 23.2 Proposed stack
+### 23.2 Stack
 
-| Area | Proposal |
+| Area | Choice |
 |---|---|
-| Generator | **MkDocs + Material for MkDocs** (recommended) |
+| Generator | **Zensical 0.1.6** (Material-compatible `classic` variant) |
+| Config | Existing `mkdocs.yml` (Zensical reads it natively) |
 | Hosting | GitHub Pages (project site) |
 | Build/deploy | GitHub Actions + `actions/deploy-pages` |
-| Search | Material built-in client-side search |
-| Versioning | Defer; `mike` can be added later for per-release docs |
+| Search | Zensical/Material-compatible built-in client-side search |
+| Versioning | Defer; add versioning later if needed |
 | Domain | Use `https://<owner>.github.io/<repo>/` first; custom domain later |
 
-Why MkDocs: the repo already uses Python tooling, static output is simple, Material has built-in search/navigation, and GitHub Pages deployment is low-maintenance. Docusaurus is the alternative if a React-based docs site or stronger versioning becomes necessary; VitePress is an option if the docs site should match a Vue stack.
+Zensical is the maintained successor from the Material for MkDocs team. It uses the existing project structure and configuration, builds the current theme with the `classic` variant, and avoids the Material EOL on 5 May 2027. The repository keeps `mkdocs.yml` so the site remains portable and can still be built by MkDocs for comparison during transition. Docusaurus remains an option if a React-based docs site or stronger versioning is required later.
 
-### 23.3 Proposed repository layout
+### 23.3 Repository layout
 
 ```text
 mkdocs.yml
@@ -1024,13 +1025,13 @@ docs/
 
 Documented changes from the proposal: customer creation is covered in `selling.md`; receipts under `payments.md`; database/changelog pages remain future additions. The existing `docs/` directory is the source with `exclude_docs` for internal material.
 
-Existing material such as `docs/PLANNING.md`, `docs/adr/`, `docs/mockups/`, and `docs/odoo/` can remain internal or be selectively published. Use MkDocs `exclude_docs` (or maintain a separate docs source directory) so internal planning and operational details are not published accidentally.
+Existing material such as `docs/PLANNING.md`, `docs/adr/`, `docs/mockups/`, and `docs/odoo/` can remain internal or be selectively published. Use Zensical/MkDocs `exclude_docs` (or maintain a separate docs source directory) so internal planning and operational details are not published accidentally.
 
 ### 23.4 GitHub Pages deployment plan
 
 - Source: **GitHub Actions**, not a published branch.
 - Trigger: push to `main` for docs-related paths, plus manual dispatch.
-- PR validation: `mkdocs build --strict` and link/nav checks.
+- PR validation: `zensical build --strict` and link/nav checks.
 - Deploy job permissions: `contents: read`, `pages: write`, `id-token: write`.
 - Use `actions/configure-pages`, `actions/upload-pages-artifact`, and `actions/deploy-pages`.
 - Set `site_url` to the project-page URL (including the repo path) so search/navigation links work under `/<repo>/`.
@@ -1045,7 +1046,8 @@ Implemented defaults:
 - Docs in **English** initially, matching the repository; Indonesian UI strings remain in the app.
 - Single current version; `mike` versioning deferred.
 - Existing `docs/` used as source with `exclude_docs`: `PLANNING.md`, `adr/`, `mockups/`, `odoo/`.
-- Theme uses TitikPOS maroon/white tokens for light and dark modes, with the 128px app icon as logo/favicon.
+- Zensical `classic` theme uses TitikPOS maroon/white tokens for light and dark modes, with the 128px app icon as logo/favicon.
+- Build command: `zensical build --strict`; dependency constraint: `zensical>=0.1.6,<0.2`.
 - No custom domain yet; `site_url` uses the project-page URL including the repo path.
 - Deploy only from `main` (plus manual dispatch); pull requests run `mkdocs build --strict` only.
 
@@ -1055,4 +1057,4 @@ Still open:
 2. Screenshot policy: reuse mockups first, then replace with real app screenshots.
 3. Bilingual navigation or English-only long term.
 4. Ownership/review workflow for keeping the user guide current after feature changes.
-5. Material for MkDocs reaches end of life on May 5, 2027; evaluate migration to Zensical or another maintained generator before then.
+5. Zensical is still 0.x; review its release notes and re-run `zensical build --strict` when upgrading the pinned range.
