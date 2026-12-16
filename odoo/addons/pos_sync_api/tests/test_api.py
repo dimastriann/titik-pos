@@ -1,5 +1,6 @@
 import secrets
 import uuid
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from odoo import Command
@@ -365,6 +366,19 @@ class TestPosSyncApi(HttpCase):
             }
         )
         self.env.flush_all()
+        # Odoo 20 stamps write_date from the transaction clock, which does not
+        # advance inside a test transaction. Move both timestamps as a later
+        # write transaction would so the delta cursor sees this update.
+        newer = datetime.now(UTC).replace(tzinfo=None, microsecond=0) + timedelta(seconds=1)
+        self.env.cr.execute(
+            "UPDATE product_product SET write_date = %s WHERE id = %s",
+            (newer, self.product.id),
+        )
+        self.env.cr.execute(
+            "UPDATE product_template SET write_date = %s WHERE id = %s",
+            (newer, self.product.product_tmpl_id.id),
+        )
+        self.env.invalidate_all()
         delta = self._get(
             "/api/v1/catalog/products",
             token,
