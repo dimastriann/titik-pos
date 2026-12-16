@@ -55,6 +55,37 @@ jobs:
       - run: cargo build
         working-directory: apps/pos-client/src-tauri
 
+  e2e-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.25.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "apps/pos-client/src-tauri -> target"
+      - name: Cache tauri-driver
+        id: cache-tauri-driver
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/tauri-driver.exe
+          key: tauri-driver-${{ runner.os }}-2.2.0
+      - name: Install tauri-driver
+        if: steps.cache-tauri-driver.outputs.cache-hit != 'true'
+        run: cargo install tauri-driver --version 2.2.0 --locked
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter pos-client build
+      - run: cargo build
+        working-directory: apps/pos-client/src-tauri
+      - run: pnpm --filter pos-client test:e2e
+
   odoo-lint:
     runs-on: ubuntu-latest
     steps:
@@ -66,3 +97,42 @@ jobs:
       - run: ruff check odoo/addons/pos_sync_api
       - run: ruff format --check odoo/addons/pos_sync_api
       - run: python -m compileall -q odoo/addons/pos_sync_api
+
+  odoo-integration:
+    runs-on: ubuntu-latest
+    needs: odoo-lint
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: odoo
+          POSTGRES_PASSWORD: odoo
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U odoo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Odoo addon tests
+        shell: bash
+        run: |
+          docker run --rm \
+            --add-host=host.docker.internal:host-gateway \
+            -e HOST=host.docker.internal \
+            -e PORT=5432 \
+            -e USER=odoo \
+            -e PASSWORD=odoo \
+            -v "$GITHUB_WORKSPACE/odoo/addons:/mnt/extra-addons:ro" \
+            odoo:20.0 \
+            odoo -d titikpos_ci \
+              -i pos_sync_api \
+              --test-tags /pos_sync_api \
+              --stop-after-init \
+              --without-demo=all \
+              --http-port=8071 \
+              --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons
