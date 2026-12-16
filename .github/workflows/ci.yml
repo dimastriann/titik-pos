@@ -58,6 +58,9 @@ jobs:
   e2e-desktop:
     runs-on: windows-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -71,6 +74,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: "apps/pos-client/src-tauri -> target"
+          cache-on-failure: true
       - name: Cache tauri-driver
         id: cache-tauri-driver
         uses: actions/cache@v4
@@ -80,6 +84,12 @@ jobs:
       - name: Install tauri-driver
         if: steps.cache-tauri-driver.outputs.cache-hit != 'true'
         run: cargo install tauri-driver --version 2.2.0 --locked
+      - name: Save tauri-driver cache
+        if: steps.cache-tauri-driver.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cargo/bin/tauri-driver.exe
+          key: tauri-driver-${{ runner.os }}-2.2.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter pos-client build
       - run: cargo build
@@ -88,13 +98,29 @@ jobs:
         shell: pwsh
         run: |
           pnpm --filter pos-client test:e2e 2>&1 | Tee-Object -FilePath e2e-desktop.log
-          $exit = $LASTEXITCODE
-          if ($exit -ne 0) {
-            $tail = Get-Content e2e-desktop.log -Tail 120 -Raw
-            $escaped = $tail.Replace("%", "%25").Replace("`r", "%0D").Replace("`n", "%0A")
-            Write-Host "::error title=E2E failure log::$escaped"
-          }
-          exit $exit
+          exit $LASTEXITCODE
+      - name: Publish E2E failure log
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          $tail = Get-Content e2e-desktop.log -Tail 300 -Raw
+          $payload = @{
+            name = "e2e-desktop-log"
+            head_sha = $env:SHA
+            status = "completed"
+            conclusion = "success"
+            output = @{
+              title = "E2E failure log"
+              summary = "Tail of e2e-desktop.log"
+              text = $tail
+            }
+          } | ConvertTo-Json -Depth 5
+          $payload | Set-Content -Path e2e-payload.json -Encoding utf8
+          Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$env:REPO/check-runs" -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" } -ContentType "application/json" -InFile e2e-payload.json
       - if: always()
         uses: actions/upload-artifact@v4
         with:
