@@ -84,7 +84,22 @@ jobs:
       - run: pnpm --filter pos-client build
       - run: cargo build
         working-directory: apps/pos-client/src-tauri
-      - run: pnpm --filter pos-client test:e2e
+      - name: Run desktop E2E
+        shell: pwsh
+        run: |
+          pnpm --filter pos-client test:e2e 2>&1 | Tee-Object -FilePath e2e-desktop.log
+          $exit = $LASTEXITCODE
+          if ($exit -ne 0) {
+            $tail = Get-Content e2e-desktop.log -Tail 120 -Raw
+            $escaped = $tail.Replace("%", "%25").Replace("`r", "%0D").Replace("`n", "%0A")
+            Write-Host "::error title=E2E failure log::$escaped"
+          }
+          exit $exit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-desktop-log
+          path: e2e-desktop.log
 
   odoo-lint:
     runs-on: ubuntu-latest
