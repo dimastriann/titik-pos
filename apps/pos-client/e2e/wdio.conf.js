@@ -69,7 +69,7 @@ export const config = {
       },
     ],
   ],
-  logLevel: "warn",
+  logLevel: process.env.E2E_LOG_LEVEL ?? "warn",
   waitforTimeout: 15000,
   connectionRetryTimeout: 120000,
   connectionRetryCount: 2,

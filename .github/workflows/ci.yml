@@ -59,7 +59,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:
-      contents: read
+      contents: write
       checks: write
     steps:
       - uses: actions/checkout@v4
@@ -96,6 +96,8 @@ jobs:
         working-directory: apps/pos-client/src-tauri
       - name: Run desktop E2E
         shell: pwsh
+        env:
+          E2E_LOG_LEVEL: info
         run: |
           pnpm --filter pos-client test:e2e 2>&1 | Tee-Object -FilePath e2e-desktop.log
           exit $LASTEXITCODE
@@ -107,20 +109,12 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          $tail = Get-Content e2e-desktop.log -Tail 300 -Raw
-          $payload = @{
-            name = "e2e-desktop-log"
-            head_sha = $env:SHA
-            status = "completed"
-            conclusion = "success"
-            output = @{
-              title = "E2E failure log"
-              summary = "Tail of e2e-desktop.log"
-              text = $tail
-            }
-          } | ConvertTo-Json -Depth 5
+          $raw = Get-Content e2e-desktop.log -Raw
+          $tail = if ($raw.Length -gt 60000) { $raw.Substring($raw.Length - 60000) } else { $raw }
+          $body = "### E2E failure log`n`n" + '```text' + "`n" + $tail + "`n" + '```'
+          $payload = @{ body = $body } | ConvertTo-Json
           $payload | Set-Content -Path e2e-payload.json -Encoding utf8
-          Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$env:REPO/check-runs" -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" } -ContentType "application/json" -InFile e2e-payload.json
+          curl.exe -sS -f -X POST -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" --data-binary "@e2e-payload.json" "https://api.github.com/repos/$env:REPO/commits/$env:SHA/comments"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
