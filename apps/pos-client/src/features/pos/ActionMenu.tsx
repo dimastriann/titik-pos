@@ -50,6 +50,7 @@ export function ActionMenu({ actions, onClose }: ActionMenuProps) {
             <button
               key={action.id}
               type="button"
+              data-action={action.id}
               className={`action-card ${action.tone === "danger" ? "danger" : ""}`}
               disabled={action.disabled}
               onClick={() => {

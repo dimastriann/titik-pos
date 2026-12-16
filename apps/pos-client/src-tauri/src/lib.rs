@@ -15,9 +15,15 @@ use crate::db::Db;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(debug_assertions)]
+    let builder = builder.plugin(tauri_plugin_wdio::init());
+    builder
         .setup(|app| {
-            let dir = app.path().app_data_dir()?;
+            let dir = match std::env::var_os("TITIKPOS_DATA_DIR") {
+                Some(dir) => std::path::PathBuf::from(dir),
+                None => app.path().app_data_dir()?,
+            };
             std::fs::create_dir_all(&dir)?;
             let db = Db::open(&dir.join("titikpos.db")).map_err(|err| {
                 Box::new(std::io::Error::other(err.message)) as Box<dyn std::error::Error>

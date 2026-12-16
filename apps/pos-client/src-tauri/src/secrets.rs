@@ -8,8 +8,12 @@ mod platform {
     const SERVICE: &str = "id.titikpos.pos";
     const ACCOUNT: &str = "device_session";
 
+    fn service() -> String {
+        std::env::var("TITIKPOS_KEYRING_SERVICE").unwrap_or_else(|_| SERVICE.to_string())
+    }
+
     fn entry() -> Result<Entry, CommandError> {
-        Entry::new(SERVICE, ACCOUNT)
+        Entry::new(&service(), ACCOUNT)
             .map_err(|err| CommandError::new("SECURE_STORAGE", err.to_string()))
     }
 
