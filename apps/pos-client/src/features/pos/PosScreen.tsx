@@ -200,7 +200,10 @@ export function PosScreen({ session }: PosScreenProps) {
     onSuccess: () => {
       useCartStore.getState().clear();
       setActiveHoldId(null);
-      queryClient.clear();
+      queryClient.setQueryData(["session"], null);
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== "session",
+      });
     },
   });
   const holdMutation = useMutation({

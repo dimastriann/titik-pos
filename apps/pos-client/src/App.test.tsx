@@ -1,8 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import type { Config, ConfigEnvelope, Product } from "./lib/api";
+import { strings } from "./lib/strings";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),
@@ -73,5 +74,15 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "Kopi Senja" })).toBeTruthy();
     expect(await screen.findByText("Kopi Susu")).toBeTruthy();
     expect(screen.getByText("Kopi Senja · Dimas")).toBeTruthy();
+  });
+
+  it("returns to pairing after forgetting the device", async () => {
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Kopi Senja" });
+    fireEvent.click(screen.getByRole("button", { name: strings.pos.actions }));
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(strings.pos.logout) }));
+
+    expect(await screen.findByRole("heading", { name: strings.pairing.title })).toBeTruthy();
   });
 });
