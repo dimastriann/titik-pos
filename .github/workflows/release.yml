@@ -48,9 +48,20 @@ jobs:
         run: |
           version=$(node -p "require('./apps/pos-client/src-tauri/tauri.conf.json').version")
           test "v$version" = "${GITHUB_REF_NAME}"
+      - name: Verify updater signing secret
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Missing repository secret TAURI_SIGNING_PRIVATE_KEY (updater signing key)."
+            exit 1
+          fi
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/pos-client
           tagName: ${{ github.ref_name }}
@@ -58,6 +69,7 @@ jobs:
           releaseBody: "Lihat commit dan catatan rilis."
           releaseDraft: true
           prerelease: false
+          updaterJsonPreferNsis: true
           args: --target ${{ matrix.target }}
 
       - name: Package Windows portable

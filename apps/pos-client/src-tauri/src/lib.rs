@@ -22,6 +22,12 @@ pub fn run() {
         .plugin(tauri_plugin_wdio_webdriver::init());
     builder
         .setup(|app| {
+            #[cfg(desktop)]
+            {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+                app.handle().plugin(tauri_plugin_process::init())?;
+            }
             let dir = match std::env::var_os("TITIKPOS_DATA_DIR") {
                 Some(dir) => std::path::PathBuf::from(dir),
                 None => app.path().app_data_dir()?,

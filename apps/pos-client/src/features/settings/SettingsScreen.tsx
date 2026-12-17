@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check, type Update } from "@tauri-apps/plugin-updater";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -15,6 +17,15 @@ import { BackupSettings } from "./BackupSettings";
 import { PrinterSettings } from "./PrinterSettings";
 
 type Section = "general" | "devices" | "data" | "sync" | "security" | "about";
+
+type UpdateState =
+  | { kind: "idle" }
+  | { kind: "checking" }
+  | { kind: "available"; update: Update; version: string; notes: string }
+  | { kind: "downloading"; percent: number | null }
+  | { kind: "restarting" }
+  | { kind: "upToDate" }
+  | { kind: "error"; message: string };
 
 type SettingsScreenProps = {
   deviceUuid: string;
@@ -35,6 +46,7 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
   const [section, setSection] = useState<Section>("general");
   const syncMutation = useMutation({ mutationFn: syncCatalog });
   const [locale, setLocaleState] = useState<Locale>(() => getLocale());
+  const [updateState, setUpdateState] = useState<UpdateState>({ kind: "idle" });
   const [serverUrl, setServerUrl] = useState("");
   const serverInitialized = useRef(false);
   const serverTouched = useRef(false);
@@ -62,6 +74,61 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
     setLocaleState(next);
     setLocale(next);
   };
+
+  const checkForUpdates = async () => {
+    setUpdateState({ kind: "checking" });
+    try {
+      const update = await check();
+      if (!update) {
+        setUpdateState({ kind: "upToDate" });
+        return;
+      }
+      setUpdateState({
+        kind: "available",
+        update,
+        version: update.version,
+        notes: update.body ?? "",
+      });
+    } catch (error) {
+      setUpdateState({
+        kind: "error",
+        message: error instanceof Error ? error.message : strings.pos.updateFailed,
+      });
+    }
+  };
+
+  const installUpdate = async (update: Update) => {
+    setUpdateState({ kind: "downloading", percent: null });
+    try {
+      let total = 0;
+      let downloaded = 0;
+      await update.downloadAndInstall((event) => {
+        if (event.event === "Started") {
+          total = event.data.contentLength ?? 0;
+          setUpdateState({ kind: "downloading", percent: total > 0 ? 0 : null });
+        } else if (event.event === "Progress") {
+          downloaded += event.data.chunkLength;
+          setUpdateState({
+            kind: "downloading",
+            percent: total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : null,
+          });
+        } else {
+          setUpdateState({ kind: "restarting" });
+        }
+      });
+      await relaunch();
+    } catch (error) {
+      setUpdateState({
+        kind: "error",
+        message: error instanceof Error ? error.message : strings.pos.updateFailed,
+      });
+    }
+  };
+
+  const updateBusy =
+    updateState.kind === "checking" ||
+    updateState.kind === "downloading" ||
+    updateState.kind === "restarting";
 
   return (
     <section className="orders-screen">
@@ -220,14 +287,64 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
           ) : null}
 
           {section === "about" ? (
-            <article className="card data-card">
-              <div className="section-title">{strings.appName}</div>
-              <div className="kv">
-                <span>{strings.pos.settingsAboutVersion}</span>
-                <b>0.1.0</b>
-              </div>
-              <p className="muted">{strings.pos.settingsAboutLicense}</p>
-            </article>
+            <>
+              <article className="card data-card">
+                <div className="section-title">{strings.appName}</div>
+                <div className="kv">
+                  <span>{strings.pos.settingsAboutVersion}</span>
+                  <b>0.1.0</b>
+                </div>
+                <p className="muted">{strings.pos.settingsAboutLicense}</p>
+              </article>
+              <article className="card data-card">
+                <div className="section-title">{strings.pos.settingsAboutUpdates}</div>
+                <div className="setting-actions">
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => void checkForUpdates()}
+                    disabled={updateBusy}
+                  >
+                    {updateState.kind === "checking"
+                      ? strings.pos.updateChecking
+                      : strings.pos.updateCheck}
+                  </button>
+                </div>
+                {updateState.kind === "available" ? (
+                  <>
+                    <p className="banner success" role="status">
+                      {strings.pos.updateAvailable(updateState.version)}
+                    </p>
+                    {updateState.notes ? <p className="muted">{updateState.notes}</p> : null}
+                    <button
+                      type="button"
+                      className="checkout"
+                      onClick={() => void installUpdate(updateState.update)}
+                      disabled={updateBusy}
+                    >
+                      {strings.pos.updateInstall}
+                    </button>
+                  </>
+                ) : null}
+                {updateState.kind === "downloading" || updateState.kind === "restarting" ? (
+                  <p className="banner" role="status">
+                    {updateState.kind === "downloading"
+                      ? strings.pos.updateDownloading(updateState.percent)
+                      : strings.pos.updateRestarting}
+                  </p>
+                ) : null}
+                {updateState.kind === "upToDate" ? (
+                  <p className="banner success" role="status">
+                    {strings.pos.updateUpToDate}
+                  </p>
+                ) : null}
+                {updateState.kind === "error" ? (
+                  <p className="error-box" role="alert">
+                    {updateState.message}
+                  </p>
+                ) : null}
+              </article>
+            </>
           ) : null}
         </div>
       </div>
