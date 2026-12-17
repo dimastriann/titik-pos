@@ -61,9 +61,8 @@ export const config = {
       "@wdio/tauri-service",
       {
         appBinaryPath,
-        driverProvider: "external",
-        autoInstallTauriDriver: true,
-        autoDownloadEdgeDriver: process.env.CI !== "true",
+        driverProvider: "embedded",
+        embeddedPort: 4445,
         startTimeout: 60000,
         commandTimeout: 30000,
       },
@@ -92,6 +91,10 @@ export const config = {
   },
   onComplete: () => {
     stopDevServer();
-    rmSync(e2eRoot, { recursive: true, force: true });
+    try {
+      rmSync(e2eRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch {
+      // WebView2 can keep its profile files locked briefly after the app exits.
+    }
   },
 };

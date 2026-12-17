@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Default capability for the main window",
   "windows": ["main"],
-  "permissions": ["core:default", "wdio:default"]
+  "permissions": ["core:default", "wdio:default", "wdio-webdriver:default"]
 }

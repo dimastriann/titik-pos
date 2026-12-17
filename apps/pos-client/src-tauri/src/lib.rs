@@ -17,7 +17,9 @@ use crate::db::Db;
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(debug_assertions)]
-    let builder = builder.plugin(tauri_plugin_wdio::init());
+    let builder = builder
+        .plugin(tauri_plugin_wdio::init())
+        .plugin(tauri_plugin_wdio_webdriver::init());
     builder
         .setup(|app| {
             let dir = match std::env::var_os("TITIKPOS_DATA_DIR") {

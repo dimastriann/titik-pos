@@ -75,46 +75,6 @@ jobs:
         with:
           workspaces: "apps/pos-client/src-tauri -> target"
           cache-on-failure: true
-      - name: Cache tauri-driver
-        id: cache-tauri-driver
-        uses: actions/cache@v4
-        with:
-          path: ~/.cargo/bin/tauri-driver.exe
-          key: tauri-driver-${{ runner.os }}-2.2.0
-      - name: Install tauri-driver
-        if: steps.cache-tauri-driver.outputs.cache-hit != 'true'
-        run: cargo install tauri-driver --version 2.2.0 --locked
-      - name: Save tauri-driver cache
-        if: steps.cache-tauri-driver.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.cargo/bin/tauri-driver.exe
-          key: tauri-driver-${{ runner.os }}-2.2.0
-      - name: Cache msedgedriver-tool
-        id: cache-msedgedriver-tool
-        uses: actions/cache@v4
-        with:
-          path: ~/.cargo/bin/msedgedriver-tool.exe
-          key: msedgedriver-tool-${{ runner.os }}-0.2.2
-      - name: Install msedgedriver-tool
-        if: steps.cache-msedgedriver-tool.outputs.cache-hit != 'true'
-        run: cargo install --git https://github.com/chippers/msedgedriver-tool --locked
-      - name: Save msedgedriver-tool cache
-        if: steps.cache-msedgedriver-tool.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.cargo/bin/msedgedriver-tool.exe
-          key: msedgedriver-tool-${{ runner.os }}-0.2.2
-      - name: Install matching msedgedriver
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          & "$HOME\.cargo\bin\msedgedriver-tool.exe"
-          $driverDir = Join-Path $env:RUNNER_TEMP "msedgedriver-bin"
-          New-Item -ItemType Directory -Force -Path $driverDir | Out-Null
-          Move-Item -LiteralPath (Join-Path $PWD "msedgedriver.exe") -Destination $driverDir -Force
-          Get-ChildItem $driverDir
-          Add-Content -Path $env:GITHUB_PATH -Value $driverDir
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter pos-client build
       - run: cargo build
@@ -123,13 +83,8 @@ jobs:
         shell: pwsh
         env:
           E2E_LOG_LEVEL: info
-          WDIO_EDGE_DRIVER_SKIP_CHECK: "1"
         run: |
-          $env:PATH = "$env:RUNNER_TEMP\msedgedriver-bin;$env:PATH"
-          $driver = "$env:RUNNER_TEMP\msedgedriver-bin\msedgedriver.exe"
-          "which: $(where.exe msedgedriver.exe 2>&1)" | Tee-Object -FilePath e2e-desktop.log
-          "version: $(& $driver --version 2>&1)" | Tee-Object -FilePath e2e-desktop.log -Append
-          pnpm --filter pos-client test:e2e 2>&1 | Tee-Object -FilePath e2e-desktop.log -Append
+          pnpm --filter pos-client test:e2e 2>&1 | Tee-Object -FilePath e2e-desktop.log
           exit $LASTEXITCODE
       - name: Publish E2E failure log
         if: failure()
