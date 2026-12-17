@@ -108,10 +108,12 @@ jobs:
       - name: Install matching msedgedriver
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           & "$HOME\.cargo\bin\msedgedriver-tool.exe"
           $driverDir = Join-Path $env:RUNNER_TEMP "msedgedriver-bin"
           New-Item -ItemType Directory -Force -Path $driverDir | Out-Null
           Move-Item -LiteralPath (Join-Path $PWD "msedgedriver.exe") -Destination $driverDir -Force
+          Get-ChildItem $driverDir
           Add-Content -Path $env:GITHUB_PATH -Value $driverDir
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter pos-client build
@@ -123,9 +125,10 @@ jobs:
           E2E_LOG_LEVEL: info
         run: |
           $env:PATH = "$env:RUNNER_TEMP\msedgedriver-bin;$env:PATH"
-          where.exe msedgedriver.exe
-          & "$env:RUNNER_TEMP\msedgedriver-bin\msedgedriver.exe" --version
-          pnpm --filter pos-client test:e2e 2>&1 | Tee-Object -FilePath e2e-desktop.log
+          $driver = "$env:RUNNER_TEMP\msedgedriver-bin\msedgedriver.exe"
+          "which: $(where.exe msedgedriver.exe 2>&1)" | Tee-Object -FilePath e2e-desktop.log
+          "version: $(& $driver --version 2>&1)" | Tee-Object -FilePath e2e-desktop.log -Append
+          pnpm --filter pos-client test:e2e 2>&1 | Tee-Object -FilePath e2e-desktop.log -Append
           exit $LASTEXITCODE
       - name: Publish E2E failure log
         if: failure()
