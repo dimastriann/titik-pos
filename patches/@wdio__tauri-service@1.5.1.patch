@@ -1,5 +1,5 @@
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index 315a01dc38739e157ee4f79c5a3e88e0c9af128b..0577f41ffc3556e61dd74242e176c8c2f486a26f 100644
+index 315a01dc38739e157ee4f79c5a3e88e0c9af128b..0c1191686f1d885c8aed6672d15e5231b9cfc430 100644
 --- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
 @@ -1668,7 +1668,7 @@ async function findMsEdgeDriver() {
@@ -11,8 +11,19 @@ index 315a01dc38739e157ee4f79c5a3e88e0c9af128b..0577f41ffc3556e61dd74242e176c8c2
                  if (match) {
                      log$7.debug(`Found msedgedriver ${match[1]} at ${driverPath}`);
                      return { path: driverPath, version: match[1] };
+@@ -1823,6 +1823,10 @@ async function ensureMsEdgeDriver(_tauriBinaryPath, autoDownload = true, options
+     if (process.platform !== 'win32') {
+         return nativeUtils.Ok({ method: 'skipped' });
+     }
++    if (process.env.WDIO_EDGE_DRIVER_SKIP_CHECK === '1') {
++        log$7.info('Skipping Edge WebDriver version check (WDIO_EDGE_DRIVER_SKIP_CHECK=1)');
++        return nativeUtils.Ok({ method: 'skipped' });
++    }
+     log$7.info('Checking Edge WebDriver compatibility...');
+     const resolved = await resolveTargetEdgeVersion(options);
+     if (!resolved) {
 diff --git a/dist/esm/index.js b/dist/esm/index.js
-index 153082ae1ffab604c07955031a271189ecf87c55..d682ebc88fa335b00ae0a434f335273a297620e3 100644
+index 153082ae1ffab604c07955031a271189ecf87c55..6455b8772493b6537664a97fd251fface23d43d1 100644
 --- a/dist/esm/index.js
 +++ b/dist/esm/index.js
 @@ -1664,7 +1664,7 @@ async function findMsEdgeDriver() {
@@ -24,3 +35,14 @@ index 153082ae1ffab604c07955031a271189ecf87c55..d682ebc88fa335b00ae0a434f335273a
                  if (match) {
                      log$7.debug(`Found msedgedriver ${match[1]} at ${driverPath}`);
                      return { path: driverPath, version: match[1] };
+@@ -1819,6 +1819,10 @@ async function ensureMsEdgeDriver(_tauriBinaryPath, autoDownload = true, options
+     if (process.platform !== 'win32') {
+         return Ok({ method: 'skipped' });
+     }
++    if (process.env.WDIO_EDGE_DRIVER_SKIP_CHECK === '1') {
++        log$7.info('Skipping Edge WebDriver version check (WDIO_EDGE_DRIVER_SKIP_CHECK=1)');
++        return Ok({ method: 'skipped' });
++    }
+     log$7.info('Checking Edge WebDriver compatibility...');
+     const resolved = await resolveTargetEdgeVersion(options);
+     if (!resolved) {
