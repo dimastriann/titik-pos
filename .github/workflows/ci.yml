@@ -122,6 +122,9 @@ jobs:
         env:
           E2E_LOG_LEVEL: info
         run: |
+          $env:PATH = "$env:RUNNER_TEMP\msedgedriver-bin;$env:PATH"
+          where.exe msedgedriver.exe
+          & "$env:RUNNER_TEMP\msedgedriver-bin\msedgedriver.exe" --version
           pnpm --filter pos-client test:e2e 2>&1 | Tee-Object -FilePath e2e-desktop.log
           exit $LASTEXITCODE
       - name: Publish E2E failure log
