@@ -63,7 +63,7 @@ export const config = {
         appBinaryPath,
         driverProvider: "external",
         autoInstallTauriDriver: true,
-        autoDownloadEdgeDriver: true,
+        autoDownloadEdgeDriver: process.env.CI !== "true",
         startTimeout: 60000,
         commandTimeout: 30000,
       },

@@ -90,6 +90,29 @@ jobs:
         with:
           path: ~/.cargo/bin/tauri-driver.exe
           key: tauri-driver-${{ runner.os }}-2.2.0
+      - name: Cache msedgedriver-tool
+        id: cache-msedgedriver-tool
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/msedgedriver-tool.exe
+          key: msedgedriver-tool-${{ runner.os }}-0.2.2
+      - name: Install msedgedriver-tool
+        if: steps.cache-msedgedriver-tool.outputs.cache-hit != 'true'
+        run: cargo install --git https://github.com/chippers/msedgedriver-tool --locked
+      - name: Save msedgedriver-tool cache
+        if: steps.cache-msedgedriver-tool.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cargo/bin/msedgedriver-tool.exe
+          key: msedgedriver-tool-${{ runner.os }}-0.2.2
+      - name: Install matching msedgedriver
+        shell: pwsh
+        run: |
+          & "$HOME\.cargo\bin\msedgedriver-tool.exe"
+          $driverDir = Join-Path $env:RUNNER_TEMP "msedgedriver-bin"
+          New-Item -ItemType Directory -Force -Path $driverDir | Out-Null
+          Move-Item -LiteralPath (Join-Path $PWD "msedgedriver.exe") -Destination $driverDir -Force
+          Add-Content -Path $env:GITHUB_PATH -Value $driverDir
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter pos-client build
       - run: cargo build
