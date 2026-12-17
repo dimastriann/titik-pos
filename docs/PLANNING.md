@@ -270,7 +270,7 @@ RBAC in the client (menus) + Odoo (record rules per device).
 - Health/config may return `min_client_version`, `recommended_client_version`, `latest_client_version`, and `update_url` (future).
 - The local SQLite has `schema_version` + migrations; the order payload already carries `schema_version`.
 - Release: `vX.Y.Z` tag → GitHub Actions builds Windows/macOS/Linux → draft GitHub Release.
-- Tauri auto-update (`updater`) to follow once code signing/notarization is ready; the updater manifest must be signed.
+- Tauri auto-update (`updater`) implemented for desktop (Settings → About), with signed updater artifacts + GitHub Release `latest.json`; code signing/notarization remains pending platform certificates.
 - Mobile distribution is separate (Play Store/App Store) and is **not yet** part of the current desktop workflow.
 - Mobile release prerequisites: configurable API base URL + HTTPS, Keychain/Keystore secure storage, Android/iOS projects + signing, network-security config, and hardware/UX validation.
 - Order: **Android first** (AAB → Play internal testing), then iOS (IPA → TestFlight/App Store) because it requires a macOS runner + Apple signing.
@@ -655,7 +655,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [ ] T5.1 Printer thermal (USB/serial/network) + cash drawer kick (spool + TCP 9100 network adapter and drawer command implemented; manual hardware test pending; USB/serial pending).
 - [ ] T5.2 Barcode scanner (HID/serial) (HID keyboard-wedge scan-to-cart implemented; serial pending; manual test pending).
 - [ ] T5.3 Customer display (optional) (second-window customer view with live cart updates and paid/payment summary state implemented; manual monitor test pending).
-- [ ] T5.4 Auto-update, code signing, installer MSI/DMG/AppImage (installer + portable release workflow done; signing/notarization and updater pending).
+- [ ] T5.4 Auto-update, code signing, installer MSI/DMG/AppImage (installer/portable workflow + updater plugin/UI + updater-signed artifacts done; code signing/notarization and updater secrets setup pending).
 
 **Acceptance criteria:** receipt printing & drawer kick on real hardware; updater works.
 
@@ -675,7 +675,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T7.1 Sales/shift/audit reports (daily sales/payments/products plus refund/void/review counts, manager-only shift history, and CSV export).
 - [ ] T7.2 e-Faktur batch.
 - [ ] T7.3 Load test (k6) + catalog/order tuning (health/catalog/order harness; catalog 1 VU p95 ~105 ms, catalog 5 VUs p95 ~1.14 s, order push 1 VU p95 ~320 ms; per-device lease throttling and per-config order serialization added; production multi-config load run pending).
-- [ ] T7.4 Final hardening + operational documentation (Zensical/GitHub Pages docs live; Rust core smoke covers pair → open shift → offline checkout → order sync → refund → close shift; WebdriverIO + embedded Tauri WebDriver desktop UI E2E covers the same flow against the real Tauri window and a mock Odoo API; Odoo addon tests run in CI with Postgres + `odoo:20.0`; client/Rust/E2E/Odoo CI jobs; local Windows release dry-run built MSI/NSIS/portable artifacts. Remaining: signing/notarization and updater, which need platform certificates and updater secrets).
+- [ ] T7.4 Final hardening + operational documentation (Zensical/GitHub Pages docs live; Rust core smoke covers pair → open shift → offline checkout → order sync → refund → close shift; WebdriverIO + embedded Tauri WebDriver desktop UI E2E covers the same flow against the real Tauri window and a mock Odoo API; Odoo addon tests run in CI with Postgres + `odoo:20.0`; client/Rust/E2E/Odoo CI jobs; local Windows release dry-run built MSI/NSIS/portable artifacts; Tauri updater plugin/UI + signed updater artifacts configured, with release workflow secrets check. Remaining: OS code signing/notarization (needs platform certificates), GitHub updater secret setup, and clean-machine E2E).
 
 **Acceptance criteria:** accurate reports; load targets met; complete documentation.
 

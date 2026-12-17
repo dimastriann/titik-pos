@@ -132,7 +132,7 @@ Numbers in Odoo 20:
 ## Test
 
 ```powershell
-# React: unit + component + App integration (73 tests)
+# React: unit + component + App integration (75 tests)
 pnpm --filter pos-client test
 
 # Tauri/Rust: SQLite + mock HTTP integration (31 tests, 1 keyring test ignored)
@@ -192,9 +192,27 @@ pnpm --filter pos-client tauri build --bundles nsis,msi
 ```
 
 Portable Windows still requires the WebView2 runtime (normally present on Windows 10/11).
-Release artifacts are currently unsigned: code signing/notarization and the Tauri updater are
-not active yet; they require the platform certificates and updater signing secrets before a
-public release.
+
+### Updater and signing
+
+The updater is enabled on desktop: Settings → About → **Check for updates** checks the GitHub
+Release `latest.json` and can install and relaunch. `bundle.createUpdaterArtifacts` makes the
+release workflow generate signed updater bundles (`.sig` files, `latest.json`) using
+`TAURI_SIGNING_PRIVATE_KEY`; the matching public key is embedded in `tauri.conf.json`.
+
+Add these GitHub repository secrets before creating a release tag:
+
+- `TAURI_SIGNING_PRIVATE_KEY`: contents of the minisign private key generated with
+  `pnpm --filter pos-client tauri signer generate -w ~/.tauri/titikpos.key`
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: empty if the key has no password
+
+The release workflow fails early with a clear error when the private key secret is missing.
+Keep the private key outside the repository and backed up; losing it prevents new updates for
+existing installations.
+
+OS code signing and macOS notarization are still pending platform certificates. Until then
+release artifacts are signed for updater integrity but remain unsigned for Windows
+SmartScreen/macOS Gatekeeper.
 
 Mobile (Android/iOS) is not included in this workflow yet; the plan and blockers are in
 `docs/PLANNING.md` Phase 6.

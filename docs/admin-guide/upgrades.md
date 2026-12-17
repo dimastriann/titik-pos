@@ -14,8 +14,16 @@ Restart the Odoo server afterward. Controller-only and service-only changes stil
 
 - Match versions in `package.json`, `Cargo.toml`, and `tauri.conf.json`.
 - Run the repository checks before building.
-- Replace the installed app with the new installer or portable build.
+- Replace the installed app with the new installer or portable build, or use the in-app updater
+  below.
 - Local SQLite schema migrations run automatically when an older database opens.
+
+### In-app updates
+
+On desktop, sign in as a POS manager and open **Settings → About → Check for updates**. When a
+newer published GitHub release is available, the dialog shows its version and release notes; choose
+**Install update** to download, install, and relaunch. Updates are verified with the updater
+signing key embedded in the app. OS code signing/notarization is separate and still pending.
 
 ## Compatibility checklist
 
