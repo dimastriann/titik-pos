@@ -132,12 +132,16 @@ Numbers in Odoo 20:
 ## Test
 
 ```powershell
-# React: unit + component + App integration (72 tests)
+# React: unit + component + App integration (73 tests)
 pnpm --filter pos-client test
 
 # Tauri/Rust: SQLite + mock HTTP integration (31 tests, 1 keyring test ignored)
 cd apps/pos-client/src-tauri
 cargo test
+
+# Desktop E2E: WebdriverIO + embedded Tauri WebDriver against the real app and a mock Odoo API
+# Run `pnpm --filter pos-client build` and `cargo build` in src-tauri first (debug profile)
+pnpm --filter pos-client test:e2e
 
 # Odoo: HttpCase API suite (27 tests: pair, auth, config, coupons, redemption, catalog, customers, order, discount, shift, returns)
 & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin `
@@ -155,8 +159,11 @@ k6 run loadtest/pos-api.js
 Odoo tests use the dev DB; stop the server on port 8069 first (or use a separate DB).
 The Rust suite includes a core smoke test for the full lifecycle: pair, config/catalog, open
 shift, offline checkout, order sync, refund, and close shift against SQLite + mock Odoo HTTP.
-Desktop Playwright + `tauri-driver` UI E2E is still postponed. CI (`.github/workflows/ci.yml`) runs client,
-Rust, and Odoo lint; the Odoo suite is run locally because it needs the Odoo 20 runtime.
+The desktop E2E smoke (`apps/pos-client/e2e/`) runs the real Tauri window through WebdriverIO +
+the embedded Tauri WebDriver against a local mock Odoo server: pair, open shift, add product,
+checkout while offline, sync, refund, and close shift; it also checks that forgetting the device
+returns to the pairing screen. CI (`.github/workflows/ci.yml`) runs client, Rust, desktop E2E,
+Odoo lint, and Odoo integration tests (Postgres + `odoo:20.0` Docker image).
 Load-test scenarios and staging-only order-push usage are documented in
 [`loadtest/README.md`](loadtest/README.md).
 
@@ -185,8 +192,9 @@ pnpm --filter pos-client tauri build --bundles nsis,msi
 ```
 
 Portable Windows still requires the WebView2 runtime (normally present on Windows 10/11).
-Code signing/notarization and the Tauri updater are not active yet; those are the next
-steps before a public release.
+Release artifacts are currently unsigned: code signing/notarization and the Tauri updater are
+not active yet; they require the platform certificates and updater signing secrets before a
+public release.
 
 Mobile (Android/iOS) is not included in this workflow yet; the plan and blockers are in
 `docs/PLANNING.md` Phase 6.

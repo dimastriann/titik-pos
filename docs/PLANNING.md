@@ -675,7 +675,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T7.1 Sales/shift/audit reports (daily sales/payments/products plus refund/void/review counts, manager-only shift history, and CSV export).
 - [ ] T7.2 e-Faktur batch.
 - [ ] T7.3 Load test (k6) + catalog/order tuning (health/catalog/order harness; catalog 1 VU p95 ~105 ms, catalog 5 VUs p95 ~1.14 s, order push 1 VU p95 ~320 ms; per-device lease throttling and per-config order serialization added; production multi-config load run pending).
-- [ ] T7.4 Final hardening + operational documentation (Zensical/GitHub Pages docs live; Rust core smoke covers pair → open shift → offline checkout → order sync → refund → close shift; local Windows release dry-run built MSI/NSIS/portable artifacts. Remaining: desktop Playwright + `tauri-driver` UI E2E, Odoo integration in CI, signing/notarization, and updater).
+- [ ] T7.4 Final hardening + operational documentation (Zensical/GitHub Pages docs live; Rust core smoke covers pair → open shift → offline checkout → order sync → refund → close shift; WebdriverIO + embedded Tauri WebDriver desktop UI E2E covers the same flow against the real Tauri window and a mock Odoo API; Odoo addon tests run in CI with Postgres + `odoo:20.0`; client/Rust/E2E/Odoo CI jobs; local Windows release dry-run built MSI/NSIS/portable artifacts. Remaining: signing/notarization and updater, which need platform certificates and updater secrets).
 
 **Acceptance criteria:** accurate reports; load targets met; complete documentation.
 
@@ -710,7 +710,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 | Odoo addon | `--test-tags`, `testcontainers` | mapping, idempotency, sessions |
 | Contract | Schemathesis/Prism (OpenAPI) | request/response validation |
 | Frontend | Vitest + Testing Library | components, state |
-| E2E desktop | Playwright + `tauri-driver` | transaction flows |
+| E2E desktop | WebdriverIO + embedded Tauri WebDriver | transaction flows |
 | E2E mobile | Maestro | mobile flows |
 | Load | k6 | catalog delta & order push |
 | Chaos | network outage simulation | offline/retry |
@@ -719,7 +719,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 
 ## 16. CI/CD & Deployment
 
-- **CI:** lint + unit + contract tests per PR; Odoo integration via Docker.
+- **CI:** lint + unit + contract tests per PR; desktop E2E (WebdriverIO + embedded Tauri WebDriver); Odoo integration via Docker (`postgres:17` + `odoo:20.0`).
 - **Build:** matrix Tauri (Windows/macOS/Linux/Android/iOS); artifact + updater manifest.
 - **Signing:** code signing desktop; provisioning mobile.
 - **Deploy Odoo:** Docker Compose (odoo, postgres, nginx), staging→prod, daily backups, monitoring.
