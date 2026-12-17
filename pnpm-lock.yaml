@@ -181,6 +181,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@wdio/tauri-service@1.5.1': 01b65e767affcc1df43df37545c31604764638cc8eb196ec2398f09ce64b5f8a
+
 importers:
 
   .:
@@ -242,7 +245,7 @@ importers:
         version: 1.5.1(supports-color@8.1.1)(tsx@4.23.16)
       '@wdio/tauri-service':
         specifier: 1.5.1
-        version: 1.5.1(expect-webdriverio@6.1.0)(supports-color@8.1.1)(tsx@4.23.16)(webdriverio@9.31.9(bare-buffer@3.7.4)(supports-color@8.1.1))
+        version: 1.5.1(patch_hash=01b65e767affcc1df43df37545c31604764638cc8eb196ec2398f09ce64b5f8a)(expect-webdriverio@6.1.0)(supports-color@8.1.1)(tsx@4.23.16)(webdriverio@9.31.9(bare-buffer@3.7.4)(supports-color@8.1.1))
       jsdom:
         specifier: 26.1.0
         version: 26.1.0(supports-color@8.1.1)
@@ -4209,7 +4212,7 @@ snapshots:
       - supports-color
       - tsx
 
-  '@wdio/tauri-service@1.5.1(expect-webdriverio@6.1.0)(supports-color@8.1.1)(tsx@4.23.16)(webdriverio@9.31.9(bare-buffer@3.7.4)(supports-color@8.1.1))':
+  '@wdio/tauri-service@1.5.1(patch_hash=01b65e767affcc1df43df37545c31604764638cc8eb196ec2398f09ce64b5f8a)(expect-webdriverio@6.1.0)(supports-color@8.1.1)(tsx@4.23.16)(webdriverio@9.31.9(bare-buffer@3.7.4)(supports-color@8.1.1))':
     dependencies:
       '@wdio/globals': 9.31.3(expect-webdriverio@6.1.0)(webdriverio@9.31.9(bare-buffer@3.7.4)(supports-color@8.1.1))
       '@wdio/logger': 9.29.1

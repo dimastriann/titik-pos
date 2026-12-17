@@ -5,3 +5,6 @@ allowBuilds:
   esbuild: true
   edgedriver: false
   geckodriver: false
+
+patchedDependencies:
+  '@wdio/tauri-service@1.5.1': patches/@wdio__tauri-service@1.5.1.patch
