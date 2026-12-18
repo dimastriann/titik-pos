@@ -66,7 +66,10 @@ jobs:
           projectPath: apps/pos-client
           tagName: ${{ github.ref_name }}
           releaseName: TitikPOS ${{ github.ref_name }}
-          releaseBody: "Lihat commit dan catatan rilis."
+          releaseBody: |
+            Lihat commit dan catatan rilis.
+
+            > **Catatan signing:** artifact sudah ditandatangani untuk verifikasi updater (minisign), tetapi **belum ditandatangani/dinotarisasi oleh OS**. Windows dapat menampilkan peringatan SmartScreen; macOS memerlukan right-click → Open (Gatekeeper). Code signing/notarization OS direncanakan menyusul.
           releaseDraft: true
           prerelease: false
           updaterJsonPreferNsis: true
