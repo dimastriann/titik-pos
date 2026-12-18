@@ -67,9 +67,9 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: TitikPOS ${{ github.ref_name }}
           releaseBody: |
-            Lihat commit dan catatan rilis.
+            See the documentation for release notes: https://dimastriann.github.io/titik-pos/
 
-            > **Catatan signing:** artifact sudah ditandatangani untuk verifikasi updater (minisign), tetapi **belum ditandatangani/dinotarisasi oleh OS**. Windows dapat menampilkan peringatan SmartScreen; macOS memerlukan right-click → Open (Gatekeeper). Code signing/notarization OS direncanakan menyusul.
+            > **Signing note:** artifacts are signed for updater verification (minisign), but are **not yet signed or notarized by the OS**. Windows may show SmartScreen warnings; macOS may require right-click → Open (Gatekeeper). OS code signing/notarization is planned.
           releaseDraft: true
           prerelease: false
           updaterJsonPreferNsis: true
