@@ -48,10 +48,32 @@ Order push test (staging only):
 $env:SCENARIO = "orders"
 $env:DEVICE_TOKEN = "<test-device-token>"
 $env:PRODUCT_ID = "123"
-$env:ORDER_VUS = "2"
+$env:ORDER_VUS = "1"
 $env:ORDER_DURATION = "30s"
 k6 run loadtest/pos-api.js
 ```
+
+Multi-config test (one VU per POS config):
+
+```powershell
+$env:SCENARIO = "orders"
+$env:DEVICE_TOKENS = "<tokenA>,<tokenB>"
+$env:PRODUCT_ID = "123"
+$env:ORDER_VUS = "2"
+$env:ORDER_DURATION = "30s"
+$env:ORDER_PAUSE = "0"
+k6 run loadtest/pos-api.js
+```
+
+`DEVICE_TOKENS` distributes VUs round-robin across tokens (`(VU - 1) % tokenCount`). Keep
+`ORDER_VUS` equal to the number of configs; more than one VU per config is outside the supported
+1-device/1-config topology.
+
+For an isolated local run, `seed_multi_config.py` creates two POS configs, two cash payment
+methods (Odoo 20 requires a unique cash payment method per register), a tax-free test product,
+and two devices with pairing codes `LOADA001` / `LOADB001`. Pipe it to `odoo-bin shell` against
+a disposable database, pair both codes via `/api/v1/auth/pair`, open both shifts via
+`/api/v1/sync/shifts/open`, then pass both tokens to `DEVICE_TOKENS`.
 
 ## Options
 
@@ -60,6 +82,7 @@ k6 run loadtest/pos-api.js
 | `BASE_URL` | `http://127.0.0.1:8069` | API origin |
 | `SCENARIO` | `health` | `health`, `catalog`, or `orders` |
 | `DEVICE_TOKEN` | empty | Required for authenticated scenarios |
+| `DEVICE_TOKENS` | empty | Comma-separated tokens; overrides `DEVICE_TOKEN` and maps VUs to configs round-robin |
 | `VUS` | `5` | Health/catalog virtual users |
 | `DURATION` | `20s` | Health/catalog duration |
 | `ORDER_VUS` | `1` | Order-push virtual users |
@@ -90,4 +113,14 @@ Order push against the disposable load-test database:
 |---|---:|---:|---:|
 | 1 VU × 10s | 23 | 0 | ~320 ms |
 
-Order push uses one VU per device/config. Concurrent VUs against the same POS config contend on Odoo's gap-less legal numbering sequence, which is not the production 1-device/1-config model. The API serializes order creation per config and retries sequence contention, but staging throughput tests should use separate configs for separate VUs.
+Order push uses one VU per device/config. Concurrent VUs against the same POS config contend on Odoo's gap-less legal numbering sequence, which is not the production 1-device/1-config model.
+
+Local multi-config run (disposable Docker `odoo:20.0` + `postgres:17`, two configs, one VU each, 20s, `ORDER_PAUSE=0`):
+
+| Test | Iterations | Failed | avg | p95 |
+|---|---:|---:|---:|---:|
+| 2 configs × 1 VU | 196 | 0 | ~199 ms | ~238 ms |
+
+An out-of-model run with 4 VUs over the same 2 configs (2 VUs per config) produced ~50% rejected
+orders and p95 ~967 ms from Odoo `ir_sequence FOR UPDATE NOWAIT` contention. Do not run multiple
+VUs per config; production sizing still needs a staging run with worker-enabled Odoo.

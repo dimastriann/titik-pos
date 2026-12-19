@@ -5,6 +5,10 @@ import http from "k6/http";
 const BASE_URL = (__ENV.BASE_URL || "http://127.0.0.1:8069").replace(/\/+$/, "");
 const SCENARIO = __ENV.SCENARIO || "health";
 const TOKEN = __ENV.DEVICE_TOKEN || "";
+const TOKENS = (__ENV.DEVICE_TOKENS || TOKEN)
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
 const VUS = Number(__ENV.VUS || 5);
 const DURATION = __ENV.DURATION || "20s";
 const ORDER_VUS = Number(__ENV.ORDER_VUS || 1);
@@ -45,7 +49,11 @@ export const options = {
   },
 };
 
-function headers(token = TOKEN) {
+function vuToken() {
+  return TOKENS[(__VU - 1) % Math.max(TOKENS.length, 1)] || TOKEN;
+}
+
+function headers(token = vuToken()) {
   return {
     "Content-Type": "application/json",
     Authorization: `Bearer ${token}`,
@@ -70,55 +78,55 @@ export function setup() {
   if (SCENARIO === "health") {
     return {};
   }
-  if (!TOKEN) {
-    fail("DEVICE_TOKEN is required for catalog/order scenarios.");
+  if (!TOKENS.length) {
+    fail("DEVICE_TOKEN or DEVICE_TOKENS is required for catalog/order scenarios.");
   }
   if (SCENARIO === "catalog") {
     return {};
   }
 
-  const configResponse = http.get(`${BASE_URL}/api/v1/config`, { headers: headers() });
-  if (configResponse.status !== 200) {
-    fail(`GET /api/v1/config failed: ${configResponse.status} ${configResponse.body}`);
-  }
-  const config = configResponse.json();
-  const paymentMethod =
-    config.payment_methods.find((method) => method.id === PAYMENT_METHOD_ID) ||
-    config.payment_methods.find((method) => method.type === "cash") ||
-    config.payment_methods[0];
-  if (!paymentMethod) {
-    fail("No payment method is configured for this POS config.");
-  }
+  const connections = TOKENS.map((token) => {
+    const authHeaders = headers(token);
+    const configResponse = http.get(`${BASE_URL}/api/v1/config`, { headers: authHeaders });
+    if (configResponse.status !== 200) {
+      fail(`GET /api/v1/config failed: ${configResponse.status} ${configResponse.body}`);
+    }
+    const config = configResponse.json();
+    const paymentMethod =
+      config.payment_methods.find((method) => method.id === PAYMENT_METHOD_ID) ||
+      config.payment_methods.find((method) => method.type === "cash") ||
+      config.payment_methods[0];
+    if (!paymentMethod) {
+      fail("No payment method is configured for this POS config.");
+    }
 
-  const shiftResponse = http.get(`${BASE_URL}/api/v1/sync/shifts/status`, {
-    headers: headers(),
+    const shiftResponse = http.get(`${BASE_URL}/api/v1/sync/shifts/status`, {
+      headers: authHeaders,
+    });
+    if (shiftResponse.status !== 200) {
+      fail(`GET /api/v1/sync/shifts/status failed: ${shiftResponse.status}`);
+    }
+    if (shiftResponse.json().status !== "open") {
+      fail("Open a shift on the test device before running catalog/order tests.");
+    }
+
+    const catalogResponse = http.get(`${BASE_URL}/api/v1/catalog/products?limit=500`, {
+      headers: authHeaders,
+    });
+    if (catalogResponse.status !== 200) {
+      fail(`GET /api/v1/catalog/products failed: ${catalogResponse.status}`);
+    }
+    const items = catalogResponse.json().items;
+    const product =
+      items.find((item) => item.id === PRODUCT_ID) ||
+      items.find((item) => item.price > 0 && item.tax_ids.length === 0);
+    if (!product) {
+      fail("Set PRODUCT_ID to a tax-free product before running the order test.");
+    }
+    return { headers: authHeaders, product, paymentMethodId: paymentMethod.id };
   });
-  if (shiftResponse.status !== 200) {
-    fail(`GET /api/v1/sync/shifts/status failed: ${shiftResponse.status}`);
-  }
-  if (shiftResponse.json().status !== "open") {
-    fail("Open a shift on the test device before running catalog/order tests.");
-  }
 
-  const catalogResponse = http.get(`${BASE_URL}/api/v1/catalog/products?limit=500`, {
-    headers: headers(),
-  });
-  if (catalogResponse.status !== 200) {
-    fail(`GET /api/v1/catalog/products failed: ${catalogResponse.status}`);
-  }
-  const items = catalogResponse.json().items;
-  const product =
-    items.find((item) => item.id === PRODUCT_ID) ||
-    items.find((item) => item.price > 0 && item.tax_ids.length === 0);
-  if (!product) {
-    fail("Set PRODUCT_ID to a tax-free product before running the order test.");
-  }
-
-  return {
-    headers: headers(),
-    product,
-    paymentMethodId: paymentMethod.id,
-  };
+  return { connections };
 }
 
 export function health() {
@@ -142,7 +150,9 @@ export function catalog() {
 }
 
 export function orders(data) {
-  const product = data.product;
+  const connections = data.connections || [data];
+  const connection = connections[(__VU - 1) % connections.length];
+  const product = connection.product;
   const amount = product.price * ORDER_QTY;
   const payload = {
     orders: [
@@ -158,7 +168,7 @@ export function orders(data) {
         ],
         payments: [
           {
-            payment_method_id: data.paymentMethodId,
+            payment_method_id: connection.paymentMethodId,
             amount,
             method: "cash",
           },
@@ -169,7 +179,7 @@ export function orders(data) {
     ],
   };
   const response = http.post(`${BASE_URL}/api/v1/sync/orders`, JSON.stringify(payload), {
-    headers: data.headers,
+    headers: connection.headers,
   });
   check(response, {
     "order sync 200": (res) => res.status === 200,

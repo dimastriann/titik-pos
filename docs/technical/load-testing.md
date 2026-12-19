@@ -16,7 +16,13 @@ Measured on the local Odoo 20 dev database:
 |---|---|---|---|
 | Catalog sync | 1 VU | ~105 ms | 0 |
 | Catalog sync | 5 VUs | ~1.14 s | 0 |
-| Order push | 1 VU | ~320 ms | 0 |
+| Order push | 1 config × 1 VU | ~320 ms | 0 |
+| Order push | 2 configs × 1 VU | ~238 ms (196 iterations / 20s) | 0 |
+
+Local multi-config testing uses `DEVICE_TOKENS` in `loadtest/pos-api.js` (VUs map round-robin)
+and `loadtest/seed_multi_config.py` on a disposable database. Multiple VUs sharing one config
+are outside the supported 1-device/1-config topology and can be rejected by Odoo sequence
+contention. Production multi-config sizing still requires a worker-enabled staging deployment.
 
 Order push is serialized per POS configuration. Concurrent orders against the same config exercise the advisory lock and sequence retry path; expected production topology is one device per config.
 
