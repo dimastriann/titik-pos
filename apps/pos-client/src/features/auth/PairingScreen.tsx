@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { DEFAULT_API_BASE_URL, getApiBaseUrl, pairDevice, setApiBaseUrl } from "../../lib/api";
+import {
+  DEFAULT_API_BASE_URL,
+  getApiBaseUrl,
+  getOdooDatabase,
+  pairDevice,
+  setApiBaseUrl,
+  setOdooDatabase,
+} from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { strings } from "../../lib/strings";
 
@@ -9,11 +16,19 @@ export function PairingScreen() {
   const queryClient = useQueryClient();
   const [code, setCode] = useState("");
   const [serverUrl, setServerUrl] = useState(DEFAULT_API_BASE_URL);
+  const [database, setDatabase] = useState("");
   const serverInitialized = useRef(false);
   const serverTouched = useRef(false);
+  const databaseInitialized = useRef(false);
+  const databaseTouched = useRef(false);
   const baseUrlQuery = useQuery({
     queryKey: ["apiBaseUrl"],
     queryFn: getApiBaseUrl,
+    retry: false,
+  });
+  const databaseQuery = useQuery({
+    queryKey: ["odooDatabase"],
+    queryFn: getOdooDatabase,
     retry: false,
   });
   useEffect(() => {
@@ -22,11 +37,29 @@ export function PairingScreen() {
       setServerUrl(baseUrlQuery.data);
     }
   }, [baseUrlQuery.data]);
+  useEffect(() => {
+    if (
+      databaseQuery.data !== undefined &&
+      !databaseInitialized.current &&
+      !databaseTouched.current
+    ) {
+      databaseInitialized.current = true;
+      setDatabase(databaseQuery.data);
+    }
+  }, [databaseQuery.data]);
   const saveServer = useMutation({
-    mutationFn: setApiBaseUrl,
+    mutationFn: async (input: { serverUrl: string; database: string }) => {
+      const url = await setApiBaseUrl(input.serverUrl);
+      const savedDatabase = await setOdooDatabase(input.database);
+      return { url, database: savedDatabase };
+    },
     onSuccess: async (value) => {
-      setServerUrl(value);
-      await queryClient.invalidateQueries({ queryKey: ["apiBaseUrl"] });
+      setServerUrl(value.url);
+      setDatabase(value.database);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["apiBaseUrl"] }),
+        queryClient.invalidateQueries({ queryKey: ["odooDatabase"] }),
+      ]);
     },
   });
   const pairing = useMutation({
@@ -75,12 +108,25 @@ export function PairingScreen() {
             <button
               type="button"
               className="link-button"
-              onClick={() => saveServer.mutate(serverUrl)}
+              onClick={() => saveServer.mutate({ serverUrl, database })}
               disabled={saveServer.isPending || !serverUrl.trim()}
             >
               {saveServer.isPending ? strings.common.loading : strings.pairing.serverSave}
             </button>
           </div>
+          <label htmlFor="odoo-database">{strings.pairing.databaseLabel}</label>
+          <input
+            id="odoo-database"
+            value={database}
+            onChange={(event) => {
+              databaseTouched.current = true;
+              setDatabase(event.target.value);
+            }}
+            placeholder={strings.pairing.databasePlaceholder}
+            autoComplete="off"
+            disabled={saveServer.isPending}
+          />
+          <p className="muted">{strings.pairing.databaseHint}</p>
           {saveServer.error ? (
             <p className="error-box" role="alert">
               {toApiError(saveServer.error).message}
@@ -118,7 +164,13 @@ export function PairingScreen() {
         </form>
 
         <p className="muted">{strings.pairing.hint}</p>
-        <p className="muted">{strings.pairing.backend(serverUrl || DEFAULT_API_BASE_URL)}</p>
+        <p className="muted">
+          {strings.pairing.backend(
+            database.trim()
+              ? `${serverUrl || DEFAULT_API_BASE_URL} (${database.trim()})`
+              : serverUrl || DEFAULT_API_BASE_URL,
+          )}
+        </p>
       </section>
     </main>
   );

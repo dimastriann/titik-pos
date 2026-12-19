@@ -6,8 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import {
   closeCustomerDisplay,
   getApiBaseUrl,
+  getOdooDatabase,
   openCustomerDisplay,
   setApiBaseUrl,
+  setOdooDatabase,
   syncCatalog,
 } from "../../lib/api";
 import { toApiError } from "../../lib/errors";
@@ -48,11 +50,19 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
   const [locale, setLocaleState] = useState<Locale>(() => getLocale());
   const [updateState, setUpdateState] = useState<UpdateState>({ kind: "idle" });
   const [serverUrl, setServerUrl] = useState("");
+  const [database, setDatabase] = useState("");
   const serverInitialized = useRef(false);
   const serverTouched = useRef(false);
+  const databaseInitialized = useRef(false);
+  const databaseTouched = useRef(false);
   const baseUrlQuery = useQuery({
     queryKey: ["apiBaseUrl"],
     queryFn: getApiBaseUrl,
+    retry: false,
+  });
+  const databaseQuery = useQuery({
+    queryKey: ["odooDatabase"],
+    queryFn: getOdooDatabase,
     retry: false,
   });
   useEffect(() => {
@@ -61,12 +71,30 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
       setServerUrl(baseUrlQuery.data);
     }
   }, [baseUrlQuery.data]);
+  useEffect(() => {
+    if (
+      databaseQuery.data !== undefined &&
+      !databaseInitialized.current &&
+      !databaseTouched.current
+    ) {
+      databaseInitialized.current = true;
+      setDatabase(databaseQuery.data);
+    }
+  }, [databaseQuery.data]);
   const saveServerMutation = useMutation({
-    mutationFn: setApiBaseUrl,
+    mutationFn: async (input: { serverUrl: string; database: string }) => {
+      const url = await setApiBaseUrl(input.serverUrl);
+      const savedDatabase = await setOdooDatabase(input.database);
+      return { url, database: savedDatabase };
+    },
     onSuccess: async (value) => {
-      setServerUrl(value);
-      await queryClient.invalidateQueries({ queryKey: ["apiBaseUrl"] });
-      await queryClient.invalidateQueries({ queryKey: ["health"] });
+      setServerUrl(value.url);
+      setDatabase(value.database);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["apiBaseUrl"] }),
+        queryClient.invalidateQueries({ queryKey: ["odooDatabase"] }),
+        queryClient.invalidateQueries({ queryKey: ["health"] }),
+      ]);
     },
   });
 
@@ -232,7 +260,7 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
                 <button
                   type="button"
                   className="link-button"
-                  onClick={() => saveServerMutation.mutate(serverUrl)}
+                  onClick={() => saveServerMutation.mutate({ serverUrl, database })}
                   disabled={saveServerMutation.isPending || !serverUrl.trim()}
                 >
                   {saveServerMutation.isPending
@@ -240,6 +268,19 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
                     : strings.pos.settingsServerSave}
                 </button>
               </div>
+              <label className="input-field">
+                <span>{strings.pos.settingsDatabaseLabel}</span>
+                <input
+                  aria-label={strings.pos.settingsDatabaseLabel}
+                  value={database}
+                  onChange={(event) => {
+                    databaseTouched.current = true;
+                    setDatabase(event.target.value);
+                  }}
+                  disabled={saveServerMutation.isPending}
+                />
+              </label>
+              <p className="muted">{strings.pos.settingsDatabaseHint}</p>
               {saveServerMutation.error ? (
                 <p className="error-box" role="alert">
                   {toApiError(saveServerMutation.error).message}

@@ -1473,7 +1473,8 @@ h2 {
   margin-bottom: 10px;
 }
 
-.server-row input {
+.server-row input,
+.server-settings > input {
   flex: 1;
   min-width: 0;
   padding: 10px 12px;

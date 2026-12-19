@@ -7,6 +7,7 @@ use crate::models::{CatalogSyncResult, ConfigEnvelope, Customer, SyncSummary};
 use crate::task::blocking;
 
 pub(crate) const API_BASE_URL_KEY: &str = "api_base_url";
+pub(crate) const DATABASE_KEY: &str = "odoo_database";
 pub(crate) const CONFIG_KEY: &str = "config";
 pub(crate) const CURSOR_KEY: &str = "products_cursor";
 pub(crate) const CUSTOMER_KEY: &str = "customers";
@@ -554,6 +555,25 @@ mod tests {
         );
         first_page.assert();
         second_page.assert();
+    }
+
+    #[tokio::test]
+    async fn api_client_sends_odoo_database_header() {
+        let server = MockServer::start();
+        let config = server.mock(|when, then| {
+            when.method(GET)
+                .path("/api/v1/config")
+                .header("authorization", "Bearer device-token")
+                .header("x-odoo-database", "titikpos_staging");
+            then.status(200).json_body(json!({
+                "outlet": {"id": 1, "name": "Staging Outlet"}
+            }));
+        });
+
+        let client = ApiClient::for_database(server.base_url(), Some("titikpos_staging"));
+        let data = client.fetch_config("device-token").await.expect("config");
+        assert_eq!(data["outlet"]["name"], "Staging Outlet");
+        config.assert();
     }
 
     #[tokio::test]

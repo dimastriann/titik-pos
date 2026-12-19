@@ -50,6 +50,12 @@ describe("SettingsScreen", () => {
       if (command === "set_api_base_url") {
         return Promise.resolve("https://pos.example.test");
       }
+      if (command === "get_odoo_database") {
+        return Promise.resolve("");
+      }
+      if (command === "set_odoo_database") {
+        return Promise.resolve("pos_staging");
+      }
       return Promise.resolve(null);
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -62,11 +68,17 @@ describe("SettingsScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sinkronisasi" }));
     const input = await screen.findByLabelText("Server API");
     fireEvent.change(input, { target: { value: "https://pos.example.test" } });
+    fireEvent.change(screen.getByLabelText("Nama database (opsional)"), {
+      target: { value: "pos_staging" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Simpan server" }));
 
     await waitFor(() => {
       expect(mockInvoke).toHaveBeenCalledWith("set_api_base_url", {
         url: "https://pos.example.test",
+      });
+      expect(mockInvoke).toHaveBeenCalledWith("set_odoo_database", {
+        database: "pos_staging",
       });
     });
   });

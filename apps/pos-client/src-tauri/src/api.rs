@@ -36,6 +36,21 @@ pub fn normalize_base_url(value: &str) -> Result<String, CommandError> {
     Ok(trimmed.to_string())
 }
 
+pub fn normalize_database_name(value: &str) -> Result<String, CommandError> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    if trimmed.len() > 63
+        || !trimmed
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-'))
+    {
+        return Err(CommandError::new("VALIDATION", "Database name is invalid."));
+    }
+    Ok(trimmed.to_string())
+}
+
 #[derive(Clone)]
 pub struct ApiClient {
     base_url: String,
@@ -50,6 +65,10 @@ impl Default for ApiClient {
 
 impl ApiClient {
     pub fn new(base_url: impl Into<String>) -> Self {
+        Self::for_database(base_url, None)
+    }
+
+    pub fn for_database(base_url: impl Into<String>, database: Option<&str>) -> Self {
         let base_url = base_url.into().trim_end_matches('/').to_string();
         let mut headers = HeaderMap::new();
         headers.insert(
@@ -57,6 +76,11 @@ impl ApiClient {
             HeaderValue::from_static(env!("CARGO_PKG_VERSION")),
         );
         headers.insert("x-contract-version", HeaderValue::from_static("1"));
+        if let Some(database) = database.map(str::trim).filter(|name| !name.is_empty()) {
+            if let Ok(value) = HeaderValue::from_str(database) {
+                headers.insert("x-odoo-database", value);
+            }
+        }
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(20))
             .default_headers(headers)
@@ -474,6 +498,18 @@ mod tests {
         assert!(normalize_base_url("http://pos.example.test").is_err());
         assert!(normalize_base_url("ftp://127.0.0.1").is_err());
         assert!(normalize_base_url("not-a-url").is_err());
+    }
+
+    #[test]
+    fn normalizes_and_validates_database_name() {
+        assert_eq!(
+            normalize_database_name(" titikpos_staging ").expect("valid"),
+            "titikpos_staging"
+        );
+        assert_eq!(normalize_database_name("   ").expect("empty"), "");
+        assert!(normalize_database_name("bad/name").is_err());
+        assert!(normalize_database_name("bad name").is_err());
+        assert!(normalize_database_name(&"a".repeat(64)).is_err());
     }
 
     #[test]

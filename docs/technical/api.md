@@ -24,6 +24,13 @@ All client/server communication uses JSON over `/api/v1`. The contract lives in 
 
 After pairing, requests send the device token as a bearer token. Pairing and health are unauthenticated. The token is stored in the OS keyring and never included in logs or backups.
 
+## Multi-database selection
+
+For multi-database Odoo deployments, the client can send the optional `X-Odoo-Database` header
+(configured as **Database name** in TitikPOS settings). Odoo selects the database only when the
+name matches its `dbfilter` for the request host; single-database production deployments leave
+the header unset.
+
 ## Idempotency
 
 Orders and returns carry a client-generated UUID. Repeating the same UUID returns the previously stored result instead of creating a duplicate. Order push is serialized per POS configuration in Odoo to protect `no_gap` receipt numbering.

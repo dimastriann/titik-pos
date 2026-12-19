@@ -10,6 +10,14 @@ export function setApiBaseUrl(url: string): Promise<string> {
   return invoke<string>("set_api_base_url", { url });
 }
 
+export function getOdooDatabase(): Promise<string> {
+  return invoke<string | null>("get_odoo_database").then((value) => value ?? "");
+}
+
+export function setOdooDatabase(database: string): Promise<string> {
+  return invoke<string | null>("set_odoo_database", { database }).then((value) => value ?? "");
+}
+
 export type DeviceSession = {
   device_uuid: string;
 };

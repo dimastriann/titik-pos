@@ -53,6 +53,42 @@ describe("PairingScreen", () => {
     });
   });
 
+  it("saves the server URL and optional database name", async () => {
+    mockInvoke.mockImplementation((command: string) => {
+      if (command === "get_api_base_url") {
+        return Promise.resolve("http://127.0.0.1:8069");
+      }
+      if (command === "get_odoo_database") {
+        return Promise.resolve("");
+      }
+      if (command === "set_api_base_url") {
+        return Promise.resolve("https://pos.example.test");
+      }
+      if (command === "set_odoo_database") {
+        return Promise.resolve("titikpos_staging");
+      }
+      return Promise.resolve(null);
+    });
+    renderScreen();
+
+    fireEvent.change(screen.getByLabelText("Server API"), {
+      target: { value: "https://pos.example.test" },
+    });
+    fireEvent.change(screen.getByLabelText("Nama database (opsional)"), {
+      target: { value: "titikpos_staging" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+
+    await waitFor(() => {
+      expect(mockInvoke).toHaveBeenCalledWith("set_api_base_url", {
+        url: "https://pos.example.test",
+      });
+      expect(mockInvoke).toHaveBeenCalledWith("set_odoo_database", {
+        database: "titikpos_staging",
+      });
+    });
+  });
+
   it("shows the backend error", async () => {
     mockInvoke.mockImplementation((command: string) => {
       if (command === "get_api_base_url") {

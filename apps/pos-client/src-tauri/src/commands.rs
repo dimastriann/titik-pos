@@ -8,7 +8,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
 
-use crate::api::{normalize_base_url, ApiClient, DEFAULT_BASE_URL};
+use crate::api::{normalize_base_url, normalize_database_name, ApiClient, DEFAULT_BASE_URL};
 use crate::db::Db;
 use crate::error::CommandError;
 use crate::escpos::{self, ReceiptData};
@@ -49,8 +49,21 @@ fn stored_api_base_url(db: &Db) -> String {
         .unwrap_or_else(|| DEFAULT_BASE_URL.to_string())
 }
 
+fn stored_database_name(db: &Db) -> Option<String> {
+    db.get_meta(sync::DATABASE_KEY)
+        .ok()
+        .flatten()
+        .and_then(|value| normalize_database_name(&value).ok())
+        .filter(|value| !value.is_empty())
+}
+
+fn stored_connection(db: &Db) -> (String, Option<String>) {
+    (stored_api_base_url(db), stored_database_name(db))
+}
+
 fn api_client(db: &Db) -> ApiClient {
-    ApiClient::new(stored_api_base_url(db))
+    let (base_url, database) = stored_connection(db);
+    ApiClient::for_database(base_url, database.as_deref())
 }
 
 #[tauri::command]
@@ -69,13 +82,37 @@ pub async fn set_api_base_url(url: String, db: State<'_, Db>) -> Result<String, 
 }
 
 #[tauri::command]
-pub async fn backend_health(db: State<'_, Db>) -> Result<Value, CommandError> {
-    let base_url = blocking({
-        let db_handle = db.inner().clone();
-        move || Ok(stored_api_base_url(&db_handle))
+pub async fn get_odoo_database(db: State<'_, Db>) -> Result<String, CommandError> {
+    let db_handle = db.inner().clone();
+    blocking(move || Ok(stored_database_name(&db_handle).unwrap_or_default())).await
+}
+
+#[tauri::command]
+pub async fn set_odoo_database(
+    database: String,
+    db: State<'_, Db>,
+) -> Result<String, CommandError> {
+    let normalized = normalize_database_name(&database)?;
+    let value = normalized.clone();
+    let db_handle = db.inner().clone();
+    blocking(move || {
+        if value.is_empty() {
+            db_handle.clear_meta(sync::DATABASE_KEY)
+        } else {
+            db_handle.set_meta(sync::DATABASE_KEY, &value)
+        }
     })
     .await?;
-    ApiClient::new(base_url).health().await
+    Ok(normalized)
+}
+
+#[tauri::command]
+pub async fn backend_health(db: State<'_, Db>) -> Result<Value, CommandError> {
+    let db_handle = db.inner().clone();
+    let (base_url, database) = blocking(move || Ok(stored_connection(&db_handle))).await?;
+    ApiClient::for_database(base_url, database.as_deref())
+        .health()
+        .await
 }
 
 #[tauri::command]
@@ -88,12 +125,11 @@ pub async fn pair_device(
         return Err(CommandError::new("VALIDATION", "Kode pairing wajib diisi."));
     }
 
-    let base_url = blocking({
-        let db_handle = db.inner().clone();
-        move || Ok(stored_api_base_url(&db_handle))
-    })
-    .await?;
-    let session = ApiClient::new(base_url).pair(&code).await?;
+    let db_handle = db.inner().clone();
+    let (base_url, database) = blocking(move || Ok(stored_connection(&db_handle))).await?;
+    let session = ApiClient::for_database(base_url, database.as_deref())
+        .pair(&code)
+        .await?;
     secrets::save(&session)?;
     Ok(session.public())
 }
