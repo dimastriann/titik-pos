@@ -655,7 +655,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [ ] T5.1 Printer thermal (USB/serial/network) + cash drawer kick (spool + TCP 9100 network adapter and drawer command implemented; manual hardware test pending; USB/serial pending).
 - [ ] T5.2 Barcode scanner (HID/serial) (HID keyboard-wedge scan-to-cart implemented; serial pending; manual test pending).
 - [ ] T5.3 Customer display (optional) (second-window customer view with live cart updates and paid/payment summary state implemented; manual monitor test pending).
-- [ ] T5.4 Auto-update, code signing, installer MSI/DMG/AppImage (installer/portable workflow + updater plugin/UI + updater-signed artifacts done; code signing/notarization and updater secrets setup pending).
+- [ ] T5.4 Auto-update, code signing, installer MSI/DMG/AppImage (installer/portable workflow + updater plugin/UI + updater-signed artifacts + updater release secret done and verified on v0.1.0; OS code signing/notarization pending platform certificates).
 
 **Acceptance criteria:** receipt printing & drawer kick on real hardware; updater works.
 
@@ -675,7 +675,7 @@ If using two separate repos: share `contract/openapi.yaml` + a versioned `api-cl
 - [x] T7.1 Sales/shift/audit reports (daily sales/payments/products plus refund/void/review counts, manager-only shift history, and CSV export).
 - [ ] T7.2 e-Faktur batch.
 - [ ] T7.3 Load test (k6) + catalog/order tuning (health/catalog/order harness; catalog 1 VU p95 ~105 ms, catalog 5 VUs p95 ~1.14 s, order push 1 VU p95 ~320 ms; per-device lease throttling and per-config order serialization added; production multi-config load run pending).
-- [ ] T7.4 Final hardening + operational documentation (Zensical/GitHub Pages docs live; Rust core smoke covers pair → open shift → offline checkout → order sync → refund → close shift; WebdriverIO + embedded Tauri WebDriver desktop UI E2E covers the same flow against the real Tauri window and a mock Odoo API; Odoo addon tests run in CI with Postgres + `odoo:20.0`; client/Rust/E2E/Odoo CI jobs; local Windows release dry-run built MSI/NSIS/portable artifacts; Tauri updater plugin/UI + signed updater artifacts configured, with release workflow secrets check. Remaining: OS code signing/notarization (needs platform certificates), GitHub updater secret setup, and clean-machine E2E).
+- [ ] T7.4 Final hardening + operational documentation (Zensical/GitHub Pages docs live with real app screenshots; Rust core smoke covers pair → open shift → offline checkout → order sync → refund → close shift; WebdriverIO + embedded Tauri WebDriver desktop UI E2E covers the same flow against the real Tauri window and a mock Odoo API; Odoo addon tests run in CI with Postgres + `odoo:20.0`; CI jobs for client, Rust, desktop E2E, contract validation, Odoo lint, Odoo integration, docs; local Windows release dry-run built MSI/NSIS/portable artifacts; Tauri updater plugin/UI + updater-signed v0.1.0 release + `latest.json` verified; optional multi-DB selector uses Odoo `X-Odoo-Database`. Remaining: OS code signing/notarization (needs platform certificates) and clean-machine install/update E2E).
 
 **Acceptance criteria:** accurate reports; load targets met; complete documentation.
 
@@ -957,7 +957,7 @@ Notes: separate AI service, async queue, cache, and rate limiting. Text-to-SQL o
 
 ## 23. Documentation Site & User Guide (Implemented — initial version)
 
-> **Status: docs site implemented and deployed.** `mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`, custom maroon/white light-dark theme, and the first public guide set are in place. GitHub Pages is configured with **Source: GitHub Actions**. The build migrated from Material for MkDocs to **Zensical 0.1.6** on 15 Dec 2026 using the Material-compatible `classic` theme variant. Content still needs screenshots, changelog/database pages, and ongoing maintenance.
+> **Status: docs site implemented and deployed.** `mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`, custom maroon/white light-dark theme, and the first public guide set are in place. GitHub Pages is configured with **Source: GitHub Actions**. The build migrated from Material for MkDocs to **Zensical 0.1.6** on 15 Dec 2026 using the Material-compatible `classic` theme variant. Real app screenshots are now included; changelog/database pages and ongoing maintenance remain.
 
 ### 23.1 Goal
 
@@ -1023,7 +1023,7 @@ docs/
     known-limitations.md
 ```
 
-Documented changes from the proposal: customer creation is covered in `selling.md`; receipts under `payments.md`; database/changelog pages remain future additions. The existing `docs/` directory is the source with `exclude_docs` for internal material.
+Documented changes from the proposal: customer creation is covered in `selling.md`; receipts under `payments.md`; release notes under `releases/v0.1.0.md`; actual app screenshots under `assets/screenshots/`; database/changelog pages remain future additions. The existing `docs/` directory is the source with `exclude_docs` for internal material.
 
 Existing material such as `docs/PLANNING.md`, `docs/adr/`, `docs/mockups/`, and `docs/odoo/` can remain internal or be selectively published. Use Zensical/MkDocs `exclude_docs` (or maintain a separate docs source directory) so internal planning and operational details are not published accidentally.
 

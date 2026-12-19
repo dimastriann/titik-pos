@@ -1,5 +1,7 @@
 # Selling, Discounts & Coupons
 
+![TitikPOS selling screen with catalog and cart](../assets/screenshots/pos-selling.png)
+
 ## Catalog and search
 
 - Search products by name, SKU, or barcode.

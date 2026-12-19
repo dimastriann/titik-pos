@@ -1,5 +1,7 @@
 # Payments
 
+![TitikPOS payment screen with split payment and numpad](../assets/screenshots/payment.png)
+
 Choose **Pay** or press **F4** to open the payment screen.
 
 ## Payment methods
@@ -26,6 +28,8 @@ If Odoo is unavailable, keep selling. Pending orders sync automatically when the
 ## Receipts
 
 After payment, the receipt screen shows the order, lines, totals, payment method, tendered amount, and change. Use **Print receipt** to generate an ESC/POS byte stream. For synced orders, a marked fiscal copy can be printed using the Odoo legal receipt number.
+
+![TitikPOS receipt with the Odoo legal reference after sync](../assets/screenshots/receipt.png)
 
 !!! note "Hardware"
     The current build can save receipt bytes to a local spool file and send to a configured network printer. Direct USB/serial hardware validation is pending.

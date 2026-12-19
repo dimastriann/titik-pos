@@ -22,12 +22,12 @@ async function readJson(request) {
 }
 
 const config = {
-  outlet: { id: 1, name: "E2E Outlet" },
-  pos_config: { id: 1, name: "E2E Register", uuid: "e2e-config-uuid" },
+  outlet: { id: 1, name: "Kopi Senja" },
+  pos_config: { id: 1, name: "TitikPOS Demo", uuid: "e2e-config-uuid" },
   currency: { id: 1, name: "IDR", symbol: "Rp", decimal_places: 2 },
   payment_methods: [{ id: 1, name: "Tunai", type: "cash" }],
   tax_config: { price_include: false, display: "none" },
-  user: { id: 2, name: "E2E Manager", login: "manager" },
+  user: { id: 2, name: "Rina", login: "manager" },
   permissions: {
     can_close_shift: true,
     can_refund: true,
@@ -115,7 +115,7 @@ export function createMockOdoo(port) {
         session: state.sessionOpen
           ? {
               id: 130,
-              name: "TitikPOS E2E/00130",
+              name: "TitikPOS Demo/00130",
               state: "opened",
               config_id: 1,
               currency: "IDR",
@@ -127,6 +127,10 @@ export function createMockOdoo(port) {
         closing: null,
         previous_closing_balance: OPENING_BALANCE,
       });
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/v1/sync/shifts/history") {
+      return sendJson(response, 200, { items: [] });
     }
 
     if (request.method === "POST" && url.pathname === "/api/v1/sync/shifts/open") {

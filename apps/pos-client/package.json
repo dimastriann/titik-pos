@@ -10,6 +10,7 @@
     "tauri": "tauri",
     "test": "vitest run --passWithNoTests",
     "test:e2e": "wdio run e2e/wdio.conf.js",
+    "screenshots": "wdio run e2e/wdio.screenshots.conf.js",
     "lint": "biome check .",
     "format": "biome format --write ."
   },

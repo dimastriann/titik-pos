@@ -1,5 +1,7 @@
 # Reports & Backup
 
+![TitikPOS daily report screen](../assets/screenshots/reports.png)
+
 The **Data** screen is available to POS managers from the actions menu.
 
 ## Daily report

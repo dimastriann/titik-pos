@@ -132,16 +132,22 @@ Numbers in Odoo 20:
 ## Test
 
 ```powershell
-# React: unit + component + App integration (75 tests)
+# React: unit + component + App integration (76 tests)
 pnpm --filter pos-client test
 
-# Tauri/Rust: SQLite + mock HTTP integration (31 tests, 1 keyring test ignored)
+# Tauri/Rust: SQLite + mock HTTP integration (33 tests, 1 keyring test ignored)
 cd apps/pos-client/src-tauri
 cargo test
+
+# Contract: OpenAPI 3.1 validation
+openapi-spec-validator contract/openapi.yaml
 
 # Desktop E2E: WebdriverIO + embedded Tauri WebDriver against the real app and a mock Odoo API
 # Run `pnpm --filter pos-client build` and `cargo build` in src-tauri first (debug profile)
 pnpm --filter pos-client test:e2e
+
+# Regenerate docs screenshots after UI changes
+pnpm --filter pos-client screenshots
 
 # Odoo: HttpCase API suite (27 tests: pair, auth, config, coupons, redemption, catalog, customers, order, discount, shift, returns)
 & C:\odoo-base\odoo20\venv\Scripts\python.exe C:\odoo-base\odoo20\community\odoo-bin `
