@@ -70,6 +70,7 @@ nav:
       - Load Testing: technical/load-testing.md
       - Release Process: technical/release.md
   - Reference:
+      - Release Notes v0.1.1: releases/v0.1.1.md
       - Release Notes v0.1.0: releases/v0.1.0.md
       - Keyboard Shortcuts: reference/shortcuts.md
       - FAQ: reference/faq.md
