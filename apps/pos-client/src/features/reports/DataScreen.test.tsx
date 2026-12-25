@@ -67,6 +67,9 @@ beforeEach(() => {
     if (command === "export_daily_report") {
       return Promise.resolve("C:\\Users\\test\\Downloads\\titikpos-report.csv");
     }
+    if (command === "export_diagnostics") {
+      return Promise.resolve("C:\\Users\\test\\Downloads\\titikpos-diagnostics.json");
+    }
     if (command === "get_printer_profile") {
       return Promise.resolve({ kind: "spool", host: "", port: 9100, drawer_kick: false });
     }
@@ -94,5 +97,9 @@ describe("DataScreen", () => {
     expect(mockInvoke).toHaveBeenCalledWith("export_daily_report", {
       date: expect.any(String),
     });
+
+    fireEvent.click(screen.getByRole("button", { name: "Ekspor diagnostik" }));
+    expect(await screen.findByText(/Diagnostik tersimpan/)).toBeTruthy();
+    expect(mockInvoke).toHaveBeenCalledWith("export_diagnostics");
   });
 });

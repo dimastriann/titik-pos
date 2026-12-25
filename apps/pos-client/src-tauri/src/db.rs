@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use chrono::Utc;
 
 use rusqlite::{params, Connection, OptionalExtension};
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::error::CommandError;
 use crate::models::{
@@ -535,6 +535,64 @@ impl Db {
             "needs_review_count": needs_review_count,
             "pending_count": pending_count,
             "synced_count": synced_count,
+        }))
+    }
+
+    pub fn diagnostics(&self) -> Result<Value, CommandError> {
+        let conn = self.lock()?;
+        let grouped = |sql: &str| -> Result<Value, CommandError> {
+            let mut stmt = conn.prepare(sql)?;
+            let rows = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            })?;
+            let mut counts = serde_json::Map::new();
+            for row in rows {
+                let (key, count) = row?;
+                counts.insert(key, json!(count));
+            }
+            Ok(Value::Object(counts))
+        };
+        let products: i64 =
+            conn.query_row("SELECT COUNT(*) FROM products", [], |row| row.get(0))?;
+        let outbox: i64 = conn.query_row("SELECT COUNT(*) FROM outbox", [], |row| row.get(0))?;
+        let customers_cached = conn
+            .query_row(
+                "SELECT value FROM app_meta WHERE key = 'customers'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .ok()
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .and_then(|value| value.as_array().map(Vec::len))
+            .unwrap_or(0);
+        let database_configured = conn
+            .query_row(
+                "SELECT value FROM app_meta WHERE key = 'odoo_database'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .ok()
+            .is_some_and(|value| !value.trim().is_empty());
+        let database_bytes = std::fs::metadata(&self.path)
+            .map(|metadata| metadata.len())
+            .unwrap_or(0);
+        let restore_pending =
+            PathBuf::from(format!("{}.restore_pending", self.path.to_string_lossy())).exists();
+
+        Ok(json!({
+            "products": products,
+            "customers_cached": customers_cached,
+            "orders_by_status": grouped("SELECT status, COUNT(*) FROM orders GROUP BY status")?,
+            "returns_by_status": grouped("SELECT status, COUNT(*) FROM returns GROUP BY status")?,
+            "sync_error_codes": grouped(
+                "SELECT sync_error_code, COUNT(*) FROM orders
+                 WHERE status = 'needs_review' AND sync_error_code IS NOT NULL
+                 GROUP BY sync_error_code"
+            )?,
+            "outbox_pending": outbox,
+            "database_configured": database_configured,
+            "database_bytes": database_bytes,
+            "restore_pending": restore_pending,
         }))
     }
 
@@ -1840,5 +1898,32 @@ mod tests {
         let pending = db.pending_orders().expect("pending");
         assert_eq!(pending.len(), 1);
         assert!(pending[0].payload.contains("\"customer_id\":9"));
+    }
+
+    #[test]
+    fn diagnostics_reports_local_counts_without_secrets() {
+        let db = Db::open(Path::new(":memory:")).expect("open db");
+        let checkout = checkout_request();
+        db.create_order(
+            &checkout,
+            "order-diagnostics",
+            "1",
+            "device-a",
+            "2026-12-01 08:10:00",
+            None,
+        )
+        .expect("checkout");
+        db.set_meta("customers", "[{\"id\":1},{\"id\":2}]")
+            .expect("customers meta");
+        db.set_meta("odoo_database", "titikpos").expect("db meta");
+
+        let report = db.diagnostics().expect("diagnostics");
+        assert_eq!(report["products"], 0);
+        assert_eq!(report["customers_cached"], 2);
+        assert_eq!(report["orders_by_status"]["pending"], 1);
+        assert_eq!(report["outbox_pending"], 1);
+        assert_eq!(report["database_configured"], true);
+        assert_eq!(report["restore_pending"], false);
+        assert!(!report.to_string().contains("titikpos"));
     }
 }

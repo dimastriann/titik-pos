@@ -601,6 +601,10 @@ export function exportDailyReport(date: string): Promise<string> {
   return invoke<string>("export_daily_report", { date });
 }
 
+export function exportDiagnostics(): Promise<string> {
+  return invoke<string>("export_diagnostics");
+}
+
 export function syncCatalog(): Promise<CatalogSyncResult> {
   return invoke<CatalogSyncResult>("sync_catalog");
 }

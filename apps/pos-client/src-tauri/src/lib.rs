@@ -80,6 +80,7 @@ pub fn run() {
             commands::restore_backup,
             commands::daily_report,
             commands::export_daily_report,
+            commands::export_diagnostics,
             commands::shift_status,
             commands::shift_history,
             commands::open_shift,

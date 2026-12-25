@@ -15,6 +15,12 @@ Choose a date to view:
 
 Use **Export CSV** to save the report to the Downloads folder. The CSV contains summary, payment, and product sections and opens in spreadsheet applications with UTF-8 support.
 
+## Diagnostics export
+
+Use **Export diagnostics** on the **Data** screen to save a JSON support report to the Downloads folder. It includes the app version, platform, paired state, printer profile summary, database size, order/return status counts, sync error codes, and outbox size.
+
+Device tokens, customer data, and printer network hosts are not included. The file stays on the device and is never uploaded automatically; share it only when requested by support.
+
 ## Shift history
 
 The shift history table lists recent sessions for the device's POS configuration: session name, cashier, period, order count, sales, closing cash, and cash difference.

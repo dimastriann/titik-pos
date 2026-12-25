@@ -1,7 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { type Currency, dailyReport, exportDailyReport, getShiftHistory } from "../../lib/api";
+import {
+  type Currency,
+  dailyReport,
+  exportDailyReport,
+  exportDiagnostics,
+  getShiftHistory,
+} from "../../lib/api";
 import { toApiError } from "../../lib/errors";
 import { formatMoney } from "../../lib/money";
 import { strings } from "../../lib/strings";
@@ -41,6 +47,9 @@ export function DataScreen({ currency }: DataScreenProps) {
   const [exportPath, setExportPath] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [diagnosticsPath, setDiagnosticsPath] = useState<string | null>(null);
+  const [diagnosticsError, setDiagnosticsError] = useState<string | null>(null);
+  const [exportingDiagnostics, setExportingDiagnostics] = useState(false);
 
   const runExport = async () => {
     setExporting(true);
@@ -52,6 +61,19 @@ export function DataScreen({ currency }: DataScreenProps) {
       setExportError(toApiError(err).message);
     } finally {
       setExporting(false);
+    }
+  };
+
+  const runDiagnosticsExport = async () => {
+    setExportingDiagnostics(true);
+    setDiagnosticsPath(null);
+    setDiagnosticsError(null);
+    try {
+      setDiagnosticsPath(await exportDiagnostics());
+    } catch (err) {
+      setDiagnosticsError(toApiError(err).message);
+    } finally {
+      setExportingDiagnostics(false);
     }
   };
 
@@ -79,6 +101,14 @@ export function DataScreen({ currency }: DataScreenProps) {
           >
             {exporting ? strings.pos.processing : strings.pos.dataExport}
           </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void runDiagnosticsExport()}
+            disabled={exportingDiagnostics}
+          >
+            {exportingDiagnostics ? strings.pos.processing : strings.pos.dataDiagnostics}
+          </button>
         </div>
       </div>
 
@@ -91,6 +121,18 @@ export function DataScreen({ currency }: DataScreenProps) {
       {exportError ? (
         <p className="error-box" role="alert">
           {exportError}
+        </p>
+      ) : null}
+
+      {diagnosticsPath ? (
+        <p className="banner success" role="status">
+          {strings.pos.dataDiagnosticsDone(diagnosticsPath)}
+        </p>
+      ) : null}
+
+      {diagnosticsError ? (
+        <p className="error-box" role="alert">
+          {diagnosticsError}
         </p>
       ) : null}
 

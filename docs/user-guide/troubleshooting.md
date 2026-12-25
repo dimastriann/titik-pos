@@ -38,6 +38,10 @@ After fixing the cause, choose **Retry**.
 - Restart or refresh the client configuration so `/config` receives the latest coupon list.
 - Coupons at or above their usage limit appear as `USED`.
 
+## Need help diagnosing an issue
+
+Open **Data → Export diagnostics** and share the saved `titikpos-diagnostics-*.json` file with support. It reports versions, local counts, sync error codes, and outbox state without exposing tokens, customer data, or printer hosts.
+
 ## Receipt does not print
 
 - Check the printer profile in **Settings → Printer**.

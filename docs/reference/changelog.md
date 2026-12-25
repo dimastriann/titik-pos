@@ -2,6 +2,12 @@
 
 Notable public changes to TitikPOS. Full release notes for each version are linked below.
 
+## Unreleased
+
+- **Export diagnostics** on the Data screen: local JSON support report with app version, platform, local order/outbox counts, sync error codes, and printer profile summary; no tokens, customer data, or printer hosts.
+- App version in Settings → About is derived from `package.json` via Vite `__APP_VERSION__`; `pnpm check:versions` and CI/release checks keep root/client/Tauri/Cargo versions in sync.
+- Documentation: SQLite database reference and changelog pages.
+
 ## v0.1.1
 
 - Optional **Database name** setting for multi-database staging/dev Odoo servers, sent via `X-Odoo-Database` on API requests.

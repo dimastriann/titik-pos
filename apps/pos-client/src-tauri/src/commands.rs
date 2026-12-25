@@ -568,6 +568,42 @@ pub async fn export_daily_report(
 }
 
 #[tauri::command]
+pub async fn export_diagnostics(app: AppHandle, db: State<'_, Db>) -> Result<String, CommandError> {
+    let db_handle = db.inner().clone();
+    let local_db = blocking(move || db_handle.diagnostics()).await?;
+    let profile = printer_profile(db.inner());
+    let paired = secrets::load().ok().flatten().is_some();
+    let generated_at = Utc::now();
+    let report = serde_json::json!({
+        "generated_at": generated_at.format("%Y-%m-%d %H:%M:%S UTC").to_string(),
+        "app_version": env!("CARGO_PKG_VERSION"),
+        "platform": format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
+        "paired": paired,
+        "printer": {
+            "kind": profile.kind,
+            "port": profile.port,
+            "drawer_kick": profile.drawer_kick,
+            "network_host_configured": !profile.host.trim().is_empty(),
+        },
+        "local_db": local_db,
+    });
+    let body = serde_json::to_string_pretty(&report)
+        .map_err(|err| CommandError::new("EXPORT", err.to_string()))?;
+    let dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().app_data_dir())
+        .map_err(|err| CommandError::new("EXPORT", err.to_string()))?;
+    std::fs::create_dir_all(&dir).map_err(|err| CommandError::new("EXPORT", err.to_string()))?;
+    let path = dir.join(format!(
+        "titikpos-diagnostics-{}.json",
+        generated_at.format("%Y%m%d-%H%M%S")
+    ));
+    std::fs::write(&path, body).map_err(|err| CommandError::new("EXPORT", err.to_string()))?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 pub async fn print_receipt(
     order_id: String,
     fiscal_copy: Option<bool>,

@@ -135,7 +135,7 @@ Numbers in Odoo 20:
 # React: unit + component + App integration (76 tests)
 pnpm --filter pos-client test
 
-# Tauri/Rust: SQLite + mock HTTP integration (33 tests, 1 keyring test ignored)
+# Tauri/Rust: SQLite + mock HTTP integration (34 tests, 1 keyring test ignored)
 cd apps/pos-client/src-tauri
 cargo test
 
