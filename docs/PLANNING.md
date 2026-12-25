@@ -957,7 +957,7 @@ Notes: separate AI service, async queue, cache, and rate limiting. Text-to-SQL o
 
 ## 23. Documentation Site & User Guide (Implemented — initial version)
 
-> **Status: docs site implemented and deployed.** `mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`, custom maroon/white light-dark theme, and the first public guide set are in place. GitHub Pages is configured with **Source: GitHub Actions**. The build migrated from Material for MkDocs to **Zensical 0.1.6** on 15 Dec 2026 using the Material-compatible `classic` theme variant. Real app screenshots are now included; changelog/database pages and ongoing maintenance remain.
+> **Status: docs site implemented and deployed.** `mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`, custom maroon/white light-dark theme, and the first public guide set are in place. GitHub Pages is configured with **Source: GitHub Actions**. The build migrated from Material for MkDocs to **Zensical 0.1.6** on 15 Dec 2026 using the Material-compatible `classic` theme variant. Real app screenshots, SQLite database page, and changelog page are now included; ongoing maintenance remains.
 
 ### 23.1 Goal
 
@@ -1023,7 +1023,7 @@ docs/
     known-limitations.md
 ```
 
-Documented changes from the proposal: customer creation is covered in `selling.md`; receipts under `payments.md`; release notes under `releases/v0.1.0.md`; actual app screenshots under `assets/screenshots/`; database/changelog pages remain future additions. The existing `docs/` directory is the source with `exclude_docs` for internal material.
+Documented changes from the proposal: customer creation is covered in `selling.md`; receipts under `payments.md`; release notes under `releases/`; actual app screenshots under `assets/screenshots/`; database and changelog pages included. The existing `docs/` directory is the source with `exclude_docs` for internal material.
 
 Existing material such as `docs/PLANNING.md`, `docs/adr/`, `docs/mockups/`, and `docs/odoo/` can remain internal or be selectively published. Use Zensical/MkDocs `exclude_docs` (or maintain a separate docs source directory) so internal planning and operational details are not published accidentally.
 

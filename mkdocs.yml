@@ -66,12 +66,14 @@ nav:
       - Canonical API: technical/api.md
       - Odoo Sync: technical/odoo-sync.md
       - Offline & Outbox: technical/offline-sync.md
+      - Local Database: technical/database.md
       - Security: technical/security.md
       - Load Testing: technical/load-testing.md
       - Release Process: technical/release.md
   - Reference:
       - Release Notes v0.1.1: releases/v0.1.1.md
       - Release Notes v0.1.0: releases/v0.1.0.md
+      - Changelog: reference/changelog.md
       - Keyboard Shortcuts: reference/shortcuts.md
       - FAQ: reference/faq.md
       - Known Limitations: reference/known-limitations.md
