@@ -333,7 +333,7 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
                 <div className="section-title">{strings.appName}</div>
                 <div className="kv">
                   <span>{strings.pos.settingsAboutVersion}</span>
-                  <b>0.1.1</b>
+                  <b>{__APP_VERSION__}</b>
                 </div>
                 <p className="muted">{strings.pos.settingsAboutLicense}</p>
               </article>

@@ -46,6 +46,7 @@ jobs:
       - name: Verify tag matches app version
         shell: bash
         run: |
+          pnpm check:versions
           version=$(node -p "require('./apps/pos-client/src-tauri/tauri.conf.json').version")
           test "v$version" = "${GITHUB_REF_NAME}"
       - name: Verify updater signing secret
