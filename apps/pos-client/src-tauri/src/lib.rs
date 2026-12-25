@@ -36,6 +36,9 @@ pub fn run() {
             let db = Db::open(&dir.join("titikpos.db")).map_err(|err| {
                 Box::new(std::io::Error::other(err.message)) as Box<dyn std::error::Error>
             })?;
+            if let Ok(backups) = commands::backups_dir(app.handle()) {
+                let _ = db.maybe_daily_backup(&backups);
+            }
             app.manage(db);
             Ok(())
         })
@@ -76,6 +79,7 @@ pub fn run() {
             commands::get_customer_display_state,
             commands::set_customer_display_state,
             commands::backup_database,
+            commands::backup_before_update,
             commands::list_backups,
             commands::restore_backup,
             commands::daily_report,

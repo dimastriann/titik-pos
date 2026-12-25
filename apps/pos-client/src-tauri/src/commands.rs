@@ -368,7 +368,10 @@ pub async fn retry_return(return_id: String, db: State<'_, Db>) -> Result<(), Co
     blocking(move || db.retry_return(&return_id)).await
 }
 
-fn backups_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
+pub(crate) fn backups_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
+    if let Some(dir) = std::env::var_os("TITIKPOS_DATA_DIR") {
+        return Ok(PathBuf::from(dir).join("backups"));
+    }
     app.path()
         .app_data_dir()
         .map(|dir| dir.join("backups"))
@@ -488,6 +491,16 @@ pub async fn backup_database(db: State<'_, Db>, app: AppHandle) -> Result<String
     let dir = backups_dir(&app)?;
     let db_handle = db.inner().clone();
     blocking(move || db_handle.backup(&dir)).await
+}
+
+#[tauri::command]
+pub async fn backup_before_update(
+    db: State<'_, Db>,
+    app: AppHandle,
+) -> Result<String, CommandError> {
+    let dir = backups_dir(&app)?;
+    let db_handle = db.inner().clone();
+    blocking(move || db_handle.backup_auto(&dir, crate::db::MAX_AUTO_BACKUPS, None)).await
 }
 
 #[tauri::command]

@@ -50,8 +50,17 @@ describe("update settings", () => {
     expect(await screen.findByText("Aplikasi sudah versi terbaru.")).toBeTruthy();
   });
 
-  it("installs an available update and relaunches", async () => {
+  it("backs up before installing an available update and relaunches", async () => {
+    const calls: string[] = [];
+    mockInvoke.mockImplementation((command: string) => {
+      if (command === "backup_before_update") {
+        calls.push("backup");
+        return Promise.resolve("C:\\backups\\titikpos-auto.db");
+      }
+      return Promise.resolve(null);
+    });
     const downloadAndInstall = vi.fn(async (onEvent?: (event: unknown) => void) => {
+      calls.push("install");
       onEvent?.({ event: "Started", data: { contentLength: 100 } });
       onEvent?.({ event: "Progress", data: { chunkLength: 50 } });
       onEvent?.({ event: "Finished" });
@@ -73,5 +82,30 @@ describe("update settings", () => {
       expect(downloadAndInstall).toHaveBeenCalledTimes(1);
       expect(mockRelaunch).toHaveBeenCalledTimes(1);
     });
+    expect(calls).toEqual(["backup", "install"]);
+  });
+
+  it("does not install when the pre-update backup fails", async () => {
+    mockInvoke.mockImplementation((command: string) => {
+      if (command === "backup_before_update") {
+        return Promise.reject({ code: "BACKUP", message: "Disk penuh." });
+      }
+      return Promise.resolve(null);
+    });
+    const downloadAndInstall = vi.fn();
+    mockCheck.mockResolvedValue({
+      version: "0.2.0",
+      body: "Perbaikan penting",
+      downloadAndInstall,
+    } as unknown as Update);
+    renderSettings();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cek pembaruan" }));
+    expect(await screen.findByText("Versi 0.2.0 tersedia.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Pasang pembaruan" }));
+
+    expect(await screen.findByText("Disk penuh.")).toBeTruthy();
+    expect(downloadAndInstall).not.toHaveBeenCalled();
+    expect(mockRelaunch).not.toHaveBeenCalled();
   });
 });

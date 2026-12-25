@@ -11,6 +11,18 @@ TitikPOS stores local state in SQLite on each device. Backups are local files an
 
 Back up before upgrades, device handover, or major configuration changes.
 
+## Automatic backups
+
+TitikPOS also creates automatic backups named `titikpos-auto-*.db` in the same backup folder:
+
+- On the first application start each UTC day.
+- Before a restore is scheduled, so the current local state is preserved.
+- Before installing an app update; if this backup fails, the update does not start.
+
+The newest **7 automatic backups** are kept and older automatic backups are removed. Manual backups (`titikpos-*.db`) are never removed automatically. A backup selected for restore is protected from rotation.
+
+For isolated test or portable runs, setting `TITIKPOS_DATA_DIR` also moves the `backups` folder under that directory.
+
 ## Restore a backup
 
 1. Open **Settings → Data**.

@@ -12,6 +12,32 @@ use crate::models::{
     OrderLineDetail, OrderPaymentDetail, OrderSummary, PendingOrder, PendingReturn, Product,
 };
 
+pub const MAX_AUTO_BACKUPS: usize = 7;
+const AUTO_BACKUP_PREFIX: &str = "titikpos-auto-";
+
+fn prune_auto_backups(dir: &Path, keep: usize, protected: Option<&str>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name.starts_with(AUTO_BACKUP_PREFIX) && name.ends_with(".db"))
+        .collect();
+    names.sort_by(|a, b| b.cmp(a));
+    let mut kept = 0;
+    for name in names {
+        if protected == Some(name.as_str()) {
+            continue;
+        }
+        if kept < keep {
+            kept += 1;
+            continue;
+        }
+        let _ = std::fs::remove_file(dir.join(name));
+    }
+}
+
 const SCHEMA: &str = r#"
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
@@ -285,13 +311,49 @@ impl Db {
         })
     }
 
-    pub fn backup(&self, dir: &Path) -> Result<String, CommandError> {
+    fn write_backup(&self, dir: &Path, prefix: &str) -> Result<String, CommandError> {
         std::fs::create_dir_all(dir)?;
-        let name = format!("titikpos-{}.db", Utc::now().format("%Y%m%d-%H%M%S"));
-        let path = dir.join(name);
+        let stamp = Utc::now().format("%Y%m%d-%H%M%S%3f");
+        let mut path = dir.join(format!("{prefix}{stamp}.db"));
+        let mut attempt = 2;
+        while path.exists() {
+            path = dir.join(format!("{prefix}{stamp}-{attempt}.db"));
+            attempt += 1;
+        }
         let conn = self.lock()?;
         conn.execute("VACUUM INTO ?1", [path.to_string_lossy().to_string()])?;
         Ok(path.to_string_lossy().to_string())
+    }
+
+    pub fn backup(&self, dir: &Path) -> Result<String, CommandError> {
+        self.write_backup(dir, "titikpos-")
+    }
+
+    pub fn backup_auto(
+        &self,
+        dir: &Path,
+        keep: usize,
+        protected: Option<&str>,
+    ) -> Result<String, CommandError> {
+        let path = self.write_backup(dir, AUTO_BACKUP_PREFIX)?;
+        prune_auto_backups(dir, keep, protected);
+        Ok(path)
+    }
+
+    pub fn maybe_daily_backup(&self, dir: &Path) -> Result<Option<String>, CommandError> {
+        let today = Utc::now().format("%Y%m%d").to_string();
+        let daily_prefix = format!("{AUTO_BACKUP_PREFIX}{today}-");
+        let has_today = std::fs::read_dir(dir)
+            .ok()
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .any(|name| name.starts_with(&daily_prefix) && name.ends_with(".db"));
+        if has_today {
+            return Ok(None);
+        }
+        self.backup_auto(dir, MAX_AUTO_BACKUPS, None).map(Some)
     }
 
     pub fn request_restore(&self, dir: &Path, name: &str) -> Result<(), CommandError> {
@@ -302,6 +364,7 @@ impl Db {
         if !backup.exists() {
             return Err(CommandError::new("NOT_FOUND", "Backup not found."));
         }
+        self.backup_auto(dir, MAX_AUTO_BACKUPS, Some(name))?;
         let marker = PathBuf::from(format!("{}.restore_pending", self.path.to_string_lossy()));
         std::fs::write(marker, backup.to_string_lossy().to_string())?;
         Ok(())
@@ -1594,6 +1657,67 @@ mod tests {
         let db = Db::open(&dir.join("titikpos.db")).expect("open db");
         let backup = db.backup(&dir.join("backups")).expect("backup");
         assert!(std::path::Path::new(&backup).exists());
+        drop(db);
+        std::fs::remove_dir_all(dir).expect("cleanup");
+    }
+
+    #[test]
+    fn auto_backups_rotate_and_keep_restore_target() {
+        let unique = format!(
+            "titikpos-test-{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        );
+        let dir = std::env::temp_dir().join(unique);
+        std::fs::create_dir_all(&dir).expect("create dir");
+        let db = Db::open(&dir.join("titikpos.db")).expect("open db");
+        let backups = dir.join("backups");
+        let manual = PathBuf::from(db.backup(&backups).expect("manual backup"));
+        for _ in 0..MAX_AUTO_BACKUPS + 2 {
+            db.backup_auto(&backups, MAX_AUTO_BACKUPS, None)
+                .expect("auto backup");
+        }
+        let auto_names = || {
+            let mut names: Vec<String> = std::fs::read_dir(&backups)
+                .expect("read backups")
+                .flatten()
+                .filter_map(|entry| entry.file_name().into_string().ok())
+                .filter(|name| name.starts_with(AUTO_BACKUP_PREFIX) && name.ends_with(".db"))
+                .collect();
+            names.sort();
+            names
+        };
+        let names = auto_names();
+        assert_eq!(names.len(), MAX_AUTO_BACKUPS);
+        assert!(manual.exists());
+
+        let target = names[0].clone();
+        db.request_restore(&backups, &target)
+            .expect("request restore");
+        assert!(backups.join(&target).exists());
+        assert!(dir.join("titikpos.db.restore_pending").exists());
+        assert_eq!(auto_names().len(), MAX_AUTO_BACKUPS + 1);
+
+        drop(db);
+        std::fs::remove_dir_all(dir).expect("cleanup");
+    }
+
+    #[test]
+    fn daily_backup_runs_once_per_day() {
+        let unique = format!(
+            "titikpos-test-{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        );
+        let dir = std::env::temp_dir().join(unique);
+        std::fs::create_dir_all(&dir).expect("create dir");
+        let db = Db::open(&dir.join("titikpos.db")).expect("open db");
+        let backups = dir.join("backups");
+        let first = db.maybe_daily_backup(&backups).expect("daily backup");
+        assert!(first.is_some_and(|path| Path::new(&path).exists()));
+        assert!(db
+            .maybe_daily_backup(&backups)
+            .expect("daily once")
+            .is_none());
+
         drop(db);
         std::fs::remove_dir_all(dir).expect("cleanup");
     }

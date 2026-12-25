@@ -4,6 +4,7 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { useEffect, useRef, useState } from "react";
 
 import {
+  backupBeforeUpdate,
   closeCustomerDisplay,
   getApiBaseUrl,
   getOdooDatabase,
@@ -128,6 +129,7 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
   const installUpdate = async (update: Update) => {
     setUpdateState({ kind: "downloading", percent: null });
     try {
+      await backupBeforeUpdate();
       let total = 0;
       let downloaded = 0;
       await update.downloadAndInstall((event) => {
@@ -146,10 +148,7 @@ export function SettingsScreen({ deviceUuid, onForgetDevice }: SettingsScreenPro
       });
       await relaunch();
     } catch (error) {
-      setUpdateState({
-        kind: "error",
-        message: error instanceof Error ? error.message : strings.pos.updateFailed,
-      });
+      setUpdateState({ kind: "error", message: toApiError(error).message });
     }
   };
 

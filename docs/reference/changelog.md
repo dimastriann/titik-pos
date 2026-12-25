@@ -4,6 +4,7 @@ Notable public changes to TitikPOS. Full release notes for each version are link
 
 ## Unreleased
 
+- Automatic backup rotation: daily startup backup, pre-restore backup, and pre-update backup (keeps newest 7 `titikpos-auto-*` backups); manual backups are never pruned.
 - **Export diagnostics** on the Data screen: local JSON support report with app version, platform, local order/outbox counts, sync error codes, and printer profile summary; no tokens, customer data, or printer hosts.
 - App version in Settings → About is derived from `package.json` via Vite `__APP_VERSION__`; `pnpm check:versions` and CI/release checks keep root/client/Tauri/Cargo versions in sync.
 - Documentation: SQLite database reference and changelog pages.

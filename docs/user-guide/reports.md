@@ -29,8 +29,9 @@ The shift history table lists recent sessions for the device's POS configuration
 
 Local SQLite backups are available in **Settings → Data**:
 
-- **Back up now** writes a timestamped database copy to the local backup directory.
-- **Restore** schedules a backup for restore on the next application start.
+- **Back up now** writes a timestamped manual database copy to the local backup directory.
+- **Restore** first saves an automatic backup of current state, then schedules the selected backup for restore on the next application start.
+- Automatic backups are created once per day on first start, before restore, and before installing an app update; the newest 7 automatic backups are kept while manual backups are never removed automatically.
 - Backup files stay on the device; they are not uploaded to Odoo or GitHub.
 
 For operational backup policy and recovery steps, see the [Backup & Restore guide](../admin-guide/backup-restore.md).

@@ -565,6 +565,10 @@ export function backupDatabase(): Promise<string> {
   return invoke<string>("backup_database");
 }
 
+export function backupBeforeUpdate(): Promise<string> {
+  return invoke<string>("backup_before_update");
+}
+
 export function syncPendingReturns(): Promise<SyncSummary> {
   return invoke<SyncSummary>("sync_pending_returns");
 }
